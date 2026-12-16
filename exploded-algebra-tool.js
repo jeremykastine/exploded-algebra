@@ -1334,7 +1334,6 @@ Promise.resolve().then(() => {
         const builderExtraValues = document.getElementById("builderExtraValues");
         const builderDigitRail = document.getElementById("builderDigitRail");
         const numericalRewriteError = document.getElementById("numericalRewriteError");
-        const numericalRewriteDialog = document.getElementById("numericalRewriteDialog");
         const workspaceToolbar = document.getElementById("workspaceToolbar");
         const workspaceUtilityMenu = document.getElementById("workspaceUtilityMenu");
         const workspaceUtilityMenuToggle = document.getElementById("workspaceUtilityMenuToggle");
@@ -1365,6 +1364,9 @@ Promise.resolve().then(() => {
         const bottomPaletteContent = bottomControlsPanel && bottomControlsPanel.querySelector(".palette-content");
         const svgContainer = document.getElementById("svgContainer");
         const workspaceCurrentNotation = document.getElementById("workspaceCurrentNotation");
+        const numericalRewriteNotice = document.getElementById("numericalRewriteNotice");
+        const numericalRewriteMessage = document.getElementById("numericalRewriteMessage");
+        const numericalRewriteBack = document.getElementById("numericalRewriteBack");
         const targetExpressionSvg = document.getElementById("targetExpressionSvg");
         const targetExpressionCtx = targetExpressionSvg ? createSvgContext(targetExpressionSvg) : null;
         const currentExpressionSvg = document.getElementById("currentExpressionSvg");
@@ -4910,6 +4912,7 @@ Promise.resolve().then(() => {
 
         function initializeExplodedAlgebra() {
             initializeNotationSpacing();
+            numericalRewriteBack.addEventListener("click", closeNumericalRewriteReference);
             document.body.classList.toggle("preview-comparison-disabled", STEP_PREVIEW_COMPARISON_DISABLED_FOR_NOW);
             layoutFloatingPalette();
             setStepsTextSizePreference("medium");
@@ -5119,8 +5122,15 @@ Promise.resolve().then(() => {
             });
 
             document.addEventListener("keydown", event => {
-                if (event.defaultPrevented || openExerciseDialog.open || shareMovesDialog.open || numericalRewriteDialog.open || notationSpacingDialog.open ||
+                if (event.defaultPrevented || openExerciseDialog.open || shareMovesDialog.open || notationSpacingDialog.open ||
                     (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
+                    return;
+                }
+                if (uiState.numericalRewriteReference) {
+                    if (event.key === "Escape") {
+                        event.preventDefault();
+                        closeNumericalRewriteReference();
+                    }
                     return;
                 }
                 if (event.key === "Escape" && toolOptionMenu && !toolOptionMenu.classList.contains("hidden")) {
@@ -5236,6 +5246,7 @@ ctx.font = SETTINGS.textFont;
 
         const uiState = {
             activeTool: null,
+            numericalRewriteReference: null,
             stage: "idle",
             chosenDirection: null,
             chosenIdentity: null,
@@ -5295,7 +5306,7 @@ ctx.font = SETTINGS.textFont;
             const undoExpressionButton = workspaceToolbar.querySelector('button[data-workspace-action="undoExpression"]');
             const builder = uiState.stage === "builder" ? uiState.expressionBuilder : null;
             if (undoExpressionButton) {
-                undoExpressionButton.disabled = !builder && (isDemoModeActive()
+                undoExpressionButton.disabled = !!uiState.numericalRewriteReference || !builder && (isDemoModeActive()
                     ? guidedUndoHistory.length === 0
                     : expressionUndoHistory.length === 0 || !isDemoUndoAllowed());
                 undoExpressionButton.setAttribute("aria-label", isDemoModeActive() ? "Undo previous guided action"
@@ -5373,8 +5384,8 @@ ctx.font = SETTINGS.textFont;
             const contentBounds = getWorkspaceContentBounds();
             const containerBounds = svgContainer.getBoundingClientRect();
             const viewportBounds = getFloatingPaletteViewportBounds();
-            const notationBottom = workspaceCurrentNotation.hidden ? 0
-                : workspaceCurrentNotation.getBoundingClientRect().bottom + 8;
+            const notation = uiState.numericalRewriteReference ? numericalRewriteNotice : workspaceCurrentNotation;
+            const notationBottom = notation.hidden ? 0 : notation.getBoundingClientRect().bottom + 8;
             return clampWorkspacePan(
                 viewportBounds.left - containerBounds.left - contentBounds.left * workspaceZoom,
                 Math.max(viewportBounds.top, notationBottom) - containerBounds.top - contentBounds.top * workspaceZoom
@@ -5989,7 +6000,7 @@ ctx.font = SETTINGS.textFont;
         function getPlaybackGoalDisplay(root) {
             const level = getCurrentLevel();
             if (!level?.playbackData) return null;
-            const node = textToExpression(level.playbackData.g);
+            const node = uiState.numericalRewriteReference?.replacement || textToExpression(level.playbackData.g);
             layoutExpressionWithSettings(node, ctx, SETTINGS, root.right() + 96, root.bottom() + 96);
             return { node, x1: root.right() + 23, y1: root.bottom() + 23,
                 x2: node.left() - 15, y2: node.top() - 15 };
@@ -6148,6 +6159,9 @@ ctx.font = SETTINGS.textFont;
             if (compilingMoves) return;
             updateWorkspaceToolbar();
             renderCurrentExpressionDisplay();
+            const reference = uiState.numericalRewriteReference;
+            numericalRewriteNotice.hidden = !reference;
+            workspaceSvg.setAttribute("aria-label", reference?.description || "Exploded Algebra expression workspace");
             if (!expressionRoot) {
                 workspaceDisplayBounds = null;
                 workspaceSvg.replaceChildren();
@@ -6158,9 +6172,10 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const integratedBuilder = isIntegratedExpressionBuilder(builder);
             const contextualBuilder = isInContextReplacementBuilder(builder);
-            const explodedDisplayRoot = uiState.distributionAnimation?.displayRoot || (integratedBuilder || contextualBuilder
-                ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
-            renderWorkspaceNotation(uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
+            const explodedDisplayRoot = reference?.original || uiState.distributionAnimation?.displayRoot ||
+                (integratedBuilder || contextualBuilder ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
+            if (reference) workspaceCurrentNotation.hidden = true;
+            else renderWorkspaceNotation(uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             if (uiState.mode === "inspect") {
                 return;
             }
@@ -6209,7 +6224,7 @@ ctx.font = SETTINGS.textFont;
 
             if (uiState.stage === "postview" && uiState.postviewData) {
                 drawPostview();
-            } else if (selection.node && uiState.stage !== "builder" && !uiState.distributionAnimation) {
+            } else if (selection.node && uiState.stage !== "builder" && !uiState.distributionAnimation && !reference) {
                 drawSelectionAndPreview();
             }
 
@@ -6879,6 +6894,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function clearInteraction() {
+            uiState.numericalRewriteReference = null;
             if (uiState.distributionAnimation?.frameId != null) cancelAnimationFrame(uiState.distributionAnimation.frameId);
             uiState.distributionAnimation = null;
             workspaceSvg.removeAttribute("data-distribution-phase");
@@ -12054,7 +12070,10 @@ ctx.font = SETTINGS.textFont;
                 const reference = prescribedRewritesEnabled && button.hasAttribute("data-contextual-numerical-rewrite");
                 button.disabled = !reference;
                 button.tabIndex = reference ? 0 : -1;
-                if (reference) button.addEventListener("click", () => showRestrictedNumericalRewrites());
+                if (reference) {
+                    button.setAttribute("aria-pressed", String(!!uiState.numericalRewriteReference));
+                    button.addEventListener("click", showRestrictedNumericalRewrites);
+                }
             });
         }
 
@@ -12087,7 +12106,7 @@ function renderToolArea() {
             hideToolOptionMenu();
             const builderActive = uiState.mode === "edit" && uiState.stage === "builder" && !!uiState.expressionBuilder;
             const integratedBuilder = builderActive && isIntegratedExpressionBuilder(uiState.expressionBuilder);
-            const selectionActive = uiState.mode === "edit" && !!selection.node && !builderActive;
+            const selectionActive = uiState.mode === "edit" && !!selection.node && !builderActive && !uiState.numericalRewriteReference;
             document.body.classList.toggle("expression-builder-active", builderActive);
             document.body.classList.toggle("builder-entry-mode", integratedBuilder);
             document.body.classList.toggle("replacement-builder-context", builderActive && isInContextReplacementBuilder());
@@ -12122,6 +12141,11 @@ function renderToolArea() {
                     mainActionPanel.replaceChildren();
                     mainActionPanel.classList.add("hidden");
                 }
+                return;
+            }
+
+            if (uiState.numericalRewriteReference) {
+                showInactivePostSelectionPalette();
                 return;
             }
 
@@ -12451,38 +12475,39 @@ function renderToolArea() {
             renderToolArea();
         }
 
-        function appendExplodedRewriteExpression(container, expression, label) {
-            const node = textToExpression(expression);
-            const math = document.createElement("span");
-            ExplodedAlgebraRenderer.renderExpressionInto(math, node, {
-                className: "numerical-rewrite-expression",
-                role: "img",
-                ariaLabel: `${label}, ${ExplodedAlgebraRenderer.expressionToCompactText(node).replace(/\s+/g, " ")}`,
-                focusable: false,
-                settings: { expressionOutline: false, marginX: 6, marginY: 6 }
-            });
-            container.append(math);
+        function showRestrictedNumericalRewrites() {
+            if (closeNumericalRewriteReference()) return;
+
+            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
+            const original = next ? textToExpression(next.from) : null;
+            const replacement = next ? textToExpression(next.to) : null;
+            const description = next ? (
+                `Numerical rewrite from ${ExplodedAlgebraRenderer.expressionToCompactText(original)} ` +
+                `to ${ExplodedAlgebraRenderer.expressionToCompactText(replacement)}`
+            ).replace(/\s+/g, " ") : "";
+            uiState.numericalRewriteReference = {
+                original, replacement, description,
+                zoom: workspaceZoom, panX: workspacePanX, panY: workspacePanY,
+                manuallyPanned: workspaceViewManuallyPanned
+            };
+            numericalRewriteMessage.textContent = next ? "Next numerical rewrite" : "All numerical rewrites are complete.";
+            renderToolArea();
+            drawExpression();
+            if (next) resetWorkspacePanToDefault();
+            numericalRewriteBack.focus({ preventScroll: true });
         }
 
-        function showRestrictedNumericalRewrites() {
-            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
-            document.getElementById("numericalRewriteTitle").textContent = "Next numerical rewrite";
-            const message = document.getElementById("numericalRewriteMessage");
-            message.hidden = false;
-            message.textContent = next ? "Prepare and select the expression on the left, then press 123 to apply the rewrite."
-                : "All numerical rewrites are complete. Arrange the expression to match the goal.";
-            const list = document.querySelector("#numericalRewriteList ul");
-            list.replaceChildren();
-            if (next) {
-                const row = document.createElement("li");
-                row.className = "numerical-rewrite-line";
-                appendExplodedRewriteExpression(row, next.from, "Original expression");
-                row.append("→");
-                appendExplodedRewriteExpression(row, next.to, "Replacement expression");
-                list.append(row);
-            }
-            document.getElementById("numericalRewriteClose").textContent = "Close";
-            numericalRewriteDialog.showModal();
+        function closeNumericalRewriteReference() {
+            const reference = uiState.numericalRewriteReference;
+            if (!reference) return false;
+            uiState.numericalRewriteReference = null;
+            workspaceZoom = reference.zoom;
+            workspaceViewManuallyPanned = reference.manuallyPanned;
+            renderToolArea();
+            drawExpression();
+            setWorkspacePan(reference.panX, reference.panY);
+            mainActionPanel?.querySelector("[data-contextual-numerical-rewrite]")?.focus({ preventScroll: true });
+            return true;
         }
 
         function commitRestrictedNumericalRewrite(value) {
@@ -12854,6 +12879,7 @@ function renderToolArea() {
             if (uiState.mode !== "edit" || uiState.stage === "postview") {
                 return;
             }
+            if (closeNumericalRewriteReference()) return;
             const builder = uiState.stage === "builder" ? uiState.expressionBuilder : null;
             if (builder) {
                 if (!isIntegratedExpressionBuilder(builder)) {

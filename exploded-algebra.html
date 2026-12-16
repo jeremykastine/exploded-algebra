@@ -4256,42 +4256,22 @@
             max-height: 18rem;
             overflow: auto;
         }
-        .numerical-rewrite-dialog { width: min(32rem, calc(100% - 2rem)); }
-        #numericalRewriteMessage { margin: 0 0 0.85rem; }
-        .numerical-rewrite-list {
-            max-height: min(45vh, 26rem);
-            overflow: auto;
-            border: 1px solid #d5d9de;
-            border-radius: 0.35rem;
-        }
-        .numerical-rewrite-list ul {
-            width: max-content;
-            min-width: 100%;
-            margin: 0;
-            padding: 0;
-            list-style: none;
-        }
-        .numerical-rewrite-list li { padding: 0.45rem 0.75rem; }
-        .numerical-rewrite-list li + li { border-top: 1px solid #d5d9de; }
-        .numerical-rewrite-line {
-            display: flex;
+        .workspace-numerical-rewrite {
             align-items: center;
-            justify-content: center;
-            gap: 0.65em;
-            white-space: nowrap;
+            justify-content: space-between;
+            gap: 0.65rem;
+            color: #202020;
+            font: 1rem/1.3 Verdana, Arial, Helvetica, sans-serif;
+            white-space: normal;
+            cursor: default;
         }
-        .numerical-rewrite-expression { display: block; }
-        .numerical-rewrite-list button {
-            min-height: 2.75rem;
-            padding: 0.3rem 0.6rem;
-            border: 1px solid #858e9b;
-            border-radius: 0.3rem;
-            background: #fff;
-            color: inherit;
+        .workspace-numerical-rewrite:not([hidden]) { display: flex; }
+        #numericalRewriteBack {
+            flex: none;
+            min-height: 2rem;
             font: inherit;
             cursor: pointer;
         }
-        .numerical-rewrite-list button:hover { background: #e8f1ff; }
         body.settings-active .workspace-utility-menu { display: none !important; }
         .palette-resize-handle-nw {
             position: absolute;
@@ -4343,8 +4323,12 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T18:13:40-05:00">12/16/26, 6:13 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T18:19:10-05:00">12/16/26, 6:19 PM EST</time></p>
     <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Current expression in conventional notation" aria-live="polite" tabindex="0" hidden></div>
+    <div id="numericalRewriteNotice" class="workspace-conventional-line workspace-numerical-rewrite" hidden>
+        <span id="numericalRewriteMessage" role="status"></span>
+        <button id="numericalRewriteBack" type="button">Back to exercise</button>
+    </div>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4477,26 +4461,12 @@
             <form method="dialog"><button>Close</button></form>
         </div>
     </dialog>
-    <dialog id="numericalRewriteDialog" class="workspace-dialog numerical-rewrite-dialog"
-        aria-labelledby="numericalRewriteTitle" aria-describedby="numericalRewriteMessage">
-        <form method="dialog">
-            <h2 id="numericalRewriteTitle"></h2>
-            <p id="numericalRewriteMessage" hidden></p>
-            <div id="numericalRewriteList" class="numerical-rewrite-list" role="region"
-                aria-label="Recorded rewrites" tabindex="0">
-                <ul role="list"></ul>
-            </div>
-            <div class="workspace-dialog-actions">
-                <button id="numericalRewriteClose" autofocus>Close</button>
-            </div>
-        </form>
-    </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261216-minimal-playback"></script>
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261216-exploded-rewrite"></script>
+    <script src="exploded-algebra-tool.js?v=20261216-workspace-rewrite"></script>
 
 </body>
 </html>
