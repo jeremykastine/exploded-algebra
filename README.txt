@@ -11,10 +11,11 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback shows the current expression, the next numerical rewrite's original
-and replacement, and the final goal in one exploded chain with diagonal arrows.
-The middle pair updates after every numerical rewrite. Once all rewrites are
-complete, the chain connects the current expression directly to the goal.
+Playback shows the current expression above the final goal with a down arrow.
+To the right, each remaining numerical rewrite gets its own column with the
+original above the replacement and a down arrow between them. Columns appear
+in recorded order. Applying the next rewrite removes its column. Pan right to
+see additional columns when the full sequence extends beyond the screen.
 
 Select a part matching the next rewrite's original expression, then press 123
 to apply the recorded replacement. Students choose the algebraic property moves

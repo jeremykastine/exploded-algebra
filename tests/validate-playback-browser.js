@@ -52,9 +52,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const workspace = page.locator('#expressionWorkspaceSvg');
         const arrows = workspace.locator('path[stroke="#555"]');
         assert.equal(await page.locator('dialog[open]').count(), 0);
-        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', 'x', '2', '3', '6', '2', 'x', '6']);
-        assert.equal(await arrows.count(), 3);
-        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite .+ After rewrite 6\. Final goal/);
+        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', 'x', '2', 'x', '6', '2', '3', '6']);
+        assert.equal(await arrows.count(), 2);
+        assert.match(await workspace.getAttribute('aria-label'), /Final goal .+\. Rewrite 1 from .+ to 6/);
+        const arrowCoordinates = () => arrows.evaluateAll(paths =>
+            paths.map(path => path.getAttribute('d').split(/[\sML]+/).filter(Boolean).map(Number)));
+        const firstColumns = await arrowCoordinates();
+        for (const [x1, y1, x2, y2] of firstColumns) {
+            assert.equal(x1, x2, 'Arrows point straight down');
+            assert(y2 > y1);
+        }
+        assert(firstColumns[1][0] > firstColumns[0][0], 'The rewrite is to the right of the exercise');
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
@@ -84,7 +92,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (let i = 0; i < 8 && (await state()).index; i++) await page.evaluate(() => testEA.undoExpressionStep());
         assert.equal((await state()).index, 0);
         assert.equal((await state()).celebrated, false);
-        assert.equal(await arrows.count(), 3, 'Undo restores the next rewrite in the workspace');
+        assert.equal(await arrows.count(), 2, 'Undo restores the next rewrite in the workspace');
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
         await open(repeated);
@@ -93,15 +101,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0]); await numerical();
         assert.equal((await state()).index, 2);
         assert.equal((await state()).complete, true);
-        // A later rewrite is blocked even when already selectable.
-        await open({ s: '((2)+(3)+(4)+(5))', r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)']], g: '((5)+(9))' });
+        // All remaining rewrites appear in order, and only the first can be applied.
+        await open({ s: '((2)+(3)+(4)+(5))',
+            r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)'], ['((5)+(9))', '(14)']], g: '(14)' });
+        assert.equal(await arrows.count(), 4);
+        assert.match(await workspace.getAttribute('aria-label'),
+            /Rewrite 1 from .+ to 5\. Rewrite 2 from .+ to 9\. Rewrite 3 from .+ to 14/);
+        const starts = (await arrowCoordinates()).map(([x]) => x);
+        assert(starts.every((x, i) => i === 0 || x > starts[i - 1]));
         await select([], 2, 3); await numerical();
         assert.equal((await state()).index, 0);
-        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite 2\s*\+\s*3\. After rewrite 5/);
         await page.mouse.click(20, 600);
         await select([], 0, 1); await numerical();
         assert.equal((await state()).index, 1);
-        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite 4\s*\+\s*5\. After rewrite 9/);
+        assert.equal(await arrows.count(), 3);
+        assert.match(await workspace.getAttribute('aria-label'), /Rewrite 2 from 4\s*\+\s*5 to 9\. Rewrite 3 from .+ to 14/);
+        assert.doesNotMatch(await workspace.getAttribute('aria-label'), /Rewrite 1 from/);
         // Ordered source operands remain significant.
         await open({ s: '((3)*(2))', r: [['((2)*(3))', '(6)']], g: '(6)' });
         await select([], 0, 1);
@@ -201,12 +216,29 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         assert.equal(await page.evaluate(() => testEA.getAnimation() === undefined || testEA.getAnimation() === null), true);
         await settled();
-        // Check a narrow touch viewport for the reference, arrow, and goal.
+        // On a narrow viewport the sequence remains pannable to the right.
         await page.setViewportSize({ width: 390, height: 844 });
         await open(distribution);
-        assert.equal(await arrows.count(), 3);
-        const goal = await workspace.locator('text').last().boundingBox();
+        assert.equal(await arrows.count(), 2);
+        const goal = await workspace.locator('text').nth(5).boundingBox();
         assert(goal && goal.x + goal.width <= 390, 'The example goal fits in the mobile viewport');
+        await open({
+            s: '((100000000)+(200000000)+(400000000)+(500000000)+(600000000)+(700000000))',
+            r: [
+                ['((100000000)+(200000000))', '(300000000)'],
+                ['((400000000)+(500000000))', '(900000000)'],
+                ['((600000000)+(700000000))', '(1300000000)']
+            ],
+            g: '((300000000)+(900000000)+(1300000000))'
+        });
+        assert.equal(await arrows.count(), 4);
+        const lastArrowX = () => arrows.last().evaluate(path => path.getBoundingClientRect().x);
+        assert(await lastArrowX() > 390);
+        await page.mouse.move(340, 440);
+        await page.mouse.down();
+        await page.mouse.move(40, 440, { steps: 8 });
+        await page.mouse.up();
+        assert(await lastArrowX() < 390, 'Panning reveals the later rewrite columns');
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
         console.log('Browser playback: numerical ordering/repeats, alternate algebra routes, Undo, optional build, both legacy codecs, sharing, goal-only completion, phased left/right distribution, cancellation, reduced motion and mobile layout passed.');

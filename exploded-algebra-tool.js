@@ -5985,50 +5985,52 @@ ctx.font = SETTINGS.textFont;
             return copyContext(builder.mainRoot);
         }
 
-        function layoutPlaybackChain(root) {
+        function layoutPlaybackColumns(current) {
             const level = getCurrentLevel();
             if (!level?.playbackData) return [];
 
-            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
-            const entries = next ? [
-                { expression: next.from, label: "Before rewrite" },
-                { expression: next.to, label: "After rewrite" }
-            ] : [];
-            entries.push({ expression: level.playbackData.g, label: "Final goal" });
+            const columns = [{ before: current, after: textToExpression(level.playbackData.g) }];
+            const rewrites = prescribedGuide?.rewrites || [];
+            for (const { from, to } of rewrites.slice(numericalRewriteIndex)) {
+                columns.push({ before: textToExpression(from), after: textToExpression(to) });
+            }
 
-            const gap = next ? 44 : 96;
-            const arrowEndGap = next ? 8 : 15;
-            let previous = root;
-            return entries.map(({ expression, label }, index) => {
-                const node = textToExpression(expression);
-                layoutExpressionWithSettings(node, ctx, SETTINGS, previous.right() + gap, previous.bottom() + gap);
-                const arrowStartGap = index === 0 ? 23 : 8;
-                const link = { node, label, x1: previous.right() + arrowStartGap, y1: previous.bottom() + arrowStartGap,
-                    x2: node.left() - arrowEndGap, y2: node.top() - arrowEndGap };
-                previous = node;
-                return link;
+            const top = current.top();
+            let left = current.left();
+            columns.forEach(({ before, after }, index) => {
+                if (index > 0) measureNodeWithContext(before, ctx, SETTINGS);
+                measureNodeWithContext(after, ctx, SETTINGS);
+                const width = Math.max(before.layout.width, after.layout.width);
+                placeNodeWithSettings(before, left + (width - before.layout.width) / 2, top, SETTINGS);
+                placeNodeWithSettings(after, left + (width - after.layout.width) / 2, before.bottom() + 56, SETTINGS);
+                left += width + 56;
             });
+            return columns;
         }
 
-        function drawPlaybackLink({ node, x1, y1, x2, y2 }) {
+        function drawPlaybackColumn({ before, after }, index) {
+            // The workspace already draws the editable expression and its selection.
+            if (index > 0) drawNodeRecursiveToContext(before, ctx, SETTINGS);
+
+            const x = (before.left() + before.right()) / 2;
+            const startY = before.bottom() + (index === 0 ? 23 : 8);
+            const endY = after.top() - 8;
             ctx.save();
             ctx.strokeStyle = "#555";
             ctx.fillStyle = "#555";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
+            ctx.moveTo(x, startY);
+            ctx.lineTo(x, endY);
             ctx.stroke();
-            const angle = Math.atan2(y2 - y1, x2 - x1);
-            const size = Math.min(10, Math.hypot(x2 - x1, y2 - y1) / 3);
             ctx.beginPath();
-            ctx.moveTo(x2, y2);
-            ctx.lineTo(x2 - size * Math.cos(angle - Math.PI / 6), y2 - size * Math.sin(angle - Math.PI / 6));
-            ctx.lineTo(x2 - size * Math.cos(angle + Math.PI / 6), y2 - size * Math.sin(angle + Math.PI / 6));
-            ctx.lineTo(x2, y2);
+            ctx.moveTo(x, endY);
+            ctx.lineTo(x - 5, endY - 9);
+            ctx.lineTo(x + 5, endY - 9);
+            ctx.lineTo(x, endY);
             ctx.fill();
             ctx.restore();
-            drawNodeRecursiveToContext(node, ctx, SETTINGS);
+            drawNodeRecursiveToContext(after, ctx, SETTINGS);
         }
 
         function makeDistributionAnimation(direction) {
@@ -6190,22 +6192,23 @@ ctx.font = SETTINGS.textFont;
             }
 
             layoutExpression(explodedDisplayRoot);
+            const playbackColumns = layoutPlaybackColumns(explodedDisplayRoot);
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
                 right: explodedDisplayRoot.right(),
                 bottom: explodedDisplayRoot.bottom()
             };
-            const playbackChain = layoutPlaybackChain(explodedDisplayRoot);
-            const lastLink = playbackChain.at(-1);
-            if (lastLink) {
-                workspaceDisplayBounds.right = lastLink.node.right();
-                workspaceDisplayBounds.bottom = lastLink.node.bottom();
+            for (const { before, after } of playbackColumns) {
+                workspaceDisplayBounds.left = Math.min(workspaceDisplayBounds.left, before.left(), after.left());
+                workspaceDisplayBounds.right = Math.max(workspaceDisplayBounds.right, before.right(), after.right());
+                workspaceDisplayBounds.bottom = Math.max(workspaceDisplayBounds.bottom, after.bottom());
             }
-            const chainDescription = playbackChain.map(({ node, label }) =>
-                `${label} ${ExplodedAlgebraRenderer.expressionToCompactText(node).replace(/\s+/g, " ")}`
-            );
-            workspaceSvg.setAttribute("aria-label", ["Exploded Algebra expression workspace", ...chainDescription].join(". "));
+            const describeExpression = node => ExplodedAlgebraRenderer.expressionToCompactText(node).replace(/\s+/g, " ");
+            const descriptions = playbackColumns.map(({ before, after }, index) => index === 0
+                ? `Final goal ${describeExpression(after)}`
+                : `Rewrite ${numericalRewriteIndex + index} from ${describeExpression(before)} to ${describeExpression(after)}`);
+            workspaceSvg.setAttribute("aria-label", ["Exploded Algebra expression workspace", ...descriptions].join(". "));
             const padding = 40;
             const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceDisplayBounds.right + padding));
             const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceDisplayBounds.bottom + padding));
@@ -6244,7 +6247,7 @@ ctx.font = SETTINGS.textFont;
 
             drawExpressionOutlineToContext(explodedDisplayRoot, ctx, SETTINGS);
             drawDemoSelectionPrompt();
-            playbackChain.forEach(drawPlaybackLink);
+            playbackColumns.forEach(drawPlaybackColumn);
             if (builder && !workspaceViewManuallyPanned) {
                 resetWorkspacePanToDefault();
             }
@@ -6252,7 +6255,7 @@ ctx.font = SETTINGS.textFont;
             // setSvgSize restores the SVG's CSS size when the expression changes.
             // Keep its rendered size in sync with the current workspace zoom.
             applyWorkspaceZoomSizing();
-            if (lastLink) setWorkspacePan(workspacePanX, workspacePanY);
+            if (playbackColumns.length) setWorkspacePan(workspacePanX, workspacePanY);
 
         }
 
