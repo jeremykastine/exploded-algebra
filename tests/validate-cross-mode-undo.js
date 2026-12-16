@@ -23,6 +23,7 @@ const builder = {
 };
 let renders = 0;
 const scope = {
+  numericalRewriteIndex: 0, resetGuidedCelebration() {},
   demoStepIndex: 0,
   ExprNode, expressionRoot: builder.root, currentExpressionRoot: builder.root,
   completedSteps: [], completionExportReadyForRun: false, completionExportCompletedAtDate: null,
@@ -75,3 +76,4 @@ assert.equal(scope.stableExpressionState, null);
 assert.equal(scope.expressionUndoHistory.length, 0);
 assert.equal(renders, 1);
 console.log('Cross-mode Undo restores independent builder history and clears discarded recording actions.');
+

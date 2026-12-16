@@ -6,6 +6,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-tool
 const callbacks = new Map();
 let nextId = 0, starts = 0, stops = 0;
 const scope = {
+  playbackComplete: true, isMinimalPlaybackComplete: () => scope.playbackComplete,
   guidedCompletionCelebrated: false, guidedCelebrationFrame: null, stopGuidedConfetti: null,
   compilingMoves: false, restoringGuidedUndo: false, buildingStartingExpression: false,
   uiState: { stage: 'idle', activeTool: null },
@@ -38,9 +39,9 @@ scope.compilingMoves = true; scope.maybeCelebrateGuidedCompletion(); flush();
 assert.equal(starts, 1, 'Import compilation never celebrates');
 scope.compilingMoves = false; scope.restoringGuidedUndo = true; scope.maybeCelebrateGuidedCompletion(); flush();
 assert.equal(starts, 1, 'Undo reconstruction never celebrates');
-scope.restoringGuidedUndo = false; scope.isDemoModeActive = () => false;
+scope.restoringGuidedUndo = false; scope.playbackComplete = false;
 scope.maybeCelebrateGuidedCompletion(); flush(); assert.equal(starts, 1, 'Free Play never celebrates');
-scope.isDemoModeActive = () => true; scope.getCurrentDemoSteps = () => [];
+scope.playbackComplete = true; scope.getCurrentDemoSteps = () => [];
 scope.maybeCelebrateGuidedCompletion(); flush(); assert.equal(starts, 2, 'A completed build-only guide celebrates');
 scope.resetGuidedCelebration(); scope.maybeCelebrateGuidedCompletion(); scope.resetGuidedCelebration(); flush();
 assert.equal(starts, 2, 'Reset cancels a pending celebration');
@@ -79,3 +80,4 @@ for (const reduced of [false, true]) {
   assert.equal(canvases.size, 0); assert.equal(frames.size, 0);
 }
 console.log('Completion waits for the final action, celebrates once, supports build-only runs, and cleans up normal/reduced-motion confetti.');
+

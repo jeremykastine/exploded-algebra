@@ -1391,7 +1391,8 @@ Promise.resolve().then(() => {
         const levelContent = document.getElementById("levelContent");
 
         const ASSISTANCE_MODES = {
-            guided: "guided",
+            guided: "guided", // Used only by legacy recording reconstruction.
+            playback: "playback",
             free: "free"
         };
 
@@ -1401,7 +1402,8 @@ Promise.resolve().then(() => {
         const exerciseSources = ["custom", "builtin"];
         const creativeSessionActive = ["free", "creative"].includes(playerQuery.get("mode")) ||
             (!playerQuery.has("moves") && !requestedLevelFile && !exerciseSources.includes(navigationSource));
-        const prescribedRewritesEnabled = false;
+        let prescribedRewritesEnabled = false;
+        let numericalRewriteIndex = 0;
         let prescribedGuide = null;
         let assistanceMode = ASSISTANCE_MODES.free;
         let buildFirstEnabled = false;
@@ -1796,7 +1798,9 @@ Promise.resolve().then(() => {
         function renderWorkspaceNotation(displayRoot, builder) {
             workspaceCurrentNotation.hidden = !displayRoot && !builder;
             // Keep the field in place while entry temporarily replaces the notation.
-            workspaceCurrentNotation.innerHTML = builder ? "Building expression…"
+            workspaceCurrentNotation.innerHTML = builder?.tool === "studentInitial" && getCurrentLevel()?.playbackData
+                ? "Starting expression: " + ExplodedAlgebraRenderer.expressionToCodeMarkup(builder.mainRoot, false, false)
+                : builder ? "Building expression…"
                 : displayRoot ? ExplodedAlgebraRenderer.expressionToCodeMarkup(displayRoot, false, false) || "□" : "";
         }
 
@@ -2674,6 +2678,7 @@ Promise.resolve().then(() => {
         function captureExpressionUndoState() {
             return {
                 root: cloneExpressionTree(expressionRoot),
+                numericalRewriteIndex,
                 completedSteps: Array.isArray(completedSteps) ? completedSteps.slice() : [],
                 recorderActionCount: solutionRecorder && Array.isArray(solutionRecorder.actions)
                     ? solutionRecorder.actions.length
@@ -2773,6 +2778,8 @@ Promise.resolve().then(() => {
             const replayingGuidedUndo = isDemoModeActive();
             const guidedUndoStepIndex = demoStepIndex;
             const snapshot = expressionUndoHistory.pop();
+            numericalRewriteIndex = snapshot.numericalRewriteIndex || 0;
+            resetGuidedCelebration();
             expressionRoot = cloneExpressionTree(snapshot.root);
             currentExpressionRoot = expressionRoot;
             completedSteps = Array.isArray(snapshot.completedSteps) ? snapshot.completedSteps.slice() : [];
@@ -3693,36 +3700,7 @@ Promise.resolve().then(() => {
         }
 
         function makePrescribedNumericalGuide(level) {
-            if (!Array.isArray(level.recordedActions) || !Array.isArray(level.demo?.steps)) return null;
-
-            const { moves } = inspectMoveHistory(level, true);
-            const steps = [];
-            const choices = new Map();
-            const rewrites = [];
-            const moveEnds = [];
-            for (const move of moves) {
-                if (move.isRecordedNumerical && move.numericalRewrite) {
-                    const { from, to } = move.numericalRewrite;
-                    const original = textToExpression(from);
-                    const replacement = textToExpression(to);
-                    if (!exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(original), evaluateNumericalRewriteNodeExactly(replacement)) ||
-                        numericalRewriteNodesHaveSameStructure(original, replacement)) {
-                        throw new Error("The recording contains an invalid numerical replacement.");
-                    }
-                    if (!choices.has(from)) choices.set(from, new Set());
-                    const replacements = choices.get(from);
-                    if (!replacements.has(to)) {
-                        replacements.add(to);
-                        rewrites.push({ from, to });
-                    }
-                    steps.push(move.demo[0], { type: "tool", tool: "numericalRewrite" },
-                        { type: "action", action: "chooseNumericalRewrite", value: to });
-                } else {
-                    steps.push(...move.demo);
-                }
-                moveEnds.push(steps.length);
-            }
-            return { steps, choices, rewrites, moveEnds };
+            return level.playbackData ? { rewrites: level.playbackData.r.map(([from, to]) => ({ from, to })) } : null;
         }
 
         function getCurrentDemoSteps() {
@@ -3789,28 +3767,31 @@ Promise.resolve().then(() => {
         }
 
         function assistanceModeFromQueryString() {
-            // Every loaded recording is guided, including legacy unguided links.
-            return ASSISTANCE_MODES.guided;
+            // Older links also open the current playback mode.
+            return ASSISTANCE_MODES.playback;
         }
 
         function normalizeAssistanceModeForLevel(mode, level) {
-            return mode === ASSISTANCE_MODES.free && level?.creative === true
-                ? ASSISTANCE_MODES.free : ASSISTANCE_MODES.guided;
+            return level?.creative === true ? ASSISTANCE_MODES.free : ASSISTANCE_MODES.playback;
         }
 
         function startLoadedLevel(mode, buildFirst) {
-            const level = getCurrentLevel();
-            assistanceMode = normalizeAssistanceModeForLevel(mode, level);
-            if (assistanceMode === ASSISTANCE_MODES.guided && !hasGuidedMode(level)) {
-                showNoLevelSelectedState("This exercise has no recorded guide. Open a saved move history for Guided Replay, or choose Free Play from the menu.");
-                return;
+            let level = getCurrentLevel();
+            if (!level.creative && !level.playbackData) {
+                const { moves } = inspectMoveHistory(level, true);
+                level = makeMinimalPlaybackLevel({
+                    s: level.startExpression,
+                    r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
+                        .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
+                    g: level.finalExpression || moves.at(-1)?.expression || level.startExpression
+                });
+                LEVELS[currentLevelIndex] = level;
             }
-            const hasBuild = Array.isArray(level.initialBuilderActions) && level.initialBuilderActions.some(step => step && step.type !== "view");
-            buildFirstEnabled = level.creative === true ? buildFirst === true
-                : hasBuild && (buildFirst === undefined ? playerQuery.get("build") === "1" : buildFirst === true);
+            assistanceMode = normalizeAssistanceModeForLevel(mode, level);
+            buildFirstEnabled = buildFirst === undefined ? playerQuery.get("build") === "1" : buildFirst === true;
             document.body.classList.remove("no-level-loaded");
             exerciseLoadStatus.hidden = true;
-            loadLevel(0, buildFirstEnabled);
+            loadLevel(0, level.creative === true || buildFirstEnabled);
         }
 
         function getDemoTargetNode(step) {
@@ -4213,6 +4194,10 @@ Promise.resolve().then(() => {
         }
 
         function updateStepCompletion(level) {
+            if (level?.playbackData) {
+                completedSteps = [isMinimalPlaybackComplete()];
+                return;
+            }
             if (buildingStartingExpression || !level || !Array.isArray(level.steps)) {
                 return;
             }
@@ -4412,25 +4397,54 @@ Promise.resolve().then(() => {
             }
         }
 
+        function makeMinimalPlaybackLevel(data) {
+            // Parsing validates structure; exact rational arithmetic validates every
+            // replacement, including expansions and reciprocals. Preserve repeats.
+            const start = textToExpression(data.s), goal = textToExpression(data.g);
+            for (const [from, to] of data.r) {
+                const original = textToExpression(from), replacement = textToExpression(to);
+                if (!exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(original), evaluateNumericalRewriteNodeExactly(replacement)) ||
+                    numericalRewriteNodesHaveSameStructure(original, replacement)) throw new Error("The exercise contains an invalid numerical rewrite.");
+            }
+            return {
+                id: "shared-exercise", title: "Playback", kind: "interactive", playbackData: clonePlainData(data),
+                startExpression: data.s, finalExpression: data.g,
+                initialKatex: ExplodedAlgebraRenderer.expressionToKatex(start),
+                finalKatex: ExplodedAlgebraRenderer.expressionToKatex(goal),
+                steps: [{ expression: data.g }], variables: BUILDER_VARIABLES.slice()
+            };
+        }
+
         function installCompactMoves(text, buildOverride) {
             const decoded = ExplodedAlgebraMoves.decode(text);
-            if (buildOverride !== null && buildOverride !== undefined && !["0", "1"].includes(buildOverride)) {
-                throw new Error("The build option must be 0 or 1.");
-            }
-            const level = compileCompactMoves(decoded);
+            if (buildOverride !== null && buildOverride !== undefined && !["0", "1"].includes(buildOverride)) throw new Error("The build option must be 0 or 1.");
+            const level = decoded.version === 3 ? makeMinimalPlaybackLevel(decoded.exercise) : compileCompactMoves(decoded);
             LEVELS.splice(0, LEVELS.length, level);
             currentLevelIndex = 0;
             shareBuildDefault = buildOverride == null ? decoded.build : buildOverride === "1";
-            startLoadedLevel(ASSISTANCE_MODES.guided, shareBuildDefault);
-            return level;
+            startLoadedLevel(ASSISTANCE_MODES.playback, shareBuildDefault);
+            return getCurrentLevel();
         }
 
         function updateShareMovesPreview() {
             sharePayload = "";
             try {
-                const original = getCurrentLevel()?.compactPayload;
-                const version = original ? ExplodedAlgebraMoves.decode(original).version : 2;
-                sharePayload = ExplodedAlgebraMoves.encode(getCompactEventsForCurrentRun(), shareBuildInput.checked, version);
+                const level = getCurrentLevel();
+                let data = level.playbackData;
+                if (!data) {
+                    if (buildingStartingExpression || uiState.expressionBuilder || uiState.stage !== "idle") {
+                        throw new Error("Finish the expression and current transformation before sharing an exercise.");
+                    }
+                    const { moves } = inspectMoveHistory({
+                        startExpression: level.startExpression, finalExpression: getExpressionTextForTrace(),
+                        recordedActions: solutionRecorder?.actions || [], demo: { steps: solutionRecorder?.demoSteps || [] }
+                    }, true);
+                    data = { s: level.startExpression,
+                        r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
+                            .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
+                        g: getExpressionTextForTrace() };
+                }
+                sharePayload = ExplodedAlgebraMoves.encodeExercise(data, shareBuildInput.checked);
                 const url = new URL("exploded-algebra.html", window.location.href);
                 url.search = new URLSearchParams({ moves: sharePayload, build: shareBuildInput.checked ? "1" : "0" });
                 url.hash = "";
@@ -4482,7 +4496,7 @@ Promise.resolve().then(() => {
 
         function updateExerciseMenu(level) {
             resetRunButton.disabled = !level;
-            moveHistoryButton.disabled = !level || (!level.creative && !level.compactMoves);
+            moveHistoryButton.disabled = !level || (!level.creative && !level.playbackData && !level.compactMoves);
         }
 
         const STEP_PANEL_SCROLL_DURATION_MS = 2000;
@@ -4757,7 +4771,9 @@ Promise.resolve().then(() => {
             }
 
             currentLevelIndex = levelIndex;
-            prescribedGuide = prescribedRewritesEnabled && !level.creative ? makePrescribedNumericalGuide(level) : null;
+            prescribedRewritesEnabled = !!level.playbackData && !level.creative;
+            numericalRewriteIndex = 0;
+            prescribedGuide = prescribedRewritesEnabled ? makePrescribedNumericalGuide(level) : null;
             buildingStartingExpression = buildFirst || level.partialInitial === true;
             document.body.classList.toggle("creative-workspace", level.creative === true);
             resetDemoStateForCurrentLevel();
@@ -5970,6 +5986,164 @@ ctx.font = SETTINGS.textFont;
             return copyContext(builder.mainRoot);
         }
 
+        function getPlaybackGoalDisplay(root) {
+            const level = getCurrentLevel();
+            if (!level?.playbackData) return null;
+            const node = textToExpression(level.playbackData.g);
+            layoutExpressionWithSettings(node, ctx, SETTINGS, root.right() + 96, root.bottom() + 96);
+            return { node, x1: root.right() + 23, y1: root.bottom() + 23,
+                x2: node.left() - 15, y2: node.top() - 15 };
+        }
+
+        function drawPlaybackGoal(goal) {
+            ctx.save();
+            ctx.strokeStyle = "#555"; ctx.fillStyle = "#555"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(goal.x1, goal.y1); ctx.lineTo(goal.x2, goal.y2); ctx.stroke();
+            const angle = Math.atan2(goal.y2 - goal.y1, goal.x2 - goal.x1), size = 10;
+            ctx.beginPath(); ctx.moveTo(goal.x2, goal.y2);
+            ctx.lineTo(goal.x2 - size * Math.cos(angle - Math.PI / 6), goal.y2 - size * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(goal.x2 - size * Math.cos(angle + Math.PI / 6), goal.y2 - size * Math.sin(angle + Math.PI / 6));
+            ctx.lineTo(goal.x2, goal.y2); ctx.fill(); ctx.restore();
+            drawNodeRecursiveToContext(goal.node, ctx, SETTINGS);
+        }
+
+        function makeDistributionAnimation(direction) {
+            const original = cloneSelectedRangeNode();
+            layoutExpressionWithSettings(original, ctx, SETTINGS, 0, 0);
+            const sumIndex = direction === "left" ? original.args.length - 1 : 0;
+            const sum = original.args[sumIndex];
+            const factors = original.args.filter((_, i) => i !== sumIndex);
+            const rows = sum.args.map(term => {
+                const copiedFactors = factors.map(cloneNode), termCopy = cloneNode(term);
+                const product = makeProductFromFactors(direction === "left" ? [...copiedFactors, termCopy] : [termCopy, ...copiedFactors]);
+                return { product, factors: copiedFactors, term: termCopy };
+            });
+            const final = makeSumFromTerms(rows.map(row => row.product));
+            layoutExpressionWithSettings(final, ctx, SETTINGS, 0, 0);
+            const originalTerms = sum.args.map(term => ({ x: term.left(), y: term.top() }));
+            const rowPositions = rows.map(row => ({
+                x: row.product.left(), y: row.product.top(), width: row.product.layout.width, height: row.product.layout.height,
+                termX: row.term.left(), termY: row.term.top(),
+                factors: row.factors.map(factor => ({ x: factor.left(), y: factor.top() })),
+                separators: row.product.layout.vLines.slice()
+            }));
+            const sumPosition = { x: sum.left(), y: sum.top(), width: sum.layout.width, height: sum.layout.height, lines: sum.layout.hLines.slice() };
+            const factorPositions = factors.map(factor => ({ x: factor.left(), y: factor.top() }));
+            const originalSeparators = original.layout.vLines.slice();
+            const originalHeight = original.layout.height, finalHeight = final.layout.height;
+            const originalWidth = original.layout.width;
+            const sprite = new ExprNode("animation", [], null);
+            const model = { phase: "spacing", spacing: 0, alignment: 0, frameId: null, sprite,
+                needsSpacing: Math.abs(finalHeight - originalHeight) > 0.5 };
+            sprite.animationWidth = originalWidth;
+            sprite.animationHeight = originalHeight;
+            const lerp = (a, b, t) => a + (b - a) * t;
+            const tint = (node, color, drawingContext) => {
+                drawingContext.save(); drawingContext.fillStyle = color; drawingContext.globalAlpha = SETTINGS.overlayAlpha;
+                const pad = getSelectionMargin();
+                drawingContext.fillRect(node.left() - pad, node.top() - pad, node.layout.width + pad * 2, node.layout.height + pad * 2);
+                drawingContext.restore();
+            };
+            sprite.drawDistributionFrame = (drawingContext, settings) => {
+                const x = sprite.left(), y = sprite.top(), space = model.spacing, slide = model.alignment;
+                const copies = model.phase !== "spacing";
+                const height = lerp(originalHeight, finalHeight, space);
+                const beam = new ExprNode("sum", copies ? rows.map(row => row.product) : sum.args);
+                beam.layout = { ...sum.layout, x: x + lerp(sumPosition.x, 0, slide),
+                    y, width: lerp(sumPosition.width, final.layout.width, slide), height,
+                    hLines: sumPosition.lines.map((line, i) => lerp(sumPosition.y + line, final.layout.hLines[i], space)) };
+                drawNodeToContext(beam, drawingContext, settings);
+                sum.args.forEach((term, i) => {
+                    const target = rowPositions[i];
+                    placeNodeWithSettings(term, x + lerp(originalTerms[i].x, target.termX, slide),
+                        y + lerp(originalTerms[i].y, target.termY, space), settings);
+                    drawNodeRecursiveToContext(term, drawingContext, settings);
+                    tint(term, uiState.previewColors[i + 1], drawingContext);
+                });
+                if (!copies) {
+                    const parent = new ExprNode("prod", original.args);
+                    parent.layout = { ...original.layout, x, y, height, vLines: originalSeparators };
+                    drawNodeToContext(parent, drawingContext, settings);
+                    factors.forEach((factor, i) => {
+                        placeNodeWithSettings(factor, x + factorPositions[i].x,
+                            y + factorPositions[i].y + (height - originalHeight) / 2, settings);
+                        drawNodeRecursiveToContext(factor, drawingContext, settings);
+                        tint(factor, uiState.previewColors[0], drawingContext);
+                    });
+                    return;
+                }
+                const offset = direction === "left" ? -12 : 12;
+                rows.forEach((row, i) => {
+                    const target = rowPositions[i];
+                    row.factors.forEach((factor, j) => {
+                        placeNodeWithSettings(factor, x + lerp(factorPositions[j].x + offset, target.factors[j].x, slide),
+                            y + target.factors[j].y, settings);
+                        drawNodeRecursiveToContext(factor, drawingContext, settings);
+                        tint(factor, uiState.previewColors[0], drawingContext);
+                    });
+                    const rowBeam = new ExprNode("prod", row.product.args);
+                    rowBeam.layout = { ...row.product.layout, x, y: y + target.y, width: target.width, height: target.height,
+                        vLines: target.separators.map((line, j) => {
+                            const originalIndex = j;
+                            return lerp(originalSeparators[originalIndex] + offset, target.x + line, slide);
+                        }) };
+                    drawNodeToContext(rowBeam, drawingContext, settings);
+                });
+            };
+            const replace = node => {
+                if (node === selection.node) {
+                    const before = node.args.slice(0, selection.firstPart).map(cloneNode);
+                    const after = node.args.slice(selection.lastPart + 1).map(cloneNode);
+                    return before.length || after.length ? new ExprNode("prod", [...before, sprite, ...after]) : sprite;
+                }
+                return new ExprNode(node.type, node.args.map(replace), node.value);
+            };
+            model.displayRoot = replace(expressionRoot);
+            model.update = (phase, progress) => {
+                model.phase = phase;
+                model.spacing = phase === "spacing" ? progress : 1;
+                model.alignment = phase === "alignment" ? progress : 0;
+                sprite.animationHeight = lerp(originalHeight, finalHeight, model.spacing);
+                sprite.animationWidth = lerp(originalWidth, final.layout.width, model.alignment);
+            };
+            return model;
+        }
+
+        function beginDistributionAnimation(direction, execute) {
+            if (compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { execute(); return; }
+            hideFloatingMenu();
+            workspaceSvg.setAttribute("data-distribution-phase", "highlight");
+            drawExpression();
+            uiState.previewTimerId = setTimeout(() => {
+                uiState.previewTimerId = null;
+                const model = makeDistributionAnimation(direction);
+                uiState.distributionAnimation = model;
+                const spacingDuration = model.needsSpacing ? 420 : 0;
+                const copiesDuration = 320, alignmentDuration = 650;
+                let start = null;
+                const tick = timestamp => {
+                    if (uiState.distributionAnimation !== model) return;
+                    if (start === null) start = timestamp;
+                    const elapsed = timestamp - start;
+                    if (elapsed >= spacingDuration + copiesDuration + alignmentDuration) {
+                        uiState.distributionAnimation = null;
+                        workspaceSvg.setAttribute("data-distribution-phase", "settled");
+                        execute(); return;
+                    }
+                    if (elapsed < spacingDuration) model.update("spacing", elapsed / spacingDuration);
+                    else if (elapsed < spacingDuration + copiesDuration) model.update("copies", 0);
+                    else {
+                        const t = (elapsed - spacingDuration - copiesDuration) / alignmentDuration;
+                        model.update("alignment", t * t * (3 - 2 * t));
+                    }
+                    workspaceSvg.setAttribute("data-distribution-phase", model.phase);
+                    drawExpression();
+                    model.frameId = requestAnimationFrame(tick);
+                };
+                model.frameId = requestAnimationFrame(tick);
+            }, SETTINGS.previewDurationMs);
+        }
+
         function drawExpression() {
             if (compilingMoves) return;
             updateWorkspaceToolbar();
@@ -5984,10 +6158,9 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const integratedBuilder = isIntegratedExpressionBuilder(builder);
             const contextualBuilder = isInContextReplacementBuilder(builder);
-            const explodedDisplayRoot = integratedBuilder || contextualBuilder
-                ? getExplodedBuilderDisplayRoot(builder)
-                : expressionRoot;
-            renderWorkspaceNotation(explodedDisplayRoot, builder);
+            const explodedDisplayRoot = uiState.distributionAnimation?.displayRoot || (integratedBuilder || contextualBuilder
+                ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
+            renderWorkspaceNotation(uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             if (uiState.mode === "inspect") {
                 return;
             }
@@ -5999,9 +6172,14 @@ ctx.font = SETTINGS.textFont;
                 right: explodedDisplayRoot.right(),
                 bottom: explodedDisplayRoot.bottom()
             };
+            const goalDisplay = getPlaybackGoalDisplay(explodedDisplayRoot);
+            if (goalDisplay) {
+                workspaceDisplayBounds.right = Math.max(workspaceDisplayBounds.right, goalDisplay.node.right());
+                workspaceDisplayBounds.bottom = Math.max(workspaceDisplayBounds.bottom, goalDisplay.node.bottom());
+            }
             const padding = 40;
-            const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(explodedDisplayRoot.layout.width + padding * 2));
-            const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(explodedDisplayRoot.layout.height + padding * 2));
+            const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceDisplayBounds.right + padding));
+            const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceDisplayBounds.bottom + padding));
             if (getSvgWidth(workspaceSvg) !== neededWidth || getSvgHeight(workspaceSvg) !== neededHeight) {
                 setSvgSize(workspaceSvg, neededWidth, neededHeight);
             }
@@ -6031,12 +6209,13 @@ ctx.font = SETTINGS.textFont;
 
             if (uiState.stage === "postview" && uiState.postviewData) {
                 drawPostview();
-            } else if (selection.node && uiState.stage !== "builder") {
+            } else if (selection.node && uiState.stage !== "builder" && !uiState.distributionAnimation) {
                 drawSelectionAndPreview();
             }
 
             drawExpressionOutlineToContext(explodedDisplayRoot, ctx, SETTINGS);
             drawDemoSelectionPrompt();
+            if (goalDisplay) drawPlaybackGoal(goalDisplay);
             if (builder && !workspaceViewManuallyPanned) {
                 resetWorkspacePanToDefault();
             }
@@ -6700,6 +6879,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function clearInteraction() {
+            if (uiState.distributionAnimation?.frameId != null) cancelAnimationFrame(uiState.distributionAnimation.frameId);
+            uiState.distributionAnimation = null;
+            workspaceSvg.removeAttribute("data-distribution-phase");
             if (uiState.postviewTimerId !== null) {
                 clearTimeout(uiState.postviewTimerId);
             }
@@ -7850,12 +8032,13 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getPrescribedNumericalRewriteChoices(selectedNode = cloneSelectedRangeNode()) {
-            const source = expressionToFullyParenthesizedText(selectedNode);
-            if (prescribedRewritesEnabled) {
-                return Array.from(prescribedGuide?.choices.get(source) || []);
+            if (!prescribedRewritesEnabled) {
+                const guide = getCurrentDemoStep();
+                return guide?.action === "chooseNumericalRewrite" ? [guide.value] : [];
             }
-            const guide = getCurrentDemoStep();
-            return guide?.action === "chooseNumericalRewrite" ? [guide.value] : [];
+            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
+            return next && selectedNode && numericalRewriteNodesHaveSameStructure(selectedNode, textToExpression(next.from))
+                ? [next.to] : [];
         }
 
         function exactRationalsAreEqual(first, second) {
@@ -10496,11 +10679,10 @@ ctx.font = SETTINGS.textFont;
         }
 
         function canNumericalRewrite(allowReference = false) {
+            if (prescribedRewritesEnabled && allowReference && !buildingStartingExpression) return uiState.stage === "idle";
             const selectedNode = cloneSelectedRangeNode();
             if (!selectedNode || !evaluateNumericalRewriteNodeExactly(selectedNode)) return false;
-            return !prescribedRewritesEnabled ||
-                (allowReference && !isDemoModeActive()) ||
-                getPrescribedNumericalRewriteChoices(selectedNode).length > 0;
+            return !prescribedRewritesEnabled || getPrescribedNumericalRewriteChoices(selectedNode).length > 0;
         }
 
         function applyFactorNumber() {
@@ -11866,11 +12048,13 @@ ctx.font = SETTINGS.textFont;
             mainActionPanel.innerHTML = `<div class="panel-tool-menu">${buildIntentCategoryMenuHtml()}</div>`;
             mainActionPanel.classList.remove("hidden");
             mainActionPanel.classList.add("preselection-action-preview");
-            mainActionPanel.setAttribute("aria-disabled", "true");
-            mainActionPanel.inert = true;
+            mainActionPanel.setAttribute("aria-disabled", String(!prescribedRewritesEnabled));
+            mainActionPanel.inert = !prescribedRewritesEnabled;
             mainActionPanel.querySelectorAll("button").forEach(button => {
-                button.disabled = true;
-                button.tabIndex = -1;
+                const reference = prescribedRewritesEnabled && button.hasAttribute("data-contextual-numerical-rewrite");
+                button.disabled = !reference;
+                button.tabIndex = reference ? 0 : -1;
+                if (reference) button.addEventListener("click", () => showRestrictedNumericalRewrites());
             });
         }
 
@@ -12055,16 +12239,8 @@ function renderToolArea() {
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled && isNumericalBuilderTool(toolName)) {
                 const choices = getPrescribedNumericalRewriteChoices();
-                if (isDemoModeActive()) {
-                    const next = getCurrentDemoSteps()[demoStepIndex + 1];
-                    if (next?.action === "chooseNumericalRewrite" && choices.includes(next.value)) {
-                        commitRestrictedNumericalRewrite(next.value);
-                    }
-                } else if (choices.length === 1) {
-                    commitRestrictedNumericalRewrite(choices[0]);
-                } else {
-                    showRestrictedNumericalRewrites(choices);
-                }
+                if (choices.length) commitRestrictedNumericalRewrite(choices[0]);
+                else showRestrictedNumericalRewrites();
                 return;
             }
 
@@ -12247,12 +12423,12 @@ function renderToolArea() {
             }
 
             if (toolName === "distributeLeftToRight") {
-                beginAutoPreviewThenExecute(applyLeftDistribution);
+                beginDistributionAnimation("left", applyLeftDistribution);
                 return;
             }
 
             if (toolName === "distributeRightToLeft") {
-                beginAutoPreviewThenExecute(applyRightDistribution);
+                beginDistributionAnimation("right", applyRightDistribution);
                 return;
             }
 
@@ -12287,73 +12463,38 @@ function renderToolArea() {
             return math;
         }
 
-        function showRestrictedNumericalRewrites(choices) {
-            const from = expressionToFullyParenthesizedText(cloneSelectedRangeNode());
-            const choosing = choices.length > 0;
-            const rewrites = choosing ? choices.map(to => ({ from, to })) : prescribedGuide?.rewrites || [];
-            const title = document.getElementById("numericalRewriteTitle");
+        function showRestrictedNumericalRewrites() {
+            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
+            document.getElementById("numericalRewriteTitle").textContent = "Next numerical rewrite";
             const message = document.getElementById("numericalRewriteMessage");
-            const scroller = document.getElementById("numericalRewriteList");
-            const list = scroller.querySelector("ul");
-            const closeButton = document.getElementById("numericalRewriteClose");
-            title.textContent = choosing ? "Choose a rewrite" : "Recorded numerical rewrites";
-            closeButton.textContent = choosing ? "Cancel" : "Close";
-            message.hidden = choosing;
-            message.textContent = "";
-            if (!rewrites.length) {
-                message.textContent = "This exercise has no recorded numerical rewrites.";
-            } else if (!choosing) {
-                message.textContent = "No recorded numerical rewrite starts with ";
-                appendRewriteMath(message, from);
-                message.append(".");
-            }
-            scroller.hidden = rewrites.length === 0;
+            message.hidden = false;
+            message.textContent = next ? "Prepare and select this expression, then press Numerical Rewrite to apply it."
+                : "All numerical rewrites are complete. Arrange the expression to match the goal.";
+            const list = document.querySelector("#numericalRewriteList ul");
             list.replaceChildren();
-            const rows = rewrites.map(rewrite => {
+            if (next) {
                 const row = document.createElement("li");
-                const line = document.createElement(choosing ? "button" : "span");
-                line.className = "numerical-rewrite-line";
-                const original = appendRewriteMath(line, rewrite.from);
-                line.append("→");
-                appendRewriteMath(line, rewrite.to);
-                if (choosing) {
-                    line.type = "button";
-                    line.addEventListener("click", () => {
-                        numericalRewriteDialog.close();
-                        commitRestrictedNumericalRewrite(rewrite.to);
-                    });
-                }
-                row.append(line);
+                row.className = "numerical-rewrite-line";
+                appendRewriteMath(row, next.from); row.append(" → "); appendRewriteMath(row, next.to);
                 list.append(row);
-                return { row, original };
-            });
-            numericalRewriteDialog.showModal();
-            scroller.scrollTo(0, 0);
-            if (!choosing && rows.length > 1) {
-                const sortByWidth = () => {
-                    const measured = rows.map(({ row, original }) => ({
-                        row,
-                        width: original.getBoundingClientRect().width
-                    }));
-                    measured.sort((a, b) => a.width - b.width);
-                    if (measured.some(({ row }, index) => list.children[index] !== row)) {
-                        list.append(...measured.map(({ row }) => row));
-                    }
-                };
-                sortByWidth();
-                document.fonts?.ready.then(() => {
-                    if (numericalRewriteDialog.open && rows[0].row.parentElement === list) sortByWidth();
-                });
             }
+            document.getElementById("numericalRewriteClose").textContent = "Close";
+            numericalRewriteDialog.showModal();
         }
 
         function commitRestrictedNumericalRewrite(value) {
-            if (!getPrescribedNumericalRewriteChoices().includes(value)) return;
+            if (!getPrescribedNumericalRewriteChoices().includes(value)) return false;
             const beforeExpression = getExpressionTextForTrace();
+            const from = expressionToFullyParenthesizedText(cloneSelectedRangeNode());
             recordCurrentSelectionForSolution();
             recordToolForSolution("numericalRewrite", beforeExpression);
-            advanceDemoStep();
-            applyPrescribedNumericalRewrite(value);
+            recordActionForSolution("chooseNumericalRewrite", value, beforeExpression);
+            const action = solutionRecorder?.actions.at(-1);
+            if (action) action.numericalRewrite = { from, to: value };
+            numericalRewriteIndex++;
+            replaceSelectedRange(textToExpression(value));
+            finishOperation();
+            return true;
         }
 
         function applyPrescribedNumericalRewrite(value) {
@@ -12479,14 +12620,18 @@ function renderToolArea() {
             guidedCompletionCelebrated = false;
         }
 
+        function isMinimalPlaybackComplete() {
+            const level = getCurrentLevel();
+            return !!level?.playbackData && !buildingStartingExpression &&
+                numericalRewriteIndex === level.playbackData.r.length &&
+                sameExpression(normalizeCloneForMatching(expressionRoot), normalizeCloneForMatching(textToExpression(level.playbackData.g)));
+        }
+
         function maybeCelebrateGuidedCompletion() {
-            if (compilingMoves || restoringGuidedUndo || guidedCompletionCelebrated || guidedCelebrationFrame !== null) return;
-            // A final tool advances the guide before starting its animation.
-            // Wait until that action has actually settled before celebrating.
+            if (compilingMoves || restoringGuidedUndo || guidedCompletionCelebrated || guidedCelebrationFrame !== null || !isMinimalPlaybackComplete()) return;
             guidedCelebrationFrame = requestAnimationFrame(() => {
                 guidedCelebrationFrame = null;
-                if (!isDemoModeActive() || compilingMoves || restoringGuidedUndo || buildingStartingExpression ||
-                    !(getCurrentDemoSteps().length || getCurrentLevel()?.initialBuilderActions?.length) || getCurrentDemoStep() || uiState.stage !== "idle" || uiState.activeTool) return;
+                if (!isMinimalPlaybackComplete() || uiState.stage !== "idle" || uiState.activeTool) return;
                 guidedCompletionCelebrated = true;
                 stopGuidedConfetti = window.ExplodedAlgebraConfetti?.start();
             });
@@ -12494,6 +12639,11 @@ function renderToolArea() {
 
         function refreshStatus() {
             if (compilingMoves) return;
+            maybeCelebrateGuidedCompletion();
+            if (isMinimalPlaybackComplete() && uiState.stage === "idle") {
+                setStatus("Exercise complete. Use Reset to try it again.");
+                return;
+            }
             if (isDemoModeActive() && !getCurrentDemoStep() && uiState.stage !== "postview") {
                 maybeCelebrateGuidedCompletion();
                 setStatus("Guided replay complete. Use Reset to replay it or Free Play to start a new expression.");
@@ -12954,3 +13104,4 @@ function renderToolArea() {
     message.textContent = `Exploded Algebra could not start: ${error && error.message ? error.message : String(error)}`;
     target.appendChild(message);
 });
+

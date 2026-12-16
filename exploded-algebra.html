@@ -4153,6 +4153,15 @@
             background: transparent;
             cursor: default;
         }
+        .main-action-panel.preselection-action-preview:has(button[data-contextual-numerical-rewrite]:enabled) {
+            opacity: 1;
+            filter: none;
+        }
+        .main-action-panel.preselection-action-preview button[data-contextual-numerical-rewrite]:enabled {
+            pointer-events: auto;
+            cursor: pointer;
+            color: #111;
+        }
         .workspace-utility-menu {
             position: fixed;
             z-index: 130;
@@ -4332,7 +4341,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-11-22T23:57:28-05:00">11/22/26, 11:57 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T16:46:42-05:00">12/16/26, 4:46 PM EST</time></p>
     <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Current expression in conventional notation" aria-live="polite" tabindex="0" hidden></div>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
@@ -4345,7 +4354,7 @@
             <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
                 <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
-                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Guided Replay…</button>
+                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
                 <button type="button" data-workspace-action="shareMoves" role="menuitem" aria-haspopup="dialog" disabled>Share / Download Moves…</button>
                 <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
             </div>
@@ -4440,7 +4449,7 @@
     </dialog>
     <dialog id="openExerciseDialog" class="workspace-dialog" aria-labelledby="openExerciseTitle">
         <form id="openExerciseForm">
-            <h2 id="openExerciseTitle">Guided Replay</h2>
+            <h2 id="openExerciseTitle">Playback</h2>
             <label for="levelFileInput">Moves text file (older JSON files also work)</label>
             <input id="levelFileInput" class="level-file-input" type="file" accept=".txt,text/plain,.json,application/json" required>
             <label class="moves-build-option"><input id="openBuildInput" type="checkbox"> Have the learner build the starting expression</label>
@@ -4456,8 +4465,8 @@
         <label class="moves-build-option"><input id="shareBuildInput" type="checkbox">
             <span>Have the learner build the starting expression</span>
         </label>
-        <p>Check this to guide the build first. Leave it unchecked to begin with the expression already built.</p>
-        <label for="shareMovesLink">Guided replay link</label>
+        <p>Check this to have the learner build the starting expression first. Leave it unchecked to begin with the expression already built.</p>
+        <label for="shareMovesLink">Exercise link</label>
         <textarea id="shareMovesLink" readonly rows="3" spellcheck="false"></textarea>
         <p id="shareMovesStatus" role="status" aria-live="polite"></p>
         <div class="workspace-dialog-actions">
@@ -4481,11 +4490,12 @@
         </form>
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
-    <script src="exploded-algebra-renderer.js?v=20261119-exploded-operation-spacing"></script>
-    <script src="moves-codec.js?v=20261117-click-targets-v2"></script>
+    <script src="exploded-algebra-renderer.js?v=20261216-minimal-playback"></script>
+    <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261121-guided-selection-celebration"></script>
+    <script src="exploded-algebra-tool.js?v=20261216-minimal-playback"></script>
 
 </body>
 </html>
+

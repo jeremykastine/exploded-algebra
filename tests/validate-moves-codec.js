@@ -27,7 +27,7 @@ const text = moves.encode(events);
 assert.throws(() => moves.decode(text.slice(0, -1)), /incomplete/);
 assert.throws(() => moves.decode(text.replace('.0.', '.1.')), /incomplete/);
 assert.throws(() => moves.decode(text.replace('6I', '7I')), /incomplete/);
-assert.throws(() => moves.decode('3.1.0.12345678'), /not a supported/);
+assert.throws(() => moves.decode('4.1.0.12345678'), /not a supported/);
 
 const value = value => ({ type: 'value', value, args: [] });
 const inv = child => ({ type: 'inv', args: [child] });
@@ -54,3 +54,28 @@ assert.deepEqual(moves.clickPositions(inv(denominator), { path: [], firstPart: 0
 assert.deepEqual(moves.clickPositions(inv(denominator), { path: [0, 0], firstPart: 0, lastPart: 0 }), [1]);
 for (const version of [1, 2]) assert.equal(moves.decode(moves.encode(events, true, version)).version, version);
 console.log('Selection click order, separator targets and both recording versions passed.');
+
+
+// Minimal exercises preserve the order, direction, and multiplicity of rewrites.
+const exercise = { s: '((6)+(6))', r: [
+  ['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']
+], g: '(((2)*(3))+((2)*(3)))' };
+for (const build of [false, true]) {
+  const encoded = moves.encodeExercise(exercise, build);
+  const decoded = moves.decode(encoded);
+  assert.equal(decoded.version, 3);
+  assert.equal(decoded.build, build);
+  assert.deepEqual(decoded.exercise, exercise);
+  assert.equal(decoded.events, undefined);
+  assert.match(encoded, /^[A-Za-z0-9._-]+$/);
+  assert.throws(() => moves.decode(encoded.replace('.' + Number(build) + '.', '.' + Number(!build) + '.')), /incomplete/);
+  assert.throws(() => moves.decode(encoded.slice(0, -1)), /incomplete/);
+}
+assert.throws(() => moves.encodeExercise({ s: '(1)', r: [['(1)']], g: '(1)' }), /rewrite pairs/);
+assert.throws(() => moves.encodeExercise({ s: '(1)', r: [], g: '' }), /goal/);
+assert.throws(() => moves.encodeExercise({ s: 'x'.repeat(100001), r: [], g: '(1)' }), /too large/);
+for (let n = 0; n < 100; n++) {
+  const d = { s: `(${n})`, r: Array.from({ length: n }, () => [`(${n})`, `((0)+(${n}))`]), g: `(${n})` };
+  assert.deepEqual(moves.decode(moves.encodeExercise(d)).exercise, d);
+}
+console.log('Version 3 minimal exercises: compression, repeated ordered pairs, empty sequences, build preference, size limits and corruption checks passed.');

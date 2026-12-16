@@ -37,7 +37,7 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<\/div>/)[1];
-for (const label of ["Reset", "Free Play / New Expression", "Guided Replay…", "Share / Download Moves…", "Exploded Operation Spacing…"]) {
+for (const label of ["Reset", "Free Play / New Expression", "Playback…", "Share / Download Moves…", "Exploded Operation Spacing…"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
 assert.equal((workspaceMenu.match(/role="menuitem"/g) || []).length, 5);
@@ -292,7 +292,7 @@ assert(
     /\.palette-resize-handle-nw \{[\s\S]*?top: 0;[\s\S]*?left: 0;[\s\S]*?cursor: nwse-resize;/.test(playerHtml),
     "The controls must expose only their diagonally opposite upper-left resize handle"
 );
-assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Post-selection actions must remain visible but inactive before selection");
+assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = !prescribedRewritesEnabled;'), "The numerical reference must remain available before selection in playback");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
 assert(/document\.body\.classList\.toggle\("selection-active", selectionActive\);[\s\S]{0,500}?applyResponsiveMainButtonSize\(\);/.test(playerJs));
 
@@ -317,3 +317,4 @@ commuteContext.canCommuteRotate = () => false;
 assert.equal(commuteContext.resolveContextualCommuteTool("commuteTerms"), null);
 
 console.log("Control layout checks passed.");
+

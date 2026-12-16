@@ -911,6 +911,13 @@ function measureNode(node) {
 }
 
 function measureNodeWithContext(node, drawingContext, settings) {
+    if (node.drawDistributionFrame) {
+        node.layout.width = node.animationWidth;
+        node.layout.height = node.animationHeight;
+        node.layout.vLines = [0, node.layout.width];
+        node.layout.hLines = [0, node.layout.height];
+        return;
+    }
     const p = settings.padding;
     const gap = getOperationGap(settings, node.type);
     const operatorHalf = getOperatorHalfSize(settings);
@@ -1106,6 +1113,8 @@ function placeNodeWithSettings(node, x, y, settings) {
     node.layout.y = y;
     node.layout.childBoxes = [];
 
+    if (node.drawDistributionFrame) return;
+
     if (node.isReplacementBuilderPreview) {
         const [original, replacement] = node.args;
         for (const child of [original, replacement]) {
@@ -1212,6 +1221,10 @@ function drawNodeRecursiveToContext(
     nodeForeground = () => null,
     separatorForeground = () => null
 ) {
+    if (node.drawDistributionFrame) {
+        node.drawDistributionFrame(drawingContext, settings);
+        return;
+    }
     if (node.isReplacementBuilderPreview) {
         // Only the selected original fades; each surviving entry symbol halves
         // its remaining opacity. Surrounding content and new entry retain full
@@ -2496,3 +2509,4 @@ window.ExplodedAlgebraRenderer = {
 
 // Short alias for hand-written examples in story-style pages.
 window.ExplodedAlgebra = window.ExplodedAlgebraRenderer;
+

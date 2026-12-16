@@ -9,6 +9,7 @@ function extract(name) {
     return match[0];
 }
 const scope = {
+  numericalRewriteIndex: 0, resetGuidedCelebration() {},
     window: {}, compilingMoves: false, restoringGuidedUndo: false,
     expressionUndoHistory: [], completedSteps: [], completionExportReadyForRun: false,
     completionExportCompletedAtDate: null, solutionRecorder: { actions: [], demoSteps: [] },
@@ -80,3 +81,4 @@ assert.equal(scope.selection.node, null, 'Undo of a single click deselects');
 assert.equal(scope.solutionRecorder.actions.length, 0);
 assert.equal(scope.solutionRecorder.demoSteps.length, 0);
 console.log('Selection Undo restores each click, cleared selections, and selection paths across expression changes without recording Undo.');
+

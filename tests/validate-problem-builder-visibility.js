@@ -135,40 +135,23 @@ function checkImportAndExport() {
   };
   scope.exported = exported;
 
+  const data = { r: scope.imported.moves.map(move => [move.numericalRewrite.from, move.numericalRewrite.to]) };
+  scope.exported = { playbackData: data };
   scope.prescribedGuide = vm.runInContext("makePrescribedNumericalGuide(exported)", scope);
-  assert.deepEqual(Array.from(scope.prescribedGuide.steps, step => step.action || step.type),
-    ["select", "tool", "chooseNumericalRewrite", "select", "tool", "chooseNumericalRewrite"]);
-  assert.equal(scope.prescribedGuide.choices.size, 2);
-  assert.deepEqual(Array.from(scope.prescribedGuide.moveEnds), [3, 6]);
+  assert.equal(scope.prescribedGuide.rewrites.length, 2);
+  scope.numericalRewriteIndex = 0;
   scope.getCurrentDemoStep = () => null;
   scope.isDemoModeActive = () => false;
   scope.prescribedRewritesEnabled = true;
+  scope.uiState = { stage: "idle" };
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((2)+(4))'))", scope)),
-    ["((3)*(2))"], "Only kept numerical moves may become choices");
-  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('(9)'))", scope)), []);
-
-  scope.getCurrentDemoStep = () => ({ action: "chooseNumericalRewrite", value: "(9)" });
-  scope.cloneSelectedRangeNode = () => vm.runInContext("textToExpression('((1)/((2)+(3)))')", scope);
-  assert.equal(vm.runInContext("canNumericalRewrite()", scope), false);
-  assert.equal(vm.runInContext("isToolActuallyApplicable('evaluate')", scope), false);
-  assert.equal(vm.runInContext("isToolActuallyApplicable('numericalRewrite')", scope), true);
-  scope.getCurrentDemoStep = () => null;
-
-  const legacy = JSON.parse(JSON.stringify(exported));
-  legacy.recordedActions[1].tool = legacy.demo.steps[1].tool = "numericalEquivalence";
-  scope.legacy = legacy;
-  const legacyGuide = vm.runInContext("makePrescribedNumericalGuide(legacy)", scope);
-  assert.deepEqual(Array.from(legacyGuide.choices.get("((2)+(4))")), ["((3)*(2))"]);
-  assert.equal(legacyGuide.steps[1].tool, "numericalRewrite");
-
-  const recordedMoves = scope.imported.moves;
-  const alternateMove = { ...recordedMoves[0], numericalRewrite: { from: "((2)+(4))", to: "(6)" } };
-  scope.inspectMoveHistory = () => ({ moves: [...recordedMoves, alternateMove, recordedMoves[0]] });
-  const guideWithDuplicate = vm.runInContext("makePrescribedNumericalGuide(exported)", scope);
-  assert.deepEqual(Array.from(guideWithDuplicate.rewrites, ({ from, to }) => [from, to]),
-    [["((2)+(4))", "((3)*(2))"], ["((3)*(2))", "((1)+(5))"], ["((2)+(4))", "(6)"]]);
-  assert.deepEqual(Array.from(guideWithDuplicate.choices.get("((2)+(4))")), ["((3)*(2))", "(6)"]);
-
+    ["((3)*(2))"]);
+  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((3)*(2))'))", scope)), [],
+    "Later rewrites must remain unavailable");
+  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((4)+(2))'))", scope)), [],
+    "Recorded operand order matters");
+  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('(6)'))", scope)), [],
+    "Matching the numerical value is insufficient");
   let selected = "((2)+(4))";
   const events = [];
   scope.cloneSelectedRangeNode = () => scope.textToExpression(selected);
@@ -179,37 +162,26 @@ function checkImportAndExport() {
   scope.recordActionForSolution = (action, value) => scope.solutionRecorder.actions.push({ action, value });
   scope.replaceSelectedRange = replacement => events.push(scope.expressionToFullyParenthesizedText(replacement));
   scope.finishOperation = () => events.push("finish");
-  scope.advanceDemoStep = () => { if (scope.isDemoModeActive()) scope.demoStepIndex++; };
-  scope.showRestrictedNumericalRewrites = choices => events.push(Array.from(choices));
-
+  scope.showRestrictedNumericalRewrites = () => events.push("reference");
   vm.runInContext("activateTool('numericalEquivalence')", scope);
-  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"],
-    "One match should apply immediately even through a legacy arithmetic button");
+  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
+  assert.equal(scope.numericalRewriteIndex, 1);
   assert.equal(scope.solutionRecorder.actions.at(-1).numericalRewrite.to, "((3)*(2))");
-
-  selected = "(9)";
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  assert.deepEqual(events.splice(0), [[]], "A missing match should open the reference without recording a move");
-
-  selected = "((2)+(4))";
-  scope.prescribedGuide = guideWithDuplicate;
+  assert.deepEqual(events.splice(0), ["reference"], "An earlier rewrite cannot be used again");
+  selected = "((3)*(2))";
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  assert.deepEqual(events.splice(0), [["((3)*(2))", "(6)"]], "Multiple matches should open the chooser");
-  vm.runInContext("commitRestrictedNumericalRewrite('(6)')", scope);
-  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "(6)", "finish"]);
-
-  scope.getCurrentDemoSteps = () => guideWithDuplicate.steps;
-  scope.isDemoModeActive = () => scope.demoStepIndex < guideWithDuplicate.steps.length;
-  scope.getCurrentDemoStep = () => guideWithDuplicate.steps[scope.demoStepIndex];
-  scope.demoStepIndex = 7;
-  vm.runInContext("activateTool('numericalRewrite')", scope);
-  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "(6)", "finish"],
-    "Guided runs should apply the recorded replacement for the current step");
-  assert.equal(scope.demoStepIndex, 9);
-
+  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((1)+(5))", "finish"]);
+  assert.equal(scope.numericalRewriteIndex, 2);
+  assert.equal(scope.getPrescribedNumericalRewriteChoices().length, 0);
+  const repeated = { playbackData: { r: [data.r[0], data.r[0], data.r[1]] } };
+  scope.repeated = repeated;
+  assert.equal(vm.runInContext("makePrescribedNumericalGuide(repeated).rewrites.length", scope), 3,
+    "Identical rewrites must remain separate checkpoints");
   scope.cloneSelectedRangeNode = () => vm.runInContext("textToExpression('((1)/((2)+(3)))')", scope);
   scope.prescribedRewritesEnabled = false;
-  assert.equal(vm.runInContext("canNumericalRewrite()", scope), true, "Free mode must allow nested exact numerical expressions");
+  assert.equal(vm.runInContext("canNumericalRewrite()", scope), true, "Free mode allows nested exact numerical expressions");
+
 }
 
 checkImportAndExport();
@@ -239,3 +211,4 @@ assert.throws(() => verify("((x)*(x))", "x^2/(x-x)"), /zero/);
 assert.throws(() => verify("((x)*(x))", "\\left(x)^2"), /Expected/);
 assert.throws(() => verify("((x)*(x))", "x^{1/2}"), /integer exponent/);
 console.log("Conventional notation syntax and exact equivalence checks passed.");
+

@@ -45,7 +45,7 @@ function notationElement(id, offsetWidth, offsetHeight) {
 }
 const current = notationElement("workspaceCurrentNotation", 40, 25);
 const playerContext = vm.createContext({
-    workspaceCurrentNotation: current,
+    workspaceCurrentNotation: current, getCurrentLevel: () => null,
     ExplodedAlgebraRenderer: { expressionToCodeMarkup: node => node }
 });
 loadFunction(playerContext, player, "renderWorkspaceNotation", 8);
@@ -69,3 +69,4 @@ assert.equal(current.innerHTML, "5");
 assert(!playerHtml.includes('id="workspaceCompactNotation"'));
 assert(!playerHtml.includes('id="workspaceGoalNotation"'));
 console.log("Startup visibility, static examples, and fixed current notation checks passed.");
+

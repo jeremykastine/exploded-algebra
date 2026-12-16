@@ -15,8 +15,8 @@ const rendererJs = read("exploded-algebra-renderer.js");
 
 assert(builderHtml.includes('content="0;url=exploded-algebra.html"'), "The old editor URL must forward to Free Play");
 assert(!fs.existsSync(path.join(root, "problem-builder.js")), "The retired editor implementation must be removed");
-assert(playerJs.includes("ExplodedAlgebraRenderer.expressionToCodeMarkup(displayRoot, !!builder, false)") &&
-  playerJs.includes("renderWorkspaceNotation(explodedDisplayRoot, builder)"), "Both notation views must use the same live replacement tree");
+assert(playerJs.includes("ExplodedAlgebraRenderer.expressionToCodeMarkup(displayRoot, false, false)") &&
+  playerJs.includes("renderWorkspaceNotation(uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder)"), "Both notation views must use the same live replacement tree");
 assert(playerJs.includes("const selectionPath = findPathToNode(expressionRoot, selection.node)") && playerJs.includes("path: selectionPath.slice()"), "Recorded selections must preserve their exact expression-tree path");
 assert(playerJs.includes("const exactTarget = findDemoSelectionTargetByPath(step, targetNode)") && playerJs.includes("isSelectionTargetInside(selection, target)"), "Guided playback must prefer the recorded path and require selection within the outlined occurrence");
 assert(playerJs.includes('flowVersion: 5'), "Shared Expression Builder must use the direct-notation level-navigation flow");
@@ -301,3 +301,4 @@ const danglingOperator = dangling.layout.builderOperatorBoxes[0];
 assert(nearlyEqual(dangling.layout.x + dangling.layout.width, danglingOperator.x + danglingOperator.width + dangling.layout.builderOuterPadding), "A dangling operation must end immediately after its circle with no extra value space");
 
 console.log("Problem Builder static integration checks passed.");
+

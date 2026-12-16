@@ -36,6 +36,7 @@ const ExplodedAlgebraMoves = (() => {
 
   function decode(input) {
     const text = String(input || "").trim();
+    if (text.startsWith("3.")) return decodeExercise(text);
     if (text.length > maxLength + 20) throw new Error("This recording is too long to open.");
     const parts = text.split(".");
     if (parts.length !== 4 || !["1", "2"].includes(parts[0])) throw new Error("This is not a supported moves recording.");
@@ -140,6 +141,80 @@ const ExplodedAlgebraMoves = (() => {
     });
   }
 
-  return Object.freeze({ encode, decode, targets, selectionPositions, clickTargets, clickPositions, commands, positions });
+  // Version 3 stores mathematics only. LZW codes are unsigned LEB128, followed
+  // by unpadded Base64url. This synchronous format also works from file://.
+  function validateExercise(data) {
+    if (!data || typeof data.s !== "string" || !data.s || typeof data.g !== "string" || !data.g ||
+        !Array.isArray(data.r) || data.r.some(pair => !Array.isArray(pair) || pair.length !== 2 ||
+          pair.some(expression => typeof expression !== "string" || !expression))) {
+      throw new Error("The exercise needs a starting expression, ordered rewrite pairs, and a goal.");
+    }
+    const result = { s: data.s, r: data.r.map(pair => pair.slice()), g: data.g };
+    if (JSON.stringify(result).length > maxLength) throw new Error("This exercise is too large to share.");
+    return result;
+  }
+
+  function compressExercise(text) {
+    const bytes = new TextEncoder().encode(text);
+    const dictionary = new Map();
+    let next = 256, word = "";
+    const result = [];
+    const emit = code => { do { const part = code & 127; code = Math.floor(code / 128); result.push(part | (code ? 128 : 0)); } while (code); };
+    for (const byte of bytes) {
+      const char = String.fromCharCode(byte), combined = word + char;
+      if (combined.length === 1 || dictionary.has(combined)) word = combined;
+      else {
+        emit(word.length === 1 ? word.charCodeAt(0) : dictionary.get(word));
+        dictionary.set(combined, next++);
+        word = char;
+      }
+    }
+    if (word) emit(word.length === 1 ? word.charCodeAt(0) : dictionary.get(word));
+    return result;
+  }
+
+  function expandExercise(bytes) {
+    const dictionary = Array.from({ length: 256 }, (_, n) => String.fromCharCode(n));
+    let previous = "", result = "", code = 0, shift = 0;
+    for (const byte of bytes) {
+      code += (byte & 127) * 2 ** shift;
+      if (byte & 128) { shift += 7; if (shift > 28) throw new Error("Invalid compressed exercise."); continue; }
+      const entry = dictionary[code] ?? (code === dictionary.length && previous ? previous + previous[0] : null);
+      if (entry === null || !entry) throw new Error("Invalid compressed exercise.");
+      result += entry;
+      if (result.length > maxLength * 4) throw new Error("This exercise is too large to open.");
+      if (previous) dictionary.push(previous + entry[0]);
+      previous = entry; code = 0; shift = 0;
+    }
+    if (shift) throw new Error("Incomplete compressed exercise.");
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(result, char => char.charCodeAt(0)));
+  }
+
+  function encodeExercise(data, build = false) {
+    const json = JSON.stringify(validateExercise(data));
+    const bytes = compressExercise(json);
+    const binary = bytes.map(byte => String.fromCharCode(byte)).join("");
+    const body = (typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64"))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    if (body.length > maxLength) throw new Error("This exercise is too large to share.");
+    const content = `3.${build ? 1 : 0}.${body}`;
+    return `${content}.${checksum(content)}`;
+  }
+
+  function decodeExercise(text) {
+    if (text.length > maxLength + 20) throw new Error("This exercise is too large to open.");
+    const parts = text.split(".");
+    const [version, build, body, check] = parts;
+    if (parts.length !== 4 || version !== "3" || !/^[01]$/.test(build) || !/^[A-Za-z0-9_-]+$/.test(body) ||
+        checksum(`${version}.${build}.${body}`) !== check) throw new Error("The exercise is incomplete or has been changed. Copy the full link again.");
+    try {
+      const base64 = body.replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = typeof atob === "function" ? Uint8Array.from(atob(base64), char => char.charCodeAt(0)) : Buffer.from(base64, "base64");
+      return { version: 3, build: build === "1", exercise: validateExercise(JSON.parse(expandExercise(bytes))), text };
+    } catch (error) { throw new Error(`The exercise could not be decoded: ${error.message}`); }
+  }
+
+  return Object.freeze({ encode, encodeExercise, decode, targets, selectionPositions, clickTargets, clickPositions, commands, positions });
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ExplodedAlgebraMoves;
+
