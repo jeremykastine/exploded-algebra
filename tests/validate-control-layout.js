@@ -292,7 +292,7 @@ assert(
     /\.palette-resize-handle-nw \{[\s\S]*?top: 0;[\s\S]*?left: 0;[\s\S]*?cursor: nwse-resize;/.test(playerHtml),
     "The controls must expose only their diagonally opposite upper-left resize handle"
 );
-assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = !prescribedRewritesEnabled;'), "The numerical reference must remain available before selection in playback");
+assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Property buttons stay inactive before selecting an expression");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
 assert(/document\.body\.classList\.toggle\("selection-active", selectionActive\);[\s\S]{0,500}?applyResponsiveMainButtonSize\(\);/.test(playerJs));
 

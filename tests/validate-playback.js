@@ -36,7 +36,7 @@ assert.equal(scope.isMinimalPlaybackComplete(), false, 'Building cannot complete
 scope.buildingStartingExpression = false;
 scope.numericalRewriteIndex = 0;
 scope.cloneSelectedRangeNode = () => null;
-assert.equal(scope.canNumericalRewrite(true), true, 'Numerical reference is available before selection');
+assert.equal(scope.canNumericalRewrite(), false, 'Applying a numerical rewrite requires a selection');
 assert.equal(scope.getPrescribedNumericalRewriteChoices().length, 0);
 for (const [from, to] of [['(2)', '(3)'], ['(0)', '((1)/(0))'], ['(6)', '(6)'], ['(x)', '(x)']]) {
   assert.throws(() => scope.makeMinimalPlaybackLevel({ s: '(6)', r: [[from, to]], g: '(6)' }), /invalid numerical/);

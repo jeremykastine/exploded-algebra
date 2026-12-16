@@ -162,13 +162,12 @@ function checkImportAndExport() {
   scope.recordActionForSolution = (action, value) => scope.solutionRecorder.actions.push({ action, value });
   scope.replaceSelectedRange = replacement => events.push(scope.expressionToFullyParenthesizedText(replacement));
   scope.finishOperation = () => events.push("finish");
-  scope.showRestrictedNumericalRewrites = () => events.push("reference");
   vm.runInContext("activateTool('numericalEquivalence')", scope);
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
   assert.equal(scope.numericalRewriteIndex, 1);
   assert.equal(scope.solutionRecorder.actions.at(-1).numericalRewrite.to, "((3)*(2))");
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  assert.deepEqual(events.splice(0), ["reference"], "An earlier rewrite cannot be used again");
+  assert.deepEqual(events.splice(0), [], "An earlier rewrite cannot be used again");
   selected = "((3)*(2))";
   vm.runInContext("activateTool('numericalRewrite')", scope);
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((1)+(5))", "finish"]);

@@ -11,17 +11,14 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback shows the final exploded goal below and to the right of the expression,
-with a diagonal arrow pointing toward it from the current expression's lower
-right corner. Students choose their own selections and algebraic property moves.
-There are no yellow prompts or fully guided playback option.
+Playback shows the current expression, the next numerical rewrite's original
+and replacement, and the final goal in one exploded chain with diagonal arrows.
+The middle pair updates after every numerical rewrite. Once all rewrites are
+complete, the chain connects the current expression directly to the goal.
 
-Only the next recorded numerical rewrite is allowed. Before selecting anything,
-press 123 to see its original and replacement expressions. Select a matching
-part and press 123 to apply the recorded replacement without typing. An
-unmatched selection opens the same reference without changing the expression.
-After the last rewrite, the reference explains that only the final arrangement
-remains. Other property moves remain available throughout playback.
+Select a part matching the next rewrite's original expression, then press 123
+to apply the recorded replacement. Students choose the algebraic property moves
+that prepare each rewrite and reach the final goal.
 
 Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum
@@ -132,7 +129,7 @@ one group when panning. Each row stays non-wrapping. A six-column by five-row
 palette sits at the lower right and can be resized from its upper left. Its
 permanent top row contains Zoom In, Zoom Out, Reset View and Undo. The remaining
 rows contain contextual actions or the Expression Builder. Before selection,
-actions remain visible but inactive, except Playback's numerical reference.
+actions remain visible but inactive.
 A hamburger menu at the upper right holds run and file actions.
 
 Tap a value, inverse header or separator to select; tap other parts to extend

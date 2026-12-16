@@ -49,19 +49,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
         assert.equal(await page.locator('.demo-selection-outline, .demo-highlight').count(), 0);
-        assert(await page.locator('[data-contextual-numerical-rewrite]').isEnabled());
         const workspace = page.locator('#expressionWorkspaceSvg');
-        const exerciseValues = await workspace.locator('text').allTextContents();
-        const exerciseState = await state();
-        await numerical();
-        assert.match(await page.locator('#numericalRewriteNotice').innerText(), /Next numerical rewrite/);
+        const arrows = workspace.locator('path[stroke="#555"]');
         assert.equal(await page.locator('dialog[open]').count(), 0);
-        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', '6']);
-        assert.match(await workspace.getAttribute('aria-label'), /Numerical rewrite from .+ to 6/);
-        assert.deepEqual(await state(), exerciseState);
-        await page.getByRole('button', { name: 'Back to exercise' }).click();
-        assert.deepEqual(await workspace.locator('text').allTextContents(), exerciseValues);
-        assert.equal(await page.locator('#numericalRewriteNotice').isVisible(), false);
+        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', 'x', '2', '3', '6', '2', 'x', '6']);
+        assert.equal(await arrows.count(), 3);
+        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite .+ After rewrite 6\. Final goal/);
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
@@ -78,6 +71,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0], 0, 1); await numerical();
         assert.equal((await state()).index, 1);
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
+        assert.equal(await arrows.count(), 1, 'Only the final goal follows the expression after the last rewrite');
         await select([], 0, 1);
         await page.evaluate(() => testEA.activateTool('commuteTerms'));
         await settled();
@@ -90,6 +84,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (let i = 0; i < 8 && (await state()).index; i++) await page.evaluate(() => testEA.undoExpressionStep());
         assert.equal((await state()).index, 0);
         assert.equal((await state()).celebrated, false);
+        assert.equal(await arrows.count(), 3, 'Undo restores the next rewrite in the workspace');
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
         await open(repeated);
@@ -102,9 +97,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await open({ s: '((2)+(3)+(4)+(5))', r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)']], g: '((5)+(9))' });
         await select([], 2, 3); await numerical();
         assert.equal((await state()).index, 0);
-        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', '5']);
-        await page.keyboard.press('Escape');
-        assert.equal(await page.locator('#numericalRewriteNotice').isVisible(), false);
+        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite 2\s*\+\s*3\. After rewrite 5/);
+        await page.mouse.click(20, 600);
+        await select([], 0, 1); await numerical();
+        assert.equal((await state()).index, 1);
+        assert.match(await workspace.getAttribute('aria-label'), /Before rewrite 4\s*\+\s*5\. After rewrite 9/);
         // Ordered source operands remain significant.
         await open({ s: '((3)*(2))', r: [['((2)*(3))', '(6)']], g: '(6)' });
         await select([], 0, 1);
@@ -207,12 +204,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Check a narrow touch viewport for the reference, arrow, and goal.
         await page.setViewportSize({ width: 390, height: 844 });
         await open(distribution);
-        assert(await page.locator('[data-contextual-numerical-rewrite]').isEnabled());
-        await numerical();
-        assert.equal(await page.getByRole('button', { name: 'Back to exercise' }).isVisible(), true);
-        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', '6']);
-        await numerical();
-        assert.equal(await page.locator('#numericalRewriteNotice').isVisible(), false);
+        assert.equal(await arrows.count(), 3);
+        const goal = await workspace.locator('text').last().boundingBox();
+        assert(goal && goal.x + goal.width <= 390, 'The example goal fits in the mobile viewport');
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
         console.log('Browser playback: numerical ordering/repeats, alternate algebra routes, Undo, optional build, both legacy codecs, sharing, goal-only completion, phased left/right distribution, cancellation, reduced motion and mobile layout passed.');

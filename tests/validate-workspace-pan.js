@@ -192,7 +192,6 @@ const boundsScope = vm.createContext({
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
     workspaceCurrentNotation: { hidden: true }, workspaceCompactNotation: { hidden: true }, workspaceGoalNotation: { hidden: true },
-    uiState: { numericalRewriteReference: null },
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10 }),
@@ -213,7 +212,3 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
 boundsScope.workspaceCurrentNotation = { hidden: false, getBoundingClientRect: () => ({ bottom: 54 }) };
 assert.equal(boundsScope.getDefaultWorkspacePan().y, 42,
     "Reset places the exploded expression below the fixed conventional field");
-boundsScope.uiState.numericalRewriteReference = {};
-boundsScope.numericalRewriteNotice = { hidden: false, getBoundingClientRect: () => ({ bottom: 70 }) };
-assert.equal(boundsScope.getDefaultWorkspacePan().y, 58,
-    "The rewrite pair starts below its workspace notice");
