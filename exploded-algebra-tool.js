@@ -12451,16 +12451,17 @@ function renderToolArea() {
             renderToolArea();
         }
 
-        function appendRewriteMath(container, expression) {
+        function appendExplodedRewriteExpression(container, expression, label) {
+            const node = textToExpression(expression);
             const math = document.createElement("span");
-            const source = ExplodedAlgebraRenderer.expressionToKatex(textToExpression(expression));
-            if (window.katex) {
-                katex.render(source, math, { throwOnError: false });
-            } else {
-                math.textContent = source;
-            }
+            ExplodedAlgebraRenderer.renderExpressionInto(math, node, {
+                className: "numerical-rewrite-expression",
+                role: "img",
+                ariaLabel: `${label}, ${ExplodedAlgebraRenderer.expressionToCompactText(node).replace(/\s+/g, " ")}`,
+                focusable: false,
+                settings: { expressionOutline: false, marginX: 6, marginY: 6 }
+            });
             container.append(math);
-            return math;
         }
 
         function showRestrictedNumericalRewrites() {
@@ -12468,14 +12469,16 @@ function renderToolArea() {
             document.getElementById("numericalRewriteTitle").textContent = "Next numerical rewrite";
             const message = document.getElementById("numericalRewriteMessage");
             message.hidden = false;
-            message.textContent = next ? "Prepare and select this expression, then press Numerical Rewrite to apply it."
+            message.textContent = next ? "Prepare and select the expression on the left, then press 123 to apply the rewrite."
                 : "All numerical rewrites are complete. Arrange the expression to match the goal.";
             const list = document.querySelector("#numericalRewriteList ul");
             list.replaceChildren();
             if (next) {
                 const row = document.createElement("li");
                 row.className = "numerical-rewrite-line";
-                appendRewriteMath(row, next.from); row.append(" → "); appendRewriteMath(row, next.to);
+                appendExplodedRewriteExpression(row, next.from, "Original expression");
+                row.append("→");
+                appendExplodedRewriteExpression(row, next.to, "Replacement expression");
                 list.append(row);
             }
             document.getElementById("numericalRewriteClose").textContent = "Close";

@@ -52,7 +52,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(await page.locator('[data-contextual-numerical-rewrite]').isEnabled());
         await numerical();
         assert.match(await page.locator('#numericalRewriteDialog').innerText(), /Next numerical rewrite/);
-        assert.match(await page.locator('#numericalRewriteDialog').innerText(), /2/);
+        const rewrite = page.locator('#numericalRewriteList li');
+        const original = rewrite.getByRole('img', { name: /^Original expression/ });
+        const replacement = rewrite.getByRole('img', { name: /^Replacement expression/ });
+        assert.deepEqual(await original.locator('text').allTextContents(), ['2', '3']);
+        assert.deepEqual(await replacement.locator('text').allTextContents(), ['6']);
+        assert.match(await rewrite.textContent(), /→/);
         await page.locator('#numericalRewriteClose').click();
         const phases = new Set();
         await page.evaluate(() => {

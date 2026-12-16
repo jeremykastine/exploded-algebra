@@ -4274,11 +4274,13 @@
         .numerical-rewrite-list li { padding: 0.45rem 0.75rem; }
         .numerical-rewrite-list li + li { border-top: 1px solid #d5d9de; }
         .numerical-rewrite-line {
-            display: inline-flex;
-            align-items: baseline;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             gap: 0.65em;
             white-space: nowrap;
         }
+        .numerical-rewrite-expression { display: block; }
         .numerical-rewrite-list button {
             min-height: 2.75rem;
             padding: 0.3rem 0.6rem;
@@ -4341,7 +4343,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T16:46:42-05:00">12/16/26, 4:46 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T18:13:40-05:00">12/16/26, 6:13 PM EST</time></p>
     <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Current expression in conventional notation" aria-live="polite" tabindex="0" hidden></div>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
@@ -4494,7 +4496,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261216-minimal-playback"></script>
+    <script src="exploded-algebra-tool.js?v=20261216-exploded-rewrite"></script>
 
 </body>
 </html>
