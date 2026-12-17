@@ -5990,57 +5990,60 @@ ctx.font = SETTINGS.textFont;
             const level = getCurrentLevel();
             if (!level?.playbackData) return [];
 
-            const goal = textToExpression(level.playbackData.g);
-            measureNodeWithContext(goal, ctx, SETTINGS);
-            const left = current.left();
-            const width = Math.max(current.layout.width, goal.layout.width);
-            const center = left + width / 2;
-            placeNodeWithSettings(current, center - current.layout.width / 2, current.top(), SETTINGS);
-            const columns = [{ before: current, after: goal }];
-
+            const columns = [{ before: current, after: textToExpression(level.playbackData.g) }];
             const rewrites = prescribedGuide?.rewrites || [];
-            const rewriteTop = current.bottom() + 32;
-            let rewriteLeft = left + width + 56;
-            let goalTop = current.bottom() + 56;
             for (const { from, to } of rewrites.slice(numericalRewriteIndex)) {
-                const before = textToExpression(from);
-                const after = textToExpression(to);
-                measureNodeWithContext(before, ctx, SETTINGS);
-                measureNodeWithContext(after, ctx, SETTINGS);
-                const rewriteWidth = Math.max(before.layout.width, after.layout.width);
-                placeNodeWithSettings(before, rewriteLeft + (rewriteWidth - before.layout.width) / 2, rewriteTop, SETTINGS);
-                placeNodeWithSettings(after, rewriteLeft + (rewriteWidth - after.layout.width) / 2, before.bottom() + 56, SETTINGS);
-                columns.push({ before, after });
-                rewriteLeft += rewriteWidth + 56;
-                goalTop = Math.max(goalTop, after.bottom() + 32);
+                columns.push({ before: textToExpression(from), after: textToExpression(to) });
             }
-            placeNodeWithSettings(goal, center - goal.layout.width / 2, goalTop, SETTINGS);
-            return columns;
+
+            let upperRowHeight = current.layout.height;
+            columns.forEach(({ before, after }, index) => {
+                if (index > 0) measureNodeWithContext(before, ctx, SETTINGS);
+                measureNodeWithContext(after, ctx, SETTINGS);
+                upperRowHeight = Math.max(upperRowHeight, before.layout.height);
+            });
+
+            const upperBottom = current.top() + upperRowHeight;
+            const arrowClearance = getExpressionOutlinePadding(SETTINGS) + 8;
+            const arrowStart = upperBottom + arrowClearance;
+            const arrowEnd = arrowStart + 32;
+            const lowerTop = arrowEnd + arrowClearance;
+            let left = current.left();
+            return columns.map(({ before, after }) => {
+                const width = Math.max(before.layout.width, after.layout.width);
+                const center = left + width / 2;
+                placeNodeWithSettings(before, center - before.layout.width / 2, upperBottom - before.layout.height, SETTINGS);
+                placeNodeWithSettings(after, center - after.layout.width / 2, lowerTop, SETTINGS);
+                left += width + 56;
+                return { before, after, arrowStart, arrowEnd };
+            });
         }
 
-        function drawPlaybackColumn({ before, after }, index) {
+        function drawPlaybackColumn({ before, after, arrowStart, arrowEnd }, index) {
             // The workspace already draws the editable expression and its selection.
-            if (index > 0) drawNodeRecursiveToContext(before, ctx, SETTINGS);
+            if (index > 0) {
+                drawNodeRecursiveToContext(before, ctx, SETTINGS);
+                drawExpressionOutlineToContext(before, ctx, SETTINGS);
+            }
 
             const x = (before.left() + before.right()) / 2;
-            const startY = before.bottom() + (index === 0 ? 23 : 8);
-            const endY = after.top() - 8;
             ctx.save();
             ctx.strokeStyle = "#555";
             ctx.fillStyle = "#555";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(x, startY);
-            ctx.lineTo(x, endY);
+            ctx.moveTo(x, arrowStart);
+            ctx.lineTo(x, arrowEnd);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(x, endY);
-            ctx.lineTo(x - 5, endY - 9);
-            ctx.lineTo(x + 5, endY - 9);
-            ctx.lineTo(x, endY);
+            ctx.moveTo(x, arrowEnd);
+            ctx.lineTo(x - 5, arrowEnd - 9);
+            ctx.lineTo(x + 5, arrowEnd - 9);
+            ctx.lineTo(x, arrowEnd);
             ctx.fill();
             ctx.restore();
             drawNodeRecursiveToContext(after, ctx, SETTINGS);
+            drawExpressionOutlineToContext(after, ctx, SETTINGS);
         }
 
         function makeDistributionAnimation(direction, reverse = false) {
@@ -6226,6 +6229,7 @@ ctx.font = SETTINGS.textFont;
             };
             for (const { before, after } of playbackColumns) {
                 workspaceDisplayBounds.left = Math.min(workspaceDisplayBounds.left, before.left(), after.left());
+                workspaceDisplayBounds.top = Math.min(workspaceDisplayBounds.top, before.top());
                 workspaceDisplayBounds.right = Math.max(workspaceDisplayBounds.right, before.right(), after.right());
                 workspaceDisplayBounds.bottom = Math.max(workspaceDisplayBounds.bottom, after.bottom());
             }

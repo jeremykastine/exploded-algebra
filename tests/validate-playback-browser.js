@@ -61,13 +61,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (const [x1, y1, x2, y2] of firstColumns) {
             assert.equal(x1, x2, 'Arrows point straight down');
             assert(y2 > y1);
+            assert.equal(y1, firstColumns[0][1], 'Arrow shafts start at a shared height');
+            assert.equal(y2, firstColumns[0][3], 'Arrow tips end at a shared height');
         }
         assert(firstColumns[1][0] > firstColumns[0][0], 'The rewrite is to the right of the exercise');
-        assert(firstColumns[1][1] > firstColumns[0][1], 'The rewrite starts below the current expression');
-        const firstGoal = await workspace.locator('text').nth(3).boundingBox();
-        const firstReplacement = await workspace.locator('text').last().boundingBox();
-        assert(firstGoal.y > firstReplacement.y + firstReplacement.height, 'The goal is below the rewrite pair');
-        assert(firstColumns[0][3] > firstColumns[1][3], 'The goal arrow spans the full rewrite height');
+        const boxes = workspace.locator('rect[stroke="#999999"]');
+        assert.equal(await boxes.count(), 4, 'All four expressions use the workspace outline');
+        const [currentBox, goalBox, beforeBox, afterBox] = await boxes.evaluateAll(rects =>
+            rects.map(rect => ({ y: Number(rect.getAttribute('y')), height: Number(rect.getAttribute('height')) })));
+        assert.equal(currentBox.y + currentBox.height, beforeBox.y + beforeBox.height, 'Upper boxes share a bottom edge');
+        assert.equal(goalBox.y, afterBox.y, 'Lower boxes share a top edge');
+        assert(currentBox.y + currentBox.height < firstColumns[0][1]);
+        assert(firstColumns[0][3] < goalBox.y, 'Arrows clear the outlines at both ends');
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];

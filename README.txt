@@ -11,11 +11,11 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback shows the remaining rewrites below and to the right of the current
-expression. Each column has its original expression above its replacement.
-The down arrow from the current expression spans the columns and points to the
-goal below them. The goal and current expression share a horizontal center.
-Applying the next rewrite removes its column. Pan right to see later columns.
+Playback shows the current expression above the goal, with remaining rewrites
+in columns to the right. Every expression has a box. The upper boxes align
+along their bottom edges, and the lower boxes align along their top edges.
+All down arrows start and end at the same heights. Applying the next rewrite
+removes its column. Pan right to see later columns.
 
 Select a part matching the next rewrite's original expression, then press 123
 to apply the saved replacement. Introducing A - A from 0, A * inverse(A) from 1,
