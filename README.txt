@@ -11,13 +11,12 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback pairs the current expression and the goal in a two-by-two layout.
-Current is above the goal, with exploded notation on the left and conventional
-notation on the right. All four expressions have boxes aligned toward the
-center of the layout. The active exploded expression has the darker outline.
-The strip below the tools shows the next recorded rewrite
-in conventional notation. The strip updates after each rewrite and disappears
-when the recorded sequence is complete.
+Playback stacks four boxed expressions. The original in conventional notation
+comes first, followed by the current expression in conventional and exploded
+notation, then the goal in conventional notation. The full list
+of recorded numerical substitutions sits to the right of the editable
+exploded expression. The list stays in chronological order and highlights
+the next available rewrite as you work or undo.
 
 Select a part matching the next rewrite's original expression, then press 123
 to apply the saved replacement. Introducing A - A from 0, A * inverse(A) from 1,

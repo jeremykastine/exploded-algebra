@@ -1366,9 +1366,7 @@ Promise.resolve().then(() => {
         const bottomControlsPanel = document.getElementById("bottomControlsPanel");
         const bottomPaletteContent = bottomControlsPanel && bottomControlsPanel.querySelector(".palette-content");
         const svgContainer = document.getElementById("svgContainer");
-        const nextNumericalRewrite = document.getElementById("nextNumericalRewrite");
-        const nextNumericalRewriteMath = document.getElementById("nextNumericalRewriteMath");
-        let displayedNumericalRewrite = null;
+        let workspaceRewriteList = null;
         const targetExpressionSvg = document.getElementById("targetExpressionSvg");
         const targetExpressionCtx = targetExpressionSvg ? createSvgContext(targetExpressionSvg) : null;
         const currentExpressionSvg = document.getElementById("currentExpressionSvg");
@@ -1457,8 +1455,7 @@ Promise.resolve().then(() => {
             const plannedWidth = parseFloat(panel.style.width) || 1;
             const plannedHeight = parseFloat(panel.style.height) || 1;
             const availableWidth = Math.max(1, content.clientWidth || plannedWidth - handleAllowance);
-            const availableHeight = Math.max(1,
-                (content.clientHeight || plannedHeight - handleAllowance) - nextNumericalRewrite.offsetHeight);
+            const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);
             const widthLimit = availableWidth / columns;
             const heightLimit = availableHeight / rows;
             const effectiveSize = Math.max(10, Math.min(widthLimit, heightLimit));
@@ -1800,28 +1797,18 @@ Promise.resolve().then(() => {
                 : "";
         }
 
-        function renderNextNumericalRewrite(next = null) {
-            if (next === displayedNumericalRewrite) return;
-            displayedNumericalRewrite = next;
-            nextNumericalRewrite.hidden = !next;
-            if (!next) {
-                nextNumericalRewriteMath.replaceChildren();
-                return;
-            }
-
-            const from = textToExpression(next.from);
-            const to = textToExpression(next.to);
+        function renderRecordedRewrite(row, fromText, toText) {
+            const from = textToExpression(fromText);
+            const to = textToExpression(toText);
             if (window.katex) {
                 const before = ExplodedAlgebraRenderer.expressionToKatex(from);
                 const after = ExplodedAlgebraRenderer.expressionToKatex(to);
-                window.katex.render(`${before} \\to ${after}`, nextNumericalRewriteMath, { throwOnError: false });
+                window.katex.render(`${before} \\to ${after}`, row, { throwOnError: false });
             } else {
                 const before = ExplodedAlgebraRenderer.expressionToCodeMarkup(from);
                 const after = ExplodedAlgebraRenderer.expressionToCodeMarkup(to);
-                nextNumericalRewriteMath.innerHTML = `${before} → ${after}`;
+                row.innerHTML = `${before} → ${after}`;
             }
-            nextNumericalRewrite.scrollLeft = 0;
-            nextNumericalRewrite.scrollTop = 0;
         }
 
         function getMatchingParenthesisPairs(text) {
@@ -3551,7 +3538,7 @@ Promise.resolve().then(() => {
             workspaceSvg.replaceChildren();
             workspaceDisplayBounds = null;
             workspaceSceneBounds = null;
-            renderNextNumericalRewrite(null);
+            workspaceRewriteList = null;
             floatingToolMenu.classList.add("hidden");
         }
 
@@ -6178,78 +6165,117 @@ ctx.font = SETTINGS.textFont;
             }, SETTINGS.previewDurationMs);
         }
 
-        function createWorkspaceNotation(name, root, label = "") {
+        function createWorkspaceBox(content) {
             const box = document.createElementNS(SVG_NS, "foreignObject");
-            box.dataset.workspaceNotation = name;
             box.setAttribute("width", "1");
             box.setAttribute("height", "1");
+            box.appendChild(content);
+            return box;
+        }
+
+        function mountWorkspaceBox(box) {
+            workspaceSvg.appendChild(box);
+            const { offsetWidth, offsetHeight } = box.firstElementChild;
+            const width = offsetWidth + 1;
+            const height = offsetHeight + 1;
+            box.setAttribute("width", width);
+            box.setAttribute("height", height);
+            return { box, width, height };
+        }
+
+        function createWorkspaceNotation(name, root, label = "") {
             const notation = document.createElement("div");
             notation.className = "workspace-conventional-expression";
             const formula = ExplodedAlgebraRenderer.expressionToCodeMarkup(root, false, false) || "□";
             notation.innerHTML = label ? `<span class="workspace-expression-label">${label}</span> ${formula}` : formula;
-            box.appendChild(notation);
-            workspaceSvg.appendChild(box);
-            const width = notation.offsetWidth + 1;
-            const height = notation.offsetHeight + 1;
-            box.setAttribute("width", width);
-            box.setAttribute("height", height);
-            return { box, width, height, text: notation.textContent };
+            const box = createWorkspaceBox(notation);
+            box.dataset.workspaceNotation = name;
+            return { ...mountWorkspaceBox(box), text: notation.textContent };
+        }
+
+        function mountWorkspaceRewrites(rewrites) {
+            if (!rewrites.length) {
+                workspaceRewriteList = null;
+                return null;
+            }
+            // Reuse the rendered math during animation frames and selection changes.
+            if (workspaceRewriteList?.rewrites !== rewrites) {
+                const list = document.createElement("ol");
+                list.id = "workspaceNumericalSubstitutions";
+                list.className = "workspace-numerical-substitutions";
+                list.setAttribute("role", "list");
+                const rows = rewrites.map(([from, to]) => {
+                    const row = document.createElement("li");
+                    renderRecordedRewrite(row, from, to);
+                    list.appendChild(row);
+                    return row;
+                });
+                workspaceRewriteList = { rewrites, rows, box: createWorkspaceBox(list), nextIndex: -1 };
+            }
+            const { box, rows, nextIndex } = workspaceRewriteList;
+            const currentIndex = buildingStartingExpression ? -1 : numericalRewriteIndex;
+            if (currentIndex !== nextIndex) {
+                rows[nextIndex]?.removeAttribute("aria-current");
+                rows[currentIndex]?.setAttribute("aria-current", "step");
+                workspaceRewriteList.nextIndex = currentIndex;
+            }
+            return mountWorkspaceBox(box);
         }
 
         function drawWorkspaceExpressions(current, notationRoot, builder) {
             const playback = getCurrentLevel()?.playbackData;
-            workspaceSvg.classList.toggle("workspace-playback-grid", !!playback);
+            workspaceSvg.classList.toggle("workspace-playback", !!playback);
             const starting = builder?.tool === "studentInitial" && playback;
-            const currentNotation = createWorkspaceNotation("current",
-                starting ? builder.mainRoot : notationRoot, starting ? "Starting expression" : "");
-            const goal = playback ? textToExpression(playback.g) : null;
-            const goalNotation = goal ? createWorkspaceNotation("goal", goal) : null;
-            workspaceSvg.setAttribute("aria-label", goalNotation
-                ? `Current expression: ${currentNotation.text}. Target expression: ${goalNotation.text}`
-                : `Current expression: ${currentNotation.text}`);
-            const horizontalGap = 88;
-            const verticalGap = 72;
+            const original = playback ? createWorkspaceNotation("original", textToExpression(playback.s),
+                starting ? "Starting expression" : "") : null;
+            const currentNotation = createWorkspaceNotation("current", notationRoot);
             const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             const left = current.left();
             const top = current.top();
-            if (!goal) {
+            if (!playback) {
+                workspaceRewriteList = null;
+                workspaceSvg.removeAttribute("aria-describedby");
+                workspaceSvg.setAttribute("aria-label", `Current expression: ${currentNotation.text}`);
                 const height = Math.max(current.layout.height, currentNotation.height);
-                const notationX = current.right() + outline + horizontalGap;
+                const notationX = current.right() + outline + 88;
                 currentNotation.box.setAttribute("x", notationX);
                 currentNotation.box.setAttribute("y", top + (height - currentNotation.height) / 2);
                 return { left, top, right: notationX + currentNotation.width, bottom: top + height };
             }
 
-            measureNodeWithContext(goal, ctx, SETTINGS);
-            const explodedRight = left + Math.max(current.layout.width, goal.layout.width);
-            const notationX = explodedRight + outline + horizontalGap;
-            const upperRowBottom = Math.max(current.bottom() + outline, top + currentNotation.height);
-            const lowerRowTop = upperRowBottom + verticalGap;
-            // Align to the four edges facing the open space at the center of the grid.
-            placeNodeWithSettings(current, explodedRight - current.layout.width,
-                upperRowBottom - outline - current.layout.height, SETTINGS);
-            placeNodeWithSettings(goal, explodedRight - goal.layout.width, lowerRowTop + outline, SETTINGS);
-            currentNotation.box.setAttribute("x", notationX);
-            currentNotation.box.setAttribute("y", upperRowBottom - currentNotation.height);
-            goalNotation.box.setAttribute("x", notationX);
-            goalNotation.box.setAttribute("y", lowerRowTop);
+            const goal = createWorkspaceNotation("goal", textToExpression(playback.g));
+            workspaceSvg.setAttribute("aria-label",
+                `Original expression: ${original.text}. Current expression: ${currentNotation.text}. Target expression: ${goal.text}`);
 
-            const goalGroup = document.createElementNS(SVG_NS, "g");
-            goalGroup.dataset.workspaceExploded = "goal";
-            goalGroup.setAttribute("pointer-events", "none");
-            workspaceSvg.appendChild(goalGroup);
-            const goalInk = document.createElementNS(SVG_NS, "g");
-            goalInk.setAttribute("opacity", "0.55");
-            goalGroup.appendChild(goalInk);
-            drawNodeRecursiveToContext(goal, createSvgContext(goalInk),
-                { ...SETTINGS, expressionStrokeFill: "black" }, isCommuteSeparatorHidden);
-            drawExpressionOutlineToContext(goal, createSvgContext(goalGroup), SETTINGS);
-            return {
-                left,
-                top,
-                right: notationX + Math.max(currentNotation.width, goalNotation.width),
-                bottom: Math.max(goal.bottom(), lowerRowTop + goalNotation.height)
-            };
+            const rewrites = mountWorkspaceRewrites(playback.r);
+            const verticalGap = 44;
+            const columnLeft = left - outline;
+            const columnWidth = Math.max(original.width, currentNotation.width, goal.width, current.layout.width + 2 * outline);
+            const centerX = columnLeft + columnWidth / 2;
+            const originalY = top - outline;
+            const currentY = originalY + original.height + verticalGap;
+            const explodedY = currentY + currentNotation.height + verticalGap;
+            placeNodeWithSettings(current, centerX - current.layout.width / 2, explodedY + outline, SETTINGS);
+            const goalY = current.bottom() + outline + verticalGap;
+            for (const [notation, y] of [[original, originalY], [currentNotation, currentY], [goal, goalY]]) {
+                notation.box.setAttribute("x", centerX - notation.width / 2);
+                notation.box.setAttribute("y", y);
+            }
+
+            let right = columnLeft + columnWidth;
+            let bottom = goalY + goal.height;
+            if (rewrites) {
+                const rewriteX = right + 52;
+                rewrites.box.setAttribute("x", rewriteX);
+                rewrites.box.setAttribute("y", explodedY);
+                right = rewriteX + rewrites.width;
+                bottom = Math.max(bottom, explodedY + rewrites.height);
+                workspaceSvg.setAttribute("aria-describedby", "workspaceNumericalSubstitutions");
+            } else {
+                workspaceSvg.removeAttribute("aria-describedby");
+            }
+            // The workspace pan bounds add the outline allowance.
+            return { left, top, right, bottom };
         }
 
         function drawExpression() {
@@ -12247,9 +12273,6 @@ function renderToolArea() {
             if (builderActive) {
                 renderLevelInfo(currentLevelIndex);
             }
-            const nextRewrite = !buildingStartingExpression && uiState.mode === "edit"
-                ? prescribedGuide?.rewrites[numericalRewriteIndex] : null;
-            renderNextNumericalRewrite(nextRewrite);
             applyResponsiveMainButtonSize();
             if (builderKeypadPanel) {
                 builderKeypadPanel.classList.toggle("hidden", !builderActive);
