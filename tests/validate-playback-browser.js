@@ -54,7 +54,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const rewriteText = async () => (await rewrite.innerText()).replace(/\s+/g, '');
         const currentNotation = workspace.locator('[data-workspace-notation="current"]');
         const goalNotation = workspace.locator('[data-workspace-notation="goal"]');
-        const currentOutline = workspace.locator(':scope > rect[stroke="#999999"]');
+        const currentOutline = workspace.locator(':scope > rect[stroke="#444444"]');
         const goalExploded = workspace.locator('[data-workspace-exploded="goal"]');
         const goalOutline = goalExploded.locator('rect[stroke="#999999"]');
         assert.equal(await page.locator('dialog[open]').count(), 0);
@@ -62,7 +62,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await goalExploded.locator('text').allTextContents(), ['2', 'x', '6']);
         assert.equal(await rewriteText(), '2*3→6');
         assert.match(await currentNotation.textContent(), /2\*\( 3 \+ x \)/);
-        assert.match(await goalNotation.textContent(), /Goal .+6/);
+        assert.equal(await goalNotation.textContent(), '2*x + 6');
+        for (const notation of [currentNotation, goalNotation]) {
+            assert.deepEqual(await notation.locator('.workspace-conventional-expression').evaluate(expression => {
+                const style = getComputedStyle(expression);
+                return [style.borderTopWidth, style.borderTopColor, style.color];
+            }), ['1px', 'rgb(153, 153, 153)', 'rgb(119, 119, 119)']);
+        }
+        assert.equal(await goalExploded.locator('g[opacity="0.55"] text').count(), 3);
         assert.equal(await page.locator('#workspaceCurrentNotation').count(), 0);
         const cells = [currentOutline, currentNotation, goalOutline, goalNotation];
         const cellBoxes = () => Promise.all(cells.map(cell => cell.boundingBox()));

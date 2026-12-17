@@ -13,8 +13,9 @@ expression; it also accepts expansions, not just evaluations.
 
 Playback pairs the current expression and the goal in a two-by-two layout.
 Current is above the goal, with exploded notation on the left and conventional
-notation on the right. The four expressions align along the edges nearest the
-center of the layout. The strip below the tools shows the next recorded rewrite
+notation on the right. All four expressions have boxes aligned toward the
+center of the layout. The active exploded expression has the darker outline.
+The strip below the tools shows the next recorded rewrite
 in conventional notation. The strip updates after each rewrite and disappears
 when the recorded sequence is complete.
 

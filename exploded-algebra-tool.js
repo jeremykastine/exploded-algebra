@@ -6198,13 +6198,14 @@ ctx.font = SETTINGS.textFont;
 
         function drawWorkspaceExpressions(current, notationRoot, builder) {
             const playback = getCurrentLevel()?.playbackData;
+            workspaceSvg.classList.toggle("workspace-playback-grid", !!playback);
             const starting = builder?.tool === "studentInitial" && playback;
             const currentNotation = createWorkspaceNotation("current",
                 starting ? builder.mainRoot : notationRoot, starting ? "Starting expression" : "");
             const goal = playback ? textToExpression(playback.g) : null;
-            const goalNotation = goal ? createWorkspaceNotation("goal", goal, "Goal") : null;
+            const goalNotation = goal ? createWorkspaceNotation("goal", goal) : null;
             workspaceSvg.setAttribute("aria-label", goalNotation
-                ? `Current expression: ${currentNotation.text}. ${goalNotation.text}`
+                ? `Current expression: ${currentNotation.text}. Target expression: ${goalNotation.text}`
                 : `Current expression: ${currentNotation.text}`);
             const horizontalGap = 88;
             const verticalGap = 72;
@@ -6237,9 +6238,12 @@ ctx.font = SETTINGS.textFont;
             goalGroup.dataset.workspaceExploded = "goal";
             goalGroup.setAttribute("pointer-events", "none");
             workspaceSvg.appendChild(goalGroup);
-            const goalContext = createSvgContext(goalGroup);
-            drawNodeRecursiveToContext(goal, goalContext, SETTINGS, isCommuteSeparatorHidden);
-            drawExpressionOutlineToContext(goal, goalContext, SETTINGS);
+            const goalInk = document.createElementNS(SVG_NS, "g");
+            goalInk.setAttribute("opacity", "0.55");
+            goalGroup.appendChild(goalInk);
+            drawNodeRecursiveToContext(goal, createSvgContext(goalInk),
+                { ...SETTINGS, expressionStrokeFill: "black" }, isCommuteSeparatorHidden);
+            drawExpressionOutlineToContext(goal, createSvgContext(goalGroup), SETTINGS);
             return {
                 left,
                 top,
@@ -6313,7 +6317,10 @@ ctx.font = SETTINGS.textFont;
                 drawSelectionAndPreview();
             }
 
-            drawExpressionOutlineToContext(explodedDisplayRoot, ctx, SETTINGS);
+            const outlineSettings = getCurrentLevel()?.playbackData
+                ? { ...SETTINGS, expressionOutlineColor: "#444444" }
+                : SETTINGS;
+            drawExpressionOutlineToContext(explodedDisplayRoot, ctx, outlineSettings);
             drawDemoSelectionPrompt();
             if (builder && !workspaceViewManuallyPanned) {
                 resetWorkspacePanToDefault();
