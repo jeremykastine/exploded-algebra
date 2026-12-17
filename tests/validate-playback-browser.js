@@ -69,11 +69,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const [currentLeft, currentRight, goalLeft, goalRight] = await cellBoxes();
         const close = (a, b) => assert(Math.abs(a - b) < 2, `Expected ${a} to be close to ${b}`);
         const centerY = box => box.y + box.height / 2;
-        close(currentLeft.x, goalLeft.x);
+        close(currentLeft.x + currentLeft.width, goalLeft.x + goalLeft.width);
         close(currentRight.x, goalRight.x);
-        close(centerY(currentLeft), centerY(currentRight));
-        close(centerY(goalLeft), centerY(goalRight));
-        assert(currentRight.x - Math.max(currentLeft.x + currentLeft.width, goalLeft.x + goalLeft.width) >= 80);
+        close(currentLeft.y + currentLeft.height, currentRight.y + currentRight.height);
+        close(goalLeft.y, goalRight.y);
+        assert(currentRight.x - currentLeft.x - currentLeft.width >= 80);
         assert(goalLeft.y - currentLeft.y - currentLeft.height >= 70);
 
         // The entire array drags together, including when the gesture starts on conventional notation.
@@ -166,6 +166,15 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).index, 0);
         assert.equal((await state()).celebrated, false);
         assert.equal(await rewriteText(), '2*3→6', 'Undo restores the next rewrite');
+        // A narrow current expression sits farther right in its column and stays selectable there.
+        const expanded = '(((2)*(2))+(1))';
+        await open({ s: '(5)', r: [['(5)', expanded]], g: expanded });
+        const [smallCurrent, , wideGoal] = await cellBoxes();
+        assert(smallCurrent.x > wideGoal.x + 20);
+        close(smallCurrent.x + smallCurrent.width, wideGoal.x + wideGoal.width);
+        await workspace.locator(':scope > text').click();
+        await numerical();
+        assert.equal((await state()).complete, true);
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
         await open(repeated);

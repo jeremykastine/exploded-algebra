@@ -6209,33 +6209,43 @@ ctx.font = SETTINGS.textFont;
             const horizontalGap = 88;
             const verticalGap = 72;
             const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
-            const currentHeight = Math.max(current.layout.height, currentNotation.height);
-
-            if (goal) {
-                layoutExpressionWithSettings(goal, ctx, SETTINGS, current.left(),
-                    current.top() + currentHeight + verticalGap + 2 * outline);
-                const goalGroup = document.createElementNS(SVG_NS, "g");
-                goalGroup.dataset.workspaceExploded = "goal";
-                goalGroup.setAttribute("pointer-events", "none");
-                workspaceSvg.appendChild(goalGroup);
-                const goalContext = createSvgContext(goalGroup);
-                drawNodeRecursiveToContext(goal, goalContext, SETTINGS, isCommuteSeparatorHidden);
-                drawExpressionOutlineToContext(goal, goalContext, SETTINGS);
+            const left = current.left();
+            const top = current.top();
+            if (!goal) {
+                const height = Math.max(current.layout.height, currentNotation.height);
+                const notationX = current.right() + outline + horizontalGap;
+                currentNotation.box.setAttribute("x", notationX);
+                currentNotation.box.setAttribute("y", top + (height - currentNotation.height) / 2);
+                return { left, top, right: notationX + currentNotation.width, bottom: top + height };
             }
 
-            const notationX = Math.max(current.right(), goal?.right() ?? 0) + horizontalGap + outline;
+            measureNodeWithContext(goal, ctx, SETTINGS);
+            const explodedRight = left + Math.max(current.layout.width, goal.layout.width);
+            const notationX = explodedRight + outline + horizontalGap;
+            const upperRowBottom = Math.max(current.bottom() + outline, top + currentNotation.height);
+            const lowerRowTop = upperRowBottom + verticalGap;
+            // Align to the four edges facing the open space at the center of the grid.
+            placeNodeWithSettings(current, explodedRight - current.layout.width,
+                upperRowBottom - outline - current.layout.height, SETTINGS);
+            placeNodeWithSettings(goal, explodedRight - goal.layout.width, lowerRowTop + outline, SETTINGS);
             currentNotation.box.setAttribute("x", notationX);
-            currentNotation.box.setAttribute("y", current.top() + (currentHeight - currentNotation.height) / 2);
-            let width = currentNotation.width;
-            let bottom = current.top() + currentHeight;
-            if (goalNotation) {
-                const goalHeight = Math.max(goal.layout.height, goalNotation.height);
-                goalNotation.box.setAttribute("x", notationX);
-                goalNotation.box.setAttribute("y", goal.top() + (goalHeight - goalNotation.height) / 2);
-                width = Math.max(width, goalNotation.width);
-                bottom = goal.top() + goalHeight;
-            }
-            return { left: current.left(), top: current.top(), right: notationX + width, bottom };
+            currentNotation.box.setAttribute("y", upperRowBottom - currentNotation.height);
+            goalNotation.box.setAttribute("x", notationX);
+            goalNotation.box.setAttribute("y", lowerRowTop);
+
+            const goalGroup = document.createElementNS(SVG_NS, "g");
+            goalGroup.dataset.workspaceExploded = "goal";
+            goalGroup.setAttribute("pointer-events", "none");
+            workspaceSvg.appendChild(goalGroup);
+            const goalContext = createSvgContext(goalGroup);
+            drawNodeRecursiveToContext(goal, goalContext, SETTINGS, isCommuteSeparatorHidden);
+            drawExpressionOutlineToContext(goal, goalContext, SETTINGS);
+            return {
+                left,
+                top,
+                right: notationX + Math.max(currentNotation.width, goalNotation.width),
+                bottom: Math.max(goal.bottom(), lowerRowTop + goalNotation.height)
+            };
         }
 
         function drawExpression() {
@@ -6259,15 +6269,15 @@ ctx.font = SETTINGS.textFont;
             }
 
             layoutExpression(explodedDisplayRoot);
+            ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
+            workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
+                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
                 right: explodedDisplayRoot.right(),
                 bottom: explodedDisplayRoot.bottom()
             };
-            ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
-            workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
-                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             const padding = 40;
             const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceSceneBounds.right + padding));
             const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceSceneBounds.bottom + padding));

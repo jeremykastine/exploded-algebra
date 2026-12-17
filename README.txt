@@ -13,9 +13,10 @@ expression; it also accepts expansions, not just evaluations.
 
 Playback pairs the current expression and the goal in a two-by-two layout.
 Current is above the goal, with exploded notation on the left and conventional
-notation on the right. The strip below the tools shows
-the next recorded rewrite in conventional notation. The strip updates after each
-rewrite and disappears when the recorded sequence is complete.
+notation on the right. The four expressions align along the edges nearest the
+center of the layout. The strip below the tools shows the next recorded rewrite
+in conventional notation. The strip updates after each rewrite and disappears
+when the recorded sequence is complete.
 
 Select a part matching the next rewrite's original expression, then press 123
 to apply the saved replacement. Introducing A - A from 0, A * inverse(A) from 1,
