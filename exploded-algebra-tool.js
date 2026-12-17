@@ -1315,8 +1315,11 @@ Promise.resolve().then(() => {
         }
 
         function isToolActuallyApplicable(toolName) {
-            if (prescribedRewritesEnabled && isNumericalBuilderTool(toolName)) {
-                return canNumericalRewrite();
+            if (prescribedRewritesEnabled) {
+                const selected = cloneSelectedRangeNode();
+                if (isRecordedRewriteTool(toolName, selected)) {
+                    return !!getPlaybackRewriteForTool(toolName, selected);
+                }
             }
             const applicable = getApplicableTools();
             return !!applicable[toolName];
@@ -3038,12 +3041,9 @@ Promise.resolve().then(() => {
             const original = normalizeExpressionTree(textToExpression(selected.expression));
             const before = normalizeExpressionTree(textToExpression(selected.beforeExpression));
             const after = normalizeExpressionTree(textToExpression(afterExpression));
-            const value = evaluateNumericalRewriteNodeExactly(original);
-            if (!value) return null;
             let replacement = null;
             function tryReplacement(candidate) {
-                if (replacement || sameExpression(candidate, original) ||
-                    !exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(candidate), value)) return;
+                if (replacement || !isValidRecordedRewrite(original, candidate)) return;
                 let root = cloneNode(before);
                 const node = getNodeAtPath(root, selected.path);
                 if (!node) return;
@@ -3117,9 +3117,10 @@ Promise.resolve().then(() => {
                 if (toolIndex < 0) return;
                 const toolName = moveActions[toolIndex].tool;
                 let numericalRewrite = action.numericalRewrite || null;
-                const isRecordedNumerical = isNumericalBuilderTool(toolName) || toolName === "automaticNumericalRewrite";
+                const selected = actions[selectionIndex];
+                const original = typeof selected.expression === "string" ? textToExpression(selected.expression) : null;
+                const isRecordedNumerical = isRecordedRewriteTool(toolName, original);
                 if (isRecordedNumerical && !numericalRewrite) {
-                    const selected = actions[selectionIndex];
                     const to = inferRecordedNumericalReplacement(selected, expression);
                     if (to) numericalRewrite = { from: selected.expression, to };
                 }
@@ -4397,13 +4398,13 @@ Promise.resolve().then(() => {
         }
 
         function makeMinimalPlaybackLevel(data) {
-            // Parsing validates structure; exact rational arithmetic validates every
-            // replacement, including expansions and reciprocals. Preserve repeats.
+            // Validate the ordered pairs without removing repeated rewrites.
             const start = textToExpression(data.s), goal = textToExpression(data.g);
             for (const [from, to] of data.r) {
                 const original = textToExpression(from), replacement = textToExpression(to);
-                if (!exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(original), evaluateNumericalRewriteNodeExactly(replacement)) ||
-                    numericalRewriteNodesHaveSameStructure(original, replacement)) throw new Error("The exercise contains an invalid numerical rewrite.");
+                if (!isValidRecordedRewrite(original, replacement)) {
+                    throw new Error("The exercise contains an invalid numerical rewrite.");
+                }
             }
             return {
                 id: "shared-exercise", title: "Playback", kind: "interactive", playbackData: clonePlainData(data),
@@ -5989,22 +5990,31 @@ ctx.font = SETTINGS.textFont;
             const level = getCurrentLevel();
             if (!level?.playbackData) return [];
 
-            const columns = [{ before: current, after: textToExpression(level.playbackData.g) }];
-            const rewrites = prescribedGuide?.rewrites || [];
-            for (const { from, to } of rewrites.slice(numericalRewriteIndex)) {
-                columns.push({ before: textToExpression(from), after: textToExpression(to) });
-            }
+            const goal = textToExpression(level.playbackData.g);
+            measureNodeWithContext(goal, ctx, SETTINGS);
+            const left = current.left();
+            const width = Math.max(current.layout.width, goal.layout.width);
+            const center = left + width / 2;
+            placeNodeWithSettings(current, center - current.layout.width / 2, current.top(), SETTINGS);
+            const columns = [{ before: current, after: goal }];
 
-            const top = current.top();
-            let left = current.left();
-            columns.forEach(({ before, after }, index) => {
-                if (index > 0) measureNodeWithContext(before, ctx, SETTINGS);
+            const rewrites = prescribedGuide?.rewrites || [];
+            const rewriteTop = current.bottom() + 32;
+            let rewriteLeft = left + width + 56;
+            let goalTop = current.bottom() + 56;
+            for (const { from, to } of rewrites.slice(numericalRewriteIndex)) {
+                const before = textToExpression(from);
+                const after = textToExpression(to);
+                measureNodeWithContext(before, ctx, SETTINGS);
                 measureNodeWithContext(after, ctx, SETTINGS);
-                const width = Math.max(before.layout.width, after.layout.width);
-                placeNodeWithSettings(before, left + (width - before.layout.width) / 2, top, SETTINGS);
-                placeNodeWithSettings(after, left + (width - after.layout.width) / 2, before.bottom() + 56, SETTINGS);
-                left += width + 56;
-            });
+                const rewriteWidth = Math.max(before.layout.width, after.layout.width);
+                placeNodeWithSettings(before, rewriteLeft + (rewriteWidth - before.layout.width) / 2, rewriteTop, SETTINGS);
+                placeNodeWithSettings(after, rewriteLeft + (rewriteWidth - after.layout.width) / 2, before.bottom() + 56, SETTINGS);
+                columns.push({ before, after });
+                rewriteLeft += rewriteWidth + 56;
+                goalTop = Math.max(goalTop, after.bottom() + 32);
+            }
+            placeNodeWithSettings(goal, center - goal.layout.width / 2, goalTop, SETTINGS);
             return columns;
         }
 
@@ -6033,8 +6043,10 @@ ctx.font = SETTINGS.textFont;
             drawNodeRecursiveToContext(after, ctx, SETTINGS);
         }
 
-        function makeDistributionAnimation(direction) {
-            const original = cloneSelectedRangeNode();
+        function makeDistributionAnimation(direction, reverse = false) {
+            const original = reverse
+                ? makeFactoredNode(getFactoringData(direction), direction)
+                : cloneSelectedRangeNode();
             layoutExpressionWithSettings(original, ctx, SETTINGS, 0, 0);
             const sumIndex = direction === "left" ? original.args.length - 1 : 0;
             const sum = original.args[sumIndex];
@@ -6120,7 +6132,7 @@ ctx.font = SETTINGS.textFont;
                 if (node === selection.node) {
                     const before = node.args.slice(0, selection.firstPart).map(cloneNode);
                     const after = node.args.slice(selection.lastPart + 1).map(cloneNode);
-                    return before.length || after.length ? new ExprNode("prod", [...before, sprite, ...after]) : sprite;
+                    return before.length || after.length ? new ExprNode(node.type, [...before, sprite, ...after]) : sprite;
                 }
                 return new ExprNode(node.type, node.args.map(replace), node.value);
             };
@@ -6135,34 +6147,47 @@ ctx.font = SETTINGS.textFont;
             return model;
         }
 
-        function beginDistributionAnimation(direction, execute) {
-            if (compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { execute(); return; }
+        function beginDistributionAnimation(direction, execute, reverse = false) {
+            if (compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+                execute();
+                return;
+            }
+            const phaseAttribute = reverse ? "data-factoring-phase" : "data-distribution-phase";
             hideFloatingMenu();
-            workspaceSvg.setAttribute("data-distribution-phase", "highlight");
+            workspaceSvg.setAttribute(phaseAttribute, "highlight");
             drawExpression();
             uiState.previewTimerId = setTimeout(() => {
                 uiState.previewTimerId = null;
-                const model = makeDistributionAnimation(direction);
+                const model = makeDistributionAnimation(direction, reverse);
                 uiState.distributionAnimation = model;
-                const spacingDuration = model.needsSpacing ? 420 : 0;
-                const copiesDuration = 320, alignmentDuration = 650;
+                const phases = [
+                    { name: "spacing", duration: model.needsSpacing ? 420 : 0 },
+                    { name: "copies", duration: 320 },
+                    { name: "alignment", duration: 650 }
+                ];
+                if (reverse) phases.reverse();
                 let start = null;
                 const tick = timestamp => {
                     if (uiState.distributionAnimation !== model) return;
                     if (start === null) start = timestamp;
-                    const elapsed = timestamp - start;
-                    if (elapsed >= spacingDuration + copiesDuration + alignmentDuration) {
+
+                    let elapsed = timestamp - start;
+                    const phase = phases.find(step => {
+                        if (elapsed < step.duration) return true;
+                        elapsed -= step.duration;
+                        return false;
+                    });
+                    if (!phase) {
                         uiState.distributionAnimation = null;
-                        workspaceSvg.setAttribute("data-distribution-phase", "settled");
-                        execute(); return;
+                        workspaceSvg.setAttribute(phaseAttribute, "settled");
+                        execute();
+                        return;
                     }
-                    if (elapsed < spacingDuration) model.update("spacing", elapsed / spacingDuration);
-                    else if (elapsed < spacingDuration + copiesDuration) model.update("copies", 0);
-                    else {
-                        const t = (elapsed - spacingDuration - copiesDuration) / alignmentDuration;
-                        model.update("alignment", t * t * (3 - 2 * t));
-                    }
-                    workspaceSvg.setAttribute("data-distribution-phase", model.phase);
+
+                    const t = elapsed / phase.duration;
+                    const progress = phase.name === "alignment" ? t * t * (3 - 2 * t) : t;
+                    model.update(phase.name, reverse ? 1 - progress : progress);
+                    workspaceSvg.setAttribute(phaseAttribute, model.phase);
                     drawExpression();
                     model.frameId = requestAnimationFrame(tick);
                 };
@@ -6915,6 +6940,7 @@ ctx.font = SETTINGS.textFont;
             if (uiState.distributionAnimation?.frameId != null) cancelAnimationFrame(uiState.distributionAnimation.frameId);
             uiState.distributionAnimation = null;
             workspaceSvg.removeAttribute("data-distribution-phase");
+            workspaceSvg.removeAttribute("data-factoring-phase");
             if (uiState.postviewTimerId !== null) {
                 clearTimeout(uiState.postviewTimerId);
             }
@@ -8064,6 +8090,70 @@ ctx.font = SETTINGS.textFont;
             return sameExpression(normalizeCloneForMatching(first), normalizeCloneForMatching(second));
         }
 
+        function recordedInsertionTool(toolName, original) {
+            if (toolName === "replaceOneWithInverseProduct" && isValueNode(original, 1)) return toolName;
+            if (!isValueNode(original, 0)) return null;
+            if (toolName === "cancelOpposites") return toolName;
+            if (["insertZeroProduct", "insertZeroProductLeft", "insertZeroProductRight"].includes(toolName)) {
+                return "insertZeroProduct";
+            }
+            return null;
+        }
+
+        function isRecordedRewriteTool(toolName, original) {
+            return isNumericalBuilderTool(toolName) || toolName === "automaticNumericalRewrite" ||
+                !!recordedInsertionTool(toolName, original);
+        }
+
+        function hasKnownZeroDivisor(node) {
+            if (isInvNode(node)) {
+                const denominator = node.args[0];
+                if (isAlwaysZeroExpression(denominator) ||
+                    evaluateNumericalRewriteNodeExactly(denominator)?.numerator === 0n) return true;
+            }
+            return node.args.some(hasKnownZeroDivisor);
+        }
+
+        function getRecordedInsertionTool(original, replacement) {
+            const zero = isValueNode(original, 0);
+            if (!zero && !isValueNode(original, 1)) return null;
+
+            // Flattening may place the terms or factors of A directly beside its
+            // negative, inverse, or the zero factor. Compare the full ordered A.
+            const node = normalizeCloneForMatching(replacement);
+            const last = node.args.at(-1);
+            if (zero && node.type === "prod" && (isValueNode(last, 0) || isValueNode(node.args[0], 0))) {
+                return "insertZeroProduct";
+            }
+            if (zero && node.type === "sum" && last.type === "prod" && isValueNode(last.args[0], -1)) {
+                const positive = makeSumFromTerms(node.args.slice(0, -1));
+                const negativeOperand = makeProductFromFactors(last.args.slice(1));
+                return sameExpression(positive, negativeOperand) ? "cancelOpposites" : null;
+            }
+            if (!zero && node.type === "prod" && isInvNode(last)) {
+                const operand = makeProductFromFactors(node.args.slice(0, -1));
+                return sameExpression(operand, last.args[0]) ? "replaceOneWithInverseProduct" : null;
+            }
+            return null;
+        }
+
+        function isValidRecordedRewrite(original, replacement) {
+            if (numericalRewriteNodesHaveSameStructure(original, replacement)) return false;
+            if (exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(original), evaluateNumericalRewriteNodeExactly(replacement))) {
+                return true;
+            }
+            return !!getRecordedInsertionTool(original, replacement) && !hasKnownZeroDivisor(replacement);
+        }
+
+        function getPlaybackRewriteForTool(toolName, selected = cloneSelectedRangeNode()) {
+            const [replacement] = getPrescribedNumericalRewriteChoices(selected);
+            if (!replacement) return null;
+
+            const insertion = recordedInsertionTool(toolName, selected);
+            if (insertion && insertion !== getRecordedInsertionTool(selected, textToExpression(replacement))) return null;
+            return replacement;
+        }
+
         function getPrescribedNumericalRewriteChoices(selectedNode = cloneSelectedRangeNode()) {
             if (!prescribedRewritesEnabled) {
                 const guide = getCurrentDemoStep();
@@ -8707,7 +8797,7 @@ ctx.font = SETTINGS.textFont;
                 cancelOpposites: canCancelOpposites(),
                 doubleNegative: canDoubleNegative(),
                 zeroProduct: canZeroProduct(),
-                reduceToZero: canZeroProduct() || canCancelOpposites(),
+                reduceToZero: canZeroProduct() || !!getCancelOppositesData(),
                 reduceToOne: canCancelProductWithInverse()
             };
         }
@@ -8764,60 +8854,33 @@ ctx.font = SETTINGS.textFont;
             return true;
         }
 
-        function applyLeftFactoring() {
-            const data = getFactoringData("left");
-            if (!data || data.commonCount <= 0) {
-                return false;
-            }
-
-            const termCount = selection.lastPart - selection.firstPart + 1;
-            const colors = uiState.previewColors || getDistinctRandomColors(1 + termCount);
-            const commonFactors = getTermFactors(data.selectedTerms[0])
-                .slice(0, data.commonCount)
-                .map(cloneNode);
-
-            const remainders = data.selectedTerms.map(term => {
+        function makeFactoredNode(data, direction) {
+            const { selectedTerms, commonCount } = data;
+            const firstFactors = getTermFactors(selectedTerms[0]);
+            const commonFactors = (direction === "left"
+                ? firstFactors.slice(0, commonCount)
+                : firstFactors.slice(-commonCount)).map(cloneNode);
+            const remainders = selectedTerms.map(term => {
                 const factors = getTermFactors(term);
-                const remaining = factors.slice(data.commonCount).map(cloneNode);
-                return makeProductFromFactors(remaining);
+                const remaining = direction === "left" ? factors.slice(commonCount) : factors.slice(0, -commonCount);
+                return makeProductFromFactors(remaining.map(cloneNode));
             });
-
             const innerSum = makeSumFromTerms(remainders);
-            const factoredNode = makeProductFromFactors([...commonFactors, innerSum]);
-
-            const before = selection.node.args.slice(0, selection.firstPart);
-            const after = selection.node.args.slice(selection.lastPart + 1);
-            selection.node.args = [...before, factoredNode, ...after];
-
-            beginPostview(getFactoringPostviewDataFromNode(factoredNode, "left", data.commonCount, termCount, colors));
-            return true;
+            return makeProductFromFactors(direction === "left" ? [...commonFactors, innerSum] : [innerSum, ...commonFactors]);
         }
 
-        function applyRightFactoring() {
-            const data = getFactoringData("right");
-            if (!data || data.commonCount <= 0) {
-                return false;
-            }
+        function applyFactoring(direction) {
+            const data = getFactoringData(direction);
+            if (!data || data.commonCount <= 0) return false;
 
-            const termCount = selection.lastPart - selection.firstPart + 1;
+            const termCount = data.selectedTerms.length;
             const colors = uiState.previewColors || getDistinctRandomColors(1 + termCount);
-            const baseFactors = getTermFactors(data.selectedTerms[0]);
-            const commonFactors = baseFactors.slice(baseFactors.length - data.commonCount).map(cloneNode);
-
-            const remainders = data.selectedTerms.map(term => {
-                const factors = getTermFactors(term);
-                const remaining = factors.slice(0, factors.length - data.commonCount).map(cloneNode);
-                return makeProductFromFactors(remaining);
-            });
-
-            const innerSum = makeSumFromTerms(remainders);
-            const factoredNode = makeProductFromFactors([innerSum, ...commonFactors]);
-
+            const factoredNode = makeFactoredNode(data, direction);
             const before = selection.node.args.slice(0, selection.firstPart);
             const after = selection.node.args.slice(selection.lastPart + 1);
             selection.node.args = [...before, factoredNode, ...after];
 
-            beginPostview(getFactoringPostviewDataFromNode(factoredNode, "right", data.commonCount, termCount, colors));
+            beginPostview(getFactoringPostviewDataFromNode(factoredNode, direction, data.commonCount, termCount, colors));
             return true;
         }
 
@@ -10042,6 +10105,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function beginExpressionBuilder(toolName) {
+            if (prescribedRewritesEnabled && toolName !== "studentInitial") return false;
             const selectedNode = cloneSelectedRangeNode();
             if (!selectedNode) {
                 return false;
@@ -10473,10 +10537,6 @@ ctx.font = SETTINGS.textFont;
                 if (numericalRewriteNodesHaveSameStructure(builder.originalSelectedNode, completed)) {
                     return builderValidationFailed("Build a different equivalent numerical expression.");
                 }
-                builder.completedNumericalRewrite = {
-                    from: expressionToFullyParenthesizedText(builder.originalSelectedNode),
-                    to: expressionToFullyParenthesizedText(completed)
-                };
                 replacement = completed;
             } else if (builder.tool === "numericalEquivalence") {
                 const target = getOriginalBuilderTargetValue(builder);
@@ -10536,6 +10596,15 @@ ctx.font = SETTINGS.textFont;
                 replacement = valueNode(String(target));
             } else {
                 replacement = completed;
+            }
+            if (isRecordedRewriteTool(builder.tool, builder.originalSelectedNode)) {
+                if (recordedInsertionTool(builder.tool, builder.originalSelectedNode) && hasKnownZeroDivisor(replacement)) {
+                    return builderValidationFailed("Choose an expression without division by zero.");
+                }
+                builder.completedNumericalRewrite = {
+                    from: expressionToFullyParenthesizedText(builder.originalSelectedNode),
+                    to: expressionToFullyParenthesizedText(replacement)
+                };
             }
             replacement = normalizeExpressionTree(replacement);
             if (isIntegratedExpressionBuilder(builder) && builder.mainRoot) {
@@ -11624,7 +11693,8 @@ ctx.font = SETTINGS.textFont;
                 if (getCancelOppositesData()) {
                     return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
                 }
-                return canReplaceZeroWithOppositeSum()
+                return canReplaceZeroWithOppositeSum() &&
+                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("cancelOpposites"))
                     ? { toolName: "cancelOpposites", label: "Introduce additive inverses" }
                     : null;
             }
@@ -11633,7 +11703,8 @@ ctx.font = SETTINGS.textFont;
                 if (canCancelProductWithInverse()) {
                     return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
                 }
-                return canReplaceOneWithInverseProduct()
+                return canReplaceOneWithInverseProduct() &&
+                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("replaceOneWithInverseProduct"))
                     ? { toolName: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses" }
                     : null;
             }
@@ -11651,7 +11722,8 @@ ctx.font = SETTINGS.textFont;
                 if (canZeroProduct()) {
                     return { toolName: "zeroProduct", label: "Cancel zero product" };
                 }
-                return canInsertZeroProduct()
+                return canInsertZeroProduct() &&
+                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("insertZeroProductRight"))
                     ? { toolName: "insertZeroProductRight", label: "Introduce zero product" }
                     : null;
             }
@@ -12267,10 +12339,13 @@ function renderToolArea() {
 
         function activateTool(toolName) {
             const undoPoint = captureGuidedUndoPoint();
-            if (prescribedRewritesEnabled && isNumericalBuilderTool(toolName)) {
-                const choices = getPrescribedNumericalRewriteChoices();
-                if (choices.length) commitRestrictedNumericalRewrite(choices[0]);
-                return;
+            if (prescribedRewritesEnabled) {
+                const selected = cloneSelectedRangeNode();
+                if (isRecordedRewriteTool(toolName, selected)) {
+                    const replacement = getPlaybackRewriteForTool(toolName, selected);
+                    if (replacement) commitRestrictedNumericalRewrite(replacement);
+                    return;
+                }
             }
 
             const beforeExpression = getExpressionTextForTrace();
@@ -12328,7 +12403,7 @@ function renderToolArea() {
             if (toolName === "reduceToZero") {
                 if (canZeroProduct()) {
                     toolName = "zeroProduct";
-                } else if (canCancelOpposites()) {
+                } else if (getCancelOppositesData()) {
                     toolName = "cancelOpposites";
                 } else {
                     return;
@@ -12462,12 +12537,12 @@ function renderToolArea() {
             }
 
             if (toolName === "factorLeft") {
-                beginAutoPreviewThenExecute(applyLeftFactoring);
+                beginDistributionAnimation("left", () => applyFactoring("left"), true);
                 return;
             }
 
             if (toolName === "factorRight") {
-                beginAutoPreviewThenExecute(applyRightFactoring);
+                beginDistributionAnimation("right", () => applyFactoring("right"), true);
                 return;
             }
 
@@ -12571,9 +12646,9 @@ function renderToolArea() {
                 } else if (uiState.activeTool === "distributeRightToLeft") {
                     applyRightDistribution();
                 } else if (uiState.activeTool === "factorLeft") {
-                    applyLeftFactoring();
+                    applyFactoring("left");
                 } else if (uiState.activeTool === "factorRight") {
-                    applyRightFactoring();
+                    applyFactoring("right");
                 } else if (uiState.activeTool === "distributeInverseOverProduct") {
                     applyDistributeInverseOverProduct();
                 } else if (uiState.activeTool === "factorProductOfInverses") {

@@ -87,7 +87,10 @@ function checkImportAndExport() {
     "addExactRationals", "multiplyExactRationals", "exactRationalsAreEqual",
     "inferRecordedNumericalReplacement", "inspectMoveHistory", "getPrescribedNumericalRewriteChoices",
     "canNumericalRewrite", "makePrescribedNumericalGuide", "numericalRewriteNodesHaveSameStructure",
-    "normalizeCloneForMatching", "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
+    "normalizeCloneForMatching", "isValueNode", "isInvNode", "makeSumFromTerms", "makeProductFromFactors",
+    "isAlwaysZeroExpression", "hasKnownZeroDivisor", "getRecordedInsertionTool", "isValidRecordedRewrite",
+    "recordedInsertionTool", "isRecordedRewriteTool", "getPlaybackRewriteForTool",
+    "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
     "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed"
   ];
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);

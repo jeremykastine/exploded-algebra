@@ -14,7 +14,9 @@ for (const name of ['textToExpression', 'findMatchingCloseParen', 'isWrappedBySi
   'findTopLevelOperatorIndex', 'parseParenthesizedExpressionStrict', 'makeInverseNode', 'normalizeExpressionTree',
   'cloneNode', 'sameExpression', 'normalizeCloneForMatching', 'getWholeNumberBigIntFromNode', 'makeExactRational',
   'greatestCommonDivisorBigInt', 'addExactRationals', 'multiplyExactRationals', 'evaluateNumericalRewriteNodeExactly',
-  'exactRationalsAreEqual', 'numericalRewriteNodesHaveSameStructure', 'clonePlainData', 'makeMinimalPlaybackLevel',
+  'exactRationalsAreEqual', 'numericalRewriteNodesHaveSameStructure', 'isValueNode', 'isInvNode',
+  'makeSumFromTerms', 'makeProductFromFactors', 'isAlwaysZeroExpression', 'hasKnownZeroDivisor',
+  'getRecordedInsertionTool', 'isValidRecordedRewrite', 'clonePlainData', 'makeMinimalPlaybackLevel',
   'isMinimalPlaybackComplete', 'getPrescribedNumericalRewriteChoices', 'makePrescribedNumericalGuide', 'canNumericalRewrite']) load(name);
 scope.ExplodedAlgebraRenderer = scope.window.ExplodedAlgebraRenderer;
 scope.BUILDER_VARIABLES = ['x', 'y', 'z'];
@@ -38,9 +40,19 @@ scope.numericalRewriteIndex = 0;
 scope.cloneSelectedRangeNode = () => null;
 assert.equal(scope.canNumericalRewrite(), false, 'Applying a numerical rewrite requires a selection');
 assert.equal(scope.getPrescribedNumericalRewriteChoices().length, 0);
-for (const [from, to] of [['(2)', '(3)'], ['(0)', '((1)/(0))'], ['(6)', '(6)'], ['(x)', '(x)']]) {
+for (const [from, to] of [['(2)', '(3)'], ['(0)', '((1)/(0))'], ['(6)', '(6)'], ['(x)', '(x)'],
+  ['(0)', '((x)+((-1)*(y)))'], ['(1)', '((x)*((1)/(y)))'],
+  ['(1)', '((0)*((1)/(0)))'], ['(0)', '(((1)/(0))*(0))']]) {
   assert.throws(() => scope.makeMinimalPlaybackLevel({ s: '(6)', r: [[from, to]], g: '(6)' }), /invalid numerical/);
 }
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '((1)/(2))', r: [['((1)/(2))', '((2)*((1)/(4)))']], g: '((2)*((1)/(4)))' }));
+for (const [from, to] of [
+  ['(0)', '((x)+(y)+((-1)*((x)+(y))))'],
+  ['(1)', '((x)*(y)*((1)/((x)*(y))))'],
+  ['(0)', '((x)*(y)*(0))'],
+  ['(0)', '((0)*(x))']
+]) {
+  assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: from, r: [[from, to]], g: to }));
+}
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 console.log('Minimal playback: ordered checkpoints, structural completion, initial build, reference availability, exact fraction validation and invalid replacements passed.');

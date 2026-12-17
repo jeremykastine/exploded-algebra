@@ -11,15 +11,18 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback shows the current expression above the final goal with a down arrow.
-To the right, each remaining numerical rewrite gets its own column with the
-original above the replacement and a down arrow between them. Columns appear
-in recorded order. Applying the next rewrite removes its column. Pan right to
-see additional columns when the full sequence extends beyond the screen.
+Playback shows the remaining rewrites below and to the right of the current
+expression. Each column has its original expression above its replacement.
+The down arrow from the current expression spans the columns and points to the
+goal below them. The goal and current expression share a horizontal center.
+Applying the next rewrite removes its column. Pan right to see later columns.
 
 Select a part matching the next rewrite's original expression, then press 123
-to apply the recorded replacement. Students choose the algebraic property moves
-that prepare each rewrite and reach the final goal.
+to apply the saved replacement. Introducing A - A from 0, A * inverse(A) from 1,
+or a zero product from 0 also uses the saved replacement. Each of those steps
+can use 123 or its matching property button. The optional starting-expression
+setup can still use the builder. During transformations the recorded replacement
+is applied directly.
 
 Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum
@@ -77,9 +80,9 @@ The payload is compact JSON with exactly three fields:
   g: final goal, in the same fully parenthesized expression text
 
 The empty rewrite array is valid for exercises using algebraic properties only.
-Both sides of every rewrite are validated with exact rational arithmetic; an
-undefined value, a variable, unequal values, or an unchanged structure is
-rejected. The serialized format preserves pair direction, order and duplicates.
+Arithmetic rewrites use exact rational validation. Recorded insertions of
+opposites, inverse products, and zero products can include variables. The
+serialized format preserves pair direction, order and duplicates.
 Neither display notation nor button presses, selections, intermediate states,
 animation settings or the learner's current progress enter this payload.
 
@@ -118,8 +121,10 @@ already enough space, that movement is skipped. Copies of the distributed
 factor and its multiplication separators then appear together off to the side,
 without sliding into view. In the final movement, those copies and the addition
 bars slide into alignment. Colors persist briefly in the completed expression,
-then disappear. Multiple distributed factors, nested terms and partial selected
-ranges use the same process. The temporary drawing tree never enters the
+then disappear. Factoring uses the same motion in reverse. The copies and
+addition bars slide apart, a single common factor replaces the copies, and
+terms close up vertically when needed. Multiple common factors, nested terms,
+and partial selections use the same process. The temporary drawing tree never enters the
 mathematical expression or recording. Reset and Undo cancel pending frames and
 timers. Reduced-motion mode performs the distribution without spatial movement.
 

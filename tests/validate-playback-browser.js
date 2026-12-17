@@ -63,6 +63,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(y2 > y1);
         }
         assert(firstColumns[1][0] > firstColumns[0][0], 'The rewrite is to the right of the exercise');
+        assert(firstColumns[1][1] > firstColumns[0][1], 'The rewrite starts below the current expression');
+        const firstGoal = await workspace.locator('text').nth(3).boundingBox();
+        const firstReplacement = await workspace.locator('text').last().boundingBox();
+        assert(firstGoal.y > firstReplacement.y + firstReplacement.height, 'The goal is below the rewrite pair');
+        assert(firstColumns[0][3] > firstColumns[1][3], 'The goal arrow spans the full rewrite height');
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
@@ -172,6 +177,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await settled();
             assert.equal((await state()).complete, true);
             assert.equal(await page.locator('#expressionWorkspaceSvg [fill]').count() > 0, true);
+            await open({ s: goal, r: [], g: start });
+            await select([], 0, 1);
+            await page.evaluate(() => {
+                window.seenFactoringPhases = [];
+                const svg = document.getElementById('expressionWorkspaceSvg');
+                new MutationObserver(() => {
+                    if (svg.dataset.factoringPhase) seenFactoringPhases.push(svg.dataset.factoringPhase);
+                }).observe(svg, { attributes: true, attributeFilter: ['data-factoring-phase'] });
+            });
+            await page.evaluate(d => testEA.activateTool(d === 'left' ? 'factorLeft' : 'factorRight'), direction);
+            await settled();
+            assert.equal((await state()).complete, true);
+            assert.deepEqual(await page.evaluate(() => [...new Set(seenFactoringPhases)]),
+                ['highlight', 'alignment', 'copies', 'spacing', 'settled']);
         }
         // Distribution of multiple factors inside a larger product preserves context.
         await open({ s: '((9)*(2)*(x)*((3)+(4))*(8))', r: [],
@@ -204,6 +223,66 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#openExerciseSubmit').click();
         await page.waitForFunction(() => window.testEA.state.mode === 'playback');
         assert.deepEqual((await state()).data, authorData, 'Older JSON histories migrate without keeping the guide');
+        // Author the three insertions in Free Play and replay their saved operands.
+        await page.goto(url);
+        await page.waitForFunction(() => window.testEA?.state.building);
+        await page.evaluate(() => {
+            testEA.performBuilderAction('digit', '0');
+            testEA.performBuilderAction('pendingOperation', 'sum');
+            testEA.performBuilderAction('digit', '1');
+            testEA.performBuilderAction('pendingOperation', 'sum');
+            testEA.performBuilderAction('digit', '0');
+            testEA.performBuilderAction('submit');
+        });
+        const insertions = [
+            { path: [0], tool: 'cancelOpposites', value: 'x', button: 'additive-inverse' },
+            { path: [2], tool: 'replaceOneWithInverseProduct', value: 'y', button: 'multiplicative-inverse' },
+            { path: [3], tool: 'insertZeroProductRight', value: 'z', button: 'zero-product' }
+        ];
+        for (const { path, tool, value } of insertions) {
+            await select(path);
+            await page.evaluate(tool => testEA.activateTool(tool), tool);
+            assert.equal((await state()).stage, 'builder');
+            await page.evaluate(value => {
+                testEA.performBuilderAction('value', value);
+                testEA.performBuilderAction('submit');
+            }, value);
+            assert.equal((await state()).stage, 'idle');
+        }
+        await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
+        const insertionLink = new URL(await page.locator('#shareMovesLink').inputValue());
+        const insertionData = codec.decode(insertionLink.searchParams.get('moves')).exercise;
+        assert.deepEqual(insertionData.r, [
+            ['(0)', '((x)+((-1)*(x)))'],
+            ['(1)', '((y)*((1)/(y)))'],
+            ['(0)', '((z)*(0))']
+        ]);
+        const legacyInsertions = await page.evaluate(() => testEA.getCurrentMoveHistory());
+        for (const action of legacyInsertions.recordedActions) delete action.numericalRewrite;
+        await page.locator('#shareMovesDialog form button').click();
+        await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
+        await page.locator('#levelFileInput').setInputFiles({
+            name: 'legacy-insertions.json', mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(legacyInsertions))
+        });
+        await page.locator('#openExerciseSubmit').click();
+        await page.waitForFunction(() => window.testEA.state.mode === 'playback');
+        assert.deepEqual((await state()).data, insertionData, 'Legacy selections and expression states recover the insertion pairs');
+        await open(insertionData);
+        assert.equal(await arrows.count(), 4);
+        await select([0]);
+        await page.locator('[data-contextual-rule-pair="zero-product"]').click();
+        assert.equal((await state()).stage, 'idle', 'An out-of-order insertion never opens the builder');
+        assert.equal((await state()).index, 0);
+        for (const [i, { path, button }] of insertions.entries()) {
+            if (i > 0) await select(path);
+            if (i === 0) await numerical();
+            else await page.locator(`[data-contextual-rule-pair="${button}"]`).click();
+            assert.equal((await state()).stage, 'idle');
+            assert.equal((await state()).index, i + 1);
+            assert.equal(await arrows.count(), 3 - i);
+        }
+        assert.equal((await state()).complete, true);
         // Reset interrupts pending animation; later frames must not mutate the reset expression.
         await open(distribution); await select([], 0, 1);
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
