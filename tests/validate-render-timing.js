@@ -5,7 +5,6 @@ const vm = require("node:vm");
 
 const projectRoot = path.resolve(__dirname, "..");
 const intro = fs.readFileSync(path.join(projectRoot, "Introduction.html"), "utf8");
-const player = fs.readFileSync(path.join(projectRoot, "exploded-algebra-tool.js"), "utf8");
 function loadFunction(context, source, name, indent) {
     const start = source.search(new RegExp(`^${" ".repeat(indent)}(?:async )?function ${name}\\(`, "m"));
     assert(start >= 0, `Missing production function ${name}`);
@@ -38,35 +37,4 @@ assert.equal(phases.children.length, 2, "Static examples must show exactly the b
 assert.equal(phases.children[0], frames[1]);
 assert.equal(phases.children[1], frames[2]);
 
-const playerHtml = fs.readFileSync(path.join(projectRoot, "exploded-algebra.html"), "utf8");
-function notationElement(id, offsetWidth, offsetHeight) {
-    assert(playerHtml.includes(`id="${id}"`));
-    return { style: {}, offsetWidth, offsetHeight, replaceChildren() { this.textContent = ""; } };
-}
-const current = notationElement("workspaceCurrentNotation", 40, 25);
-const playerContext = vm.createContext({
-    workspaceCurrentNotation: current, getCurrentLevel: () => null,
-    ExplodedAlgebraRenderer: { expressionToCodeMarkup: node => node }
-});
-loadFunction(playerContext, player, "renderWorkspaceNotation", 8);
-playerContext.renderWorkspaceNotation("2+3", null);
-assert.equal(current.innerHTML, "2+3");
-assert.equal(current.hidden, false);
-assert.deepEqual(current.style, {}, "Rendering does not position notation relative to the exploded expression");
-playerContext.renderWorkspaceNotation("5", null);
-assert.equal(current.innerHTML, "5");
-playerContext.renderWorkspaceNotation(null, null);
-assert.equal(current.hidden, true);
-assert.equal(current.innerHTML, "");
-for (const tool of ["studentInitial", "numericalRewrite", "replaceOneWithInverseProduct", "cancelOpposites"]) {
-    playerContext.renderWorkspaceNotation("2+3", { tool });
-    assert.equal(current.hidden, false, `${tool} keeps the field visible during entry`);
-    assert.equal(current.innerHTML, "Building expression…");
-}
-playerContext.renderWorkspaceNotation("5", null);
-assert.equal(current.hidden, false, "Completed or cancelled entry restores conventional notation");
-assert.equal(current.innerHTML, "5");
-assert(!playerHtml.includes('id="workspaceCompactNotation"'));
-assert(!playerHtml.includes('id="workspaceGoalNotation"'));
-console.log("Startup visibility, static examples, and fixed current notation checks passed.");
-
+console.log("Startup visibility and static examples checks passed.");

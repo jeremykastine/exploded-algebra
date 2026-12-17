@@ -78,6 +78,6 @@ assert(!/expressionTo(?:CodeMarkup|CompactText)\([^;]*notationSpacingPreference/
 assert(source.includes('"explodedAlgebraOperationSpacingV1"'), "Ignore old conventional spacing preferences");
 assert(html.includes('data-workspace-action="notationSpacing"'));
 assert(html.includes('Exploded Operation Spacing'));
-assert(/\.workspace-conventional-line\s*\{[^}]*color: #777;/.test(html));
+assert(/\.workspace-conventional-expression\s*\{[^}]*color: #777;/.test(html));
 assert(!html.includes(".workspace-code-group {"), "Workspace expressions have no group highlight styling");
 console.log("Exploded plus/times spacing changes independent axes, preserves conventional notation, and persists including zero.");

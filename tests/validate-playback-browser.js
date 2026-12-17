@@ -52,12 +52,86 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const workspace = page.locator('#expressionWorkspaceSvg');
         const rewrite = page.locator('#nextNumericalRewrite');
         const rewriteText = async () => (await rewrite.innerText()).replace(/\s+/g, '');
-        const goalNotation = page.locator('#workspaceCurrentNotation .workspace-playback-goal');
+        const currentNotation = workspace.locator('[data-workspace-notation="current"]');
+        const goalNotation = workspace.locator('[data-workspace-notation="goal"]');
+        const currentOutline = workspace.locator(':scope > rect[stroke="#999999"]');
+        const goalExploded = workspace.locator('[data-workspace-exploded="goal"]');
+        const goalOutline = goalExploded.locator('rect[stroke="#999999"]');
         assert.equal(await page.locator('dialog[open]').count(), 0);
-        assert.deepEqual(await workspace.locator('text').allTextContents(), ['2', '3', 'x']);
-        assert.equal(await workspace.locator('rect[stroke="#999999"]').count(), 1);
+        assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', '3', 'x']);
+        assert.deepEqual(await goalExploded.locator('text').allTextContents(), ['2', 'x', '6']);
         assert.equal(await rewriteText(), '2*3→6');
-        assert.match(await goalNotation.innerText(), /Goal .+6/);
+        assert.match(await currentNotation.textContent(), /2\*\( 3 \+ x \)/);
+        assert.match(await goalNotation.textContent(), /Goal .+6/);
+        assert.equal(await page.locator('#workspaceCurrentNotation').count(), 0);
+        const cells = [currentOutline, currentNotation, goalOutline, goalNotation];
+        const cellBoxes = () => Promise.all(cells.map(cell => cell.boundingBox()));
+        const [currentLeft, currentRight, goalLeft, goalRight] = await cellBoxes();
+        const close = (a, b) => assert(Math.abs(a - b) < 2, `Expected ${a} to be close to ${b}`);
+        const centerY = box => box.y + box.height / 2;
+        close(currentLeft.x, goalLeft.x);
+        close(currentRight.x, goalRight.x);
+        close(centerY(currentLeft), centerY(currentRight));
+        close(centerY(goalLeft), centerY(goalRight));
+        assert(currentRight.x - Math.max(currentLeft.x + currentLeft.width, goalLeft.x + goalLeft.width) >= 80);
+        assert(goalLeft.y - currentLeft.y - currentLeft.height >= 70);
+
+        // The entire array drags together, including when the gesture starts on conventional notation.
+        await page.mouse.move(currentRight.x + 10, centerY(currentRight));
+        await page.mouse.down();
+        await page.mouse.move(currentRight.x + 50, centerY(currentRight) + 25, { steps: 5 });
+        await page.mouse.up();
+        (await cellBoxes()).forEach((box, index) => {
+            const original = [currentLeft, currentRight, goalLeft, goalRight][index];
+            close(box.x - original.x, 40);
+            close(box.y - original.y, 25);
+        });
+        await page.locator('[data-workspace-action=zoomIn]').click();
+        (await cellBoxes()).forEach((box, index) => {
+            assert(box.width > [currentLeft, currentRight, goalLeft, goalRight][index].width);
+        });
+        await page.locator('[data-workspace-action=resetZoom]').click();
+
+        const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
+        const menu = page.locator('#workspaceUtilityMenuItems');
+        await menuToggle.click();
+        const menuBox = await menu.boundingBox();
+        assert(menuBox.y + menuBox.height < (await menuToggle.boundingBox()).y, 'The menu opens above the bottom toolbar');
+        await page.getByRole('menuitem', { name: 'Playback…' }).click();
+        assert.equal(await page.locator('#openExerciseDialog').isVisible(), true);
+        await page.keyboard.press('Escape');
+
+        const palette = page.locator('#bottomControlsPanel');
+        const dragCorner = async (corner, dx, dy) => {
+            const handle = await palette.locator(`[data-palette-resize="${corner}"]`).boundingBox();
+            const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + dx, y + dy, { steps: 5 });
+            await page.mouse.up();
+            return palette.boundingBox();
+        };
+        const originalPalette = await palette.boundingBox();
+        const fromLeft = await dragCorner('nw', -35, -25);
+        close(fromLeft.x, originalPalette.x - 35);
+        close(fromLeft.x + fromLeft.width, originalPalette.x + originalPalette.width);
+        close(fromLeft.y + fromLeft.height, originalPalette.y + originalPalette.height);
+        const fromRight = await dragCorner('ne', -45, -20);
+        close(fromRight.x, fromLeft.x);
+        close(fromRight.width, fromLeft.width - 45);
+        close(fromRight.y, fromLeft.y - 20);
+        close(fromRight.y + fromRight.height, fromLeft.y + fromLeft.height);
+        await page.reload();
+        await page.waitForFunction(() => !!window.testEA?.state.data);
+        close((await palette.boundingBox()).x, fromRight.x);
+        const raisePalette = 20 - fromRight.y;
+        await dragCorner('ne', 0, raisePalette);
+        await menuToggle.click();
+        const loweredMenu = await menu.boundingBox();
+        const raisedToggle = await menuToggle.boundingBox();
+        assert(loweredMenu.y > raisedToggle.y + raisedToggle.height, 'The menu opens below a toolbar near the top');
+        await page.keyboard.press('Escape');
+        await dragCorner('ne', 0, -raisePalette);
         const tools = await page.locator('#mainActionPanel').boundingBox();
         const footer = await rewrite.boundingBox();
         assert(tools && footer && footer.y >= tools.y + tools.height, 'The rewrite sits below the tool buttons');
@@ -126,7 +200,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Optional initial construction is free of guided clicks and matches the start.
         await open(repeated, true);
         assert.equal((await state()).building, true);
-        assert.match(await page.locator('#workspaceCurrentNotation').innerText(), /Starting expression/);
+        assert.match(await currentNotation.textContent(), /Starting expression/);
+        assert.equal(await goalNotation.isVisible(), true);
         await page.evaluate(() => {
             testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('pendingOperation', 'sum');
             testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('submit');
@@ -192,6 +267,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(url);
         await page.waitForFunction(() => window.testEA?.state.building);
         await page.evaluate(() => { testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('submit'); });
+        assert.equal(await currentNotation.textContent(), '6');
+        assert.equal(await goalNotation.count(), 0);
         await select([]);
         await page.evaluate(() => testEA.activateTool('numericalRewrite'));
         await page.evaluate(() => {
@@ -291,6 +368,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const mobileFooter = await rewrite.boundingBox();
         assert(mobileFooter && mobileFooter.x >= 0 && mobileFooter.x + mobileFooter.width <= 390);
         assert(mobileFooter.y + mobileFooter.height <= 844, 'The strip fits below the controls on a phone');
+
+        const beforePinch = await cellBoxes();
+        const touch = await page.context().newCDPSession(page);
+        await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+            { id: 1, x: 90, y: 100 }, { id: 2, x: 180, y: 100 }
+        ] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [
+            { id: 1, x: 40, y: 100 }, { id: 2, x: 230, y: 100 }
+        ] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        (await cellBoxes()).forEach((box, index) => {
+            assert(box.width > beforePinch[index].width * 1.5, 'Every cell scales with the same pinch gesture');
+        });
+
         const operand = '1' + '0'.repeat(32);
         const total = '2' + '0'.repeat(32);
         const sum = `((${operand})+(${operand}))`;
@@ -300,6 +392,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(await rewrite.evaluate(element => element.scrollLeft > 0));
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
-        console.log('Browser playback: numerical ordering/repeats, alternate algebra routes, Undo, optional build, both legacy codecs, sharing, goal-only completion, phased left/right distribution, cancellation, reduced motion and mobile layout passed.');
+        console.log('Browser playback: four-cell pan and pinch, toolbar resizing and menu placement, numerical rewrites, Undo, legacy recordings, distribution and factoring passed.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

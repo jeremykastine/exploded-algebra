@@ -11,8 +11,9 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback shows the current expression in exploded notation. The top notation
-bar includes the goal in conventional notation. The strip below the tools shows
+Playback pairs the current expression and the goal in a two-by-two layout.
+Current is above the goal, with exploded notation on the left and conventional
+notation on the right. The strip below the tools shows
 the next recorded rewrite in conventional notation. The strip updates after each
 rewrite and disappears when the recorded sequence is complete.
 
@@ -129,13 +130,12 @@ timers. Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 
-Current conventional notation sits above the exploded expression. Both move as
-one group when panning. Each row stays non-wrapping. A six-column by five-row
-palette sits at the lower right and can be resized from its upper left. Its
-permanent top row contains Zoom In, Zoom Out, Reset View and Undo. The remaining
+Both notation styles pan and zoom together, and conventional expressions do
+not wrap. The palette starts at the lower right and can be resized from either
+top corner. Its permanent top row contains Zoom In, Zoom Out, Reset View, Undo,
+and the menu for run and file actions. The remaining
 rows contain contextual actions or the Expression Builder. Before selection,
 actions remain visible but inactive.
-A hamburger menu at the upper right holds run and file actions.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
 the selection. Tap inside the selection or outside the expression to clear it.

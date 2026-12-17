@@ -3937,8 +3937,7 @@
             }
         }
 
-        /* The expression workspace fills the screen beneath the fixed notation
-           field and lower-right controls palette. */
+        /* The expression workspace fills the screen beneath the floating controls. */
         .app-container,
         body.expression-builder-active .app-container,
         body.expression-builder-active.builder-entry-mode .app-container {
@@ -3963,44 +3962,20 @@
 
         .exercise-load-status {
             position: absolute;
-            top: calc(max(0.65rem, env(safe-area-inset-top)) + 3.25rem);
+            top: max(0.65rem, env(safe-area-inset-top));
             left: 1rem;
             max-width: min(34rem, calc(100% - 5rem));
             z-index: 6;
         }
         #openExerciseError { color: #a00000; overflow-wrap: anywhere; }
-        .workspace-conventional-line {
-            position: fixed;
-            z-index: 125;
-            top: max(0.65rem, env(safe-area-inset-top));
-            left: max(0.65rem, env(safe-area-inset-left));
-            right: calc(max(0.65rem, env(safe-area-inset-right)) + 3.25rem);
-            min-width: 0;
-            min-height: 2.75rem;
-            box-sizing: border-box;
-            padding: 0.5rem 0.65rem;
-            border: 1px solid rgba(45, 55, 70, 0.3);
-            border-radius: 0.45rem;
-            background: rgba(255, 255, 255, 0.96);
-            overflow-x: auto;
-            overflow-y: hidden;
-            overscroll-behavior-x: contain;
-            touch-action: pan-x;
-            -webkit-overflow-scrolling: touch;
+        .workspace-conventional-expression {
+            width: max-content;
             color: #777;
             font: 20px/1.25 ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
             white-space: pre;
-            user-select: text;
-            -webkit-user-select: text;
-            pointer-events: auto;
-            cursor: text;
         }
-        .workspace-playback-goal {
-            margin-inline-start: 0.8rem;
-            padding-inline-start: 0.8rem;
-            border-inline-start: 1px solid #bbb;
-        }
-        .workspace-playback-goal > span:first-child {
+        .workspace-expression-label {
+            margin-inline-end: 0.25em;
             color: #444;
             font: 600 0.8em Verdana, Arial, Helvetica, sans-serif;
         }
@@ -4040,9 +4015,11 @@
             pointer-events: auto;
             isolation: isolate;
         }
-        .bottom-controls-panel.palette-resizing,
-        .bottom-controls-panel.palette-resizing * {
-            cursor: nwse-resize !important;
+        .bottom-controls-panel[data-palette-resizing="nw"] { --palette-resize-cursor: nwse-resize; }
+        .bottom-controls-panel[data-palette-resizing="ne"] { --palette-resize-cursor: nesw-resize; }
+        .bottom-controls-panel[data-palette-resizing],
+        .bottom-controls-panel[data-palette-resizing] * {
+            cursor: var(--palette-resize-cursor) !important;
             user-select: none !important;
         }
         .palette-content {
@@ -4064,6 +4041,9 @@
         }
         .palette-content:has(> .next-numerical-rewrite:not([hidden])) {
             grid-template-rows: repeat(5, minmax(0, 1fr)) 2.5rem;
+        }
+        .palette-content:has(.workspace-utility-menu-toggle[aria-expanded="true"]) {
+            overflow: visible;
         }
         .palette-content:has(> .next-numerical-rewrite:not([hidden])) > .main-action-panel {
             grid-row: 2 / 6 !important;
@@ -4175,7 +4155,7 @@
         .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1; grid-row: 1 !important; }
         .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 2; grid-row: 1 !important; }
         .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 3 / span 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5 / span 2; grid-row: 1 !important; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5; grid-row: 1 !important; }
         .main-action-panel.preselection-action-preview {
             opacity: 0.46;
             filter: grayscale(0.25);
@@ -4188,30 +4168,19 @@
             cursor: default;
         }
         .workspace-utility-menu {
-            position: fixed;
-            z-index: 130;
-            top: max(0.65rem, env(safe-area-inset-top));
-            right: max(0.65rem, env(safe-area-inset-right));
+            position: relative;
+            z-index: 10;
+            grid-column: 6;
+            grid-row: 1;
         }
-        .workspace-utility-menu-toggle {
+        .workspace-toolbar .workspace-utility-menu-toggle {
             display: grid;
             place-items: center;
-            width: 2.75rem;
-            height: 2.75rem;
             padding: 0;
-            border: 1px solid rgba(45, 55, 70, 0.5);
-            border-radius: 0.45rem;
-            background: rgba(255, 255, 255, 0.96);
-            color: #202020;
-            box-shadow: 0 0.2rem 0.7rem rgba(25, 35, 50, 0.2);
             cursor: pointer;
         }
-        .workspace-utility-menu-toggle svg {
-            width: 1.5rem;
-            height: 1.5rem;
-        }
-        .workspace-utility-menu-toggle:hover,
-        .workspace-utility-menu-toggle:focus-visible {
+        .bottom-controls-panel .workspace-utility-menu-toggle:hover,
+        .bottom-controls-panel .workspace-utility-menu-toggle:focus-visible {
             background: #e8f1ff;
         }
         .workspace-utility-menu-toggle:focus-visible,
@@ -4221,21 +4190,25 @@
         }
         .workspace-utility-menu-items {
             position: absolute;
-            top: calc(100% + 0.4rem);
+            bottom: calc(100% + 8px);
             right: 0;
             display: grid;
             width: max-content;
             min-width: 11rem;
-            max-height: calc(100dvh - 4rem);
             overflow: auto;
             border: 1px solid rgba(45, 55, 70, 0.5);
             border-radius: 0.45rem;
             background: rgba(255, 255, 255, 0.98);
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
         }
+        .workspace-utility-menu-items.opens-down {
+            bottom: auto;
+            top: calc(100% + 8px);
+        }
         .workspace-utility-menu-items.hidden,
         .workspace-utility-menu-items button[hidden] { display: none; }
-        .workspace-utility-menu-items button {
+        .workspace-toolbar .workspace-utility-menu-items button {
+            height: auto;
             min-height: 2.75rem;
             padding: 0.6rem 0.85rem;
             border: 0;
@@ -4246,7 +4219,7 @@
             text-align: left;
             cursor: pointer;
         }
-        .workspace-utility-menu-items button:last-child { border-bottom: 0; }
+        .workspace-toolbar .workspace-utility-menu-items button:last-child { border-bottom: 0; }
         .workspace-utility-menu-items button:not(:disabled):hover,
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
@@ -4282,11 +4255,10 @@
             overflow: auto;
         }
         body.settings-active .workspace-utility-menu { display: none !important; }
-        .palette-resize-handle-nw {
+        .palette-resize-handle {
             position: absolute;
             z-index: 20;
             top: 0;
-            left: 0;
             display: block;
             width: var(--palette-corner-handle);
             height: var(--palette-corner-handle);
@@ -4294,12 +4266,13 @@
             border-radius: 0.35rem;
             outline: 0;
             background: transparent;
-            cursor: nwse-resize;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
         }
-        .palette-resize-handle-nw::after {
+        .palette-resize-handle-nw { left: 0; cursor: nwse-resize; }
+        .palette-resize-handle-ne { right: 0; cursor: nesw-resize; }
+        .palette-resize-handle::after {
             content: "";
             position: absolute;
             top: 50%;
@@ -4311,12 +4284,12 @@
             transform: translate(-50%, -50%);
             pointer-events: none;
         }
-        .palette-resize-handle-nw:hover,
-        .palette-resize-handle-nw:focus-visible {
+        .palette-resize-handle:hover,
+        .palette-resize-handle:focus-visible {
             background: rgba(32, 95, 168, 0.2);
             box-shadow: inset 0 0 0 1px rgba(32, 95, 168, 0.65);
         }
-        .palette-resize-handle-nw:focus-visible {
+        .palette-resize-handle:focus-visible {
             outline: 2px solid #205fa8;
             outline-offset: 1px;
         }
@@ -4332,23 +4305,10 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T12:02:25-05:00">12/17/26, 12:02 PM EST</time></p>
-    <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Conventional notation" aria-live="polite" tabindex="0" hidden></div>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T13:24:07-05:00">12/17/26, 1:24 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
-        </div>
-        <div id="workspaceUtilityMenu" class="workspace-utility-menu">
-            <button id="workspaceUtilityMenuToggle" class="workspace-utility-menu-toggle" type="button" aria-label="Open workspace menu" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceUtilityMenuItems">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            </button>
-            <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
-                <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
-                <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
-                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
-                <button type="button" data-workspace-action="shareMoves" role="menuitem" aria-haspopup="dialog" disabled>Share / Download Moves…</button>
-                <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
-            </div>
         </div>
         <div id="bottomControlsPanel" class="bottom-controls-panel" aria-label="Expression actions">
             <div class="palette-content">
@@ -4366,8 +4326,20 @@
                         <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
                             <span class="workspace-toolbar-label" aria-hidden="true">Undo</span>
                         </button>
+                        <div id="workspaceUtilityMenu" class="workspace-utility-menu">
+                            <button id="workspaceUtilityMenuToggle" class="workspace-utility-menu-toggle" type="button" aria-label="Open workspace menu" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceUtilityMenuItems">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                            </button>
+                            <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
+                                <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
+                                <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
+                                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
+                                <button type="button" data-workspace-action="shareMoves" role="menuitem" aria-haspopup="dialog" disabled>Share / Download Moves…</button>
+                                <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
+                            </div>
+                        </div>
                         <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <path class="controls-grid-lines" d="M0 100 H600 M100 0 V100 M200 0 V100 M400 0 V100"/>
+                            <path class="controls-grid-lines" d="M0 100 H600 M100 0 V100 M200 0 V100 M400 0 V100 M500 0 V100"/>
                         </svg>
                     </div>
                 </div>
@@ -4401,6 +4373,7 @@
                 </div>
             </div>
             <div class="palette-resize-handle palette-resize-handle-nw" data-palette-resize="nw" role="button" tabindex="0" aria-label="Resize controls palette from top left"></div>
+            <div class="palette-resize-handle palette-resize-handle-ne" data-palette-resize="ne" role="button" tabindex="0" aria-label="Resize controls palette from top right"></div>
         </div>
         <div class="main" id="mainArea">
             <div id="rightTopBar" class="right-top-bar">
@@ -4474,7 +4447,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-rewrite-strip"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-workspace-grid"></script>
 
 </body>
 </html>

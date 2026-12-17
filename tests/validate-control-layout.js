@@ -77,20 +77,23 @@ assert(
         /\.palette-content > \.quadrant-tools,[\s\S]*?\.palette-content > \.main-action-panel,[\s\S]*?\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;/.test(playerHtml),
     "The integrated palette must retain one permanent row above the four-by-six mode grid"
 );
-assert(playerHtml.includes('data-palette-resize="nw"'), "The controls palette must resize from its upper-left corner");
+for (const corner of ["nw", "ne"]) {
+    assert(playerHtml.includes(`data-palette-resize="${corner}"`), `The controls palette must resize from its ${corner} corner`);
+}
 assert(!playerHtml.includes("data-palette-move="), "The fixed controls palette must not have move handles");
-for (const corner of ["ne", "se", "sw"]) {
+for (const corner of ["se", "sw"]) {
     assert(!playerHtml.includes(`data-palette-resize="${corner}"`), `The controls palette must not retain its ${corner} resize handle`);
 }
 assert(
-    playerHtml.includes('id="workspaceCurrentNotation"') &&
-        /\.workspace-conventional-line \{[^}]*white-space: pre;/.test(playerHtml),
+    !playerHtml.includes('id="workspaceCurrentNotation"') &&
+        /\.workspace-conventional-expression \{[^}]*white-space: pre;/.test(playerHtml),
     "The single-line conventional notation must preserve operator spacing"
 );
 assert(!playerHtml.includes('id="topPanelResizeHandle"'), "The removed conventional box must not retain a resize handle");
 assert(/\.left-panel,[\s\S]*?\.top-panel-resize-handle \{ display: none !important; \}/.test(playerHtml), "The former conventional history box must remain absent");
 assert(playerJs.includes('const FLOATING_PALETTE_STORAGE_KEY = "explodedAlgebraFixedPaletteV3"'), "The five-row controls palette must remember its size independently of the former layout");
-assert(/function setFloatingPaletteRect\([\s\S]*?const left = bounds\.right - width;[\s\S]*?const top = bounds\.bottom - height;/.test(playerJs), "Palette sizing must preserve its lower-right anchor");
+assert(/function setFloatingPaletteRect\([\s\S]*?rect\.left \?\? bounds\.right - width[\s\S]*?const top = bounds\.bottom - height;/.test(playerJs),
+    "Palette sizing must preserve its bottom edge and fit the requested horizontal position inside the viewport");
 
 assert(!introductionHtml.includes("intro-levels/") && introductionHtml.includes('creativeLink.href = "exploded-algebra.html"'),
     "The introduction must link to the default player");
@@ -104,13 +107,13 @@ assert(!playerJs.includes('CHILD_ALIGNMENT_STORAGE_KEY'));
 assert(!/data-workspace-setting="bar-(shape|shading)"/.test(playerHtml), "Bar appearance must use the renderer defaults");
 assert(!/left-handed|handedness-toggle|handedness-choice/i.test(playerHtml) && !playerJs.includes("setLeftHandedLayout"), "The obsolete left-handed layout must be fully removed");
 assert(!playerJs.includes("function openSettingsPanel()"), "The removed Settings screen must not have an opener");
-for (const [selector, column] of [["zoomIn", 1], ["zoomOut", 2], ["resetZoom", "3 / span 2"], ["undoExpression", "5 / span 2"]]) {
+for (const [selector, column] of [["zoomIn", 1], ["zoomOut", 2], ["resetZoom", "3 / span 2"], ["undoExpression", 5]]) {
     assert(playerHtml.includes(`.bottom-controls-panel .workspace-toolbar [data-workspace-action="${selector}"] { grid-column: ${column}; grid-row: 1 !important; }`));
 }
-const workspaceToolbar = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)<\/div>/)[1];
+const workspaceToolbar = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)<div id="workspaceUtilityMenu"/)[1];
 assert.deepEqual(Array.from(workspaceToolbar.matchAll(/<button[^>]*data-workspace-action="([^"]+)"/g), match => match[1]),
     ["zoomIn", "zoomOut", "resetZoom", "undoExpression"]);
-assert.equal((workspaceToolbar.match(/<button\b/g) || []).length, 4, "The toolbar must omit the gesture mode buttons");
+assert.equal((workspaceToolbar.match(/<button\b/g) || []).length, 4, "The toolbar must retain four view and editing controls before the menu");
 assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: 1 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar must remain visible above post-selection and builder controls");
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
@@ -290,8 +293,10 @@ assert(
     "Every orientation must retain a full-width workspace behind the fixed boxes"
 );
 assert(
-    /\.palette-resize-handle-nw \{[\s\S]*?top: 0;[\s\S]*?left: 0;[\s\S]*?cursor: nwse-resize;/.test(playerHtml),
-    "The controls must expose only their diagonally opposite upper-left resize handle"
+    /\.palette-resize-handle \{[^}]*top: 0;/.test(playerHtml) &&
+    /\.palette-resize-handle-nw \{[^}]*left: 0;[^}]*cursor: nwse-resize;/.test(playerHtml) &&
+    /\.palette-resize-handle-ne \{[^}]*right: 0;[^}]*cursor: nesw-resize;/.test(playerHtml),
+    "The resize handles must sit at the top corners and use their matching diagonal cursors"
 );
 assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Property buttons stay inactive before selecting an expression");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");

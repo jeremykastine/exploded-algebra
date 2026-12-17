@@ -1366,7 +1366,6 @@ Promise.resolve().then(() => {
         const bottomControlsPanel = document.getElementById("bottomControlsPanel");
         const bottomPaletteContent = bottomControlsPanel && bottomControlsPanel.querySelector(".palette-content");
         const svgContainer = document.getElementById("svgContainer");
-        const workspaceCurrentNotation = document.getElementById("workspaceCurrentNotation");
         const nextNumericalRewrite = document.getElementById("nextNumericalRewrite");
         const nextNumericalRewriteMath = document.getElementById("nextNumericalRewriteMath");
         let displayedNumericalRewrite = null;
@@ -1801,20 +1800,6 @@ Promise.resolve().then(() => {
                 : "";
         }
 
-        function renderWorkspaceNotation(displayRoot, builder) {
-            workspaceCurrentNotation.hidden = !displayRoot && !builder;
-            const playback = getCurrentLevel()?.playbackData;
-            // Keep the field in place while entry temporarily replaces the notation.
-            workspaceCurrentNotation.innerHTML = builder?.tool === "studentInitial" && playback
-                ? "Starting expression: " + ExplodedAlgebraRenderer.expressionToCodeMarkup(builder.mainRoot, false, false)
-                : builder ? "Building expression…"
-                : displayRoot ? ExplodedAlgebraRenderer.expressionToCodeMarkup(displayRoot, false, false) || "□" : "";
-            if (displayRoot && !builder && playback) {
-                const goal = ExplodedAlgebraRenderer.expressionToCodeMarkup(textToExpression(playback.g), false, false);
-                workspaceCurrentNotation.innerHTML += `<span class="workspace-playback-goal"><span>Goal</span> ${goal}</span>`;
-            }
-        }
-
         function renderNextNumericalRewrite(next = null) {
             if (next === displayedNumericalRewrite) return;
             displayedNumericalRewrite = next;
@@ -2229,7 +2214,11 @@ Promise.resolve().then(() => {
                 if (!parsed || parsed.version !== 1 || !Number.isFinite(parsed.widthRem) || !Number.isFinite(parsed.heightRem)) {
                     return null;
                 }
-                return { widthRem: parsed.widthRem, heightRem: parsed.heightRem };
+                return {
+                    widthRem: parsed.widthRem,
+                    heightRem: parsed.heightRem,
+                    rightRem: Number.isFinite(parsed.rightRem) ? Math.max(0, parsed.rightRem) : 0
+                };
             } catch (error) {
                 return null;
             }
@@ -2317,7 +2306,7 @@ Promise.resolve().then(() => {
                 Number.isFinite(requestedHeight) ? requestedHeight : limits.defaultHeight,
                 limits.maximumHeight
             ));
-            const left = bounds.right - width;
+            const left = Math.max(bounds.left, Math.min(rect.left ?? bounds.right - width, bounds.right - width));
             const top = bounds.bottom - height;
             bottomControlsPanel.style.left = `${left}px`;
             bottomControlsPanel.style.top = `${top}px`;
@@ -2326,6 +2315,9 @@ Promise.resolve().then(() => {
             bottomControlsPanel.style.width = `${width}px`;
             bottomControlsPanel.style.height = `${height}px`;
             applyResponsiveMainButtonSize();
+            if (workspaceUtilityMenuToggle?.getAttribute("aria-expanded") === "true") {
+                positionWorkspaceUtilityMenu();
+            }
         }
 
         function rememberFloatingPalettePreference() {
@@ -2336,7 +2328,8 @@ Promise.resolve().then(() => {
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             floatingPalettePreference = {
                 widthRem: rect.width / rootFontSize,
-                heightRem: rect.height / rootFontSize
+                heightRem: rect.height / rootFontSize,
+                rightRem: Math.max(0, getFloatingPaletteViewportBounds().right - rect.right) / rootFontSize
             };
             saveSizePreference(FLOATING_PALETTE_STORAGE_KEY, floatingPalettePreference);
         }
@@ -2361,6 +2354,7 @@ Promise.resolve().then(() => {
             const clampedWidth = Math.max(limits.minimumWidth, Math.min(width, limits.maximumWidth));
             const clampedHeight = Math.max(limits.minimumHeight, Math.min(height, limits.maximumHeight));
             setFloatingPaletteRect({
+                left: bounds.right - clampedWidth - (floatingPalettePreference?.rightRem || 0) * rootFontSize,
                 width: clampedWidth,
                 height: clampedHeight
             }, bounds);
@@ -2534,87 +2528,87 @@ Promise.resolve().then(() => {
             if (!bottomControlsPanel) {
                 return;
             }
-            const handle = bottomControlsPanel.querySelector('[data-palette-resize="nw"]');
-            if (!handle) {
-                return;
-            }
-
             const finishInteraction = event => {
                 if (!floatingPaletteInteraction || (event && event.pointerId !== undefined && event.pointerId !== floatingPaletteInteraction.pointerId)) {
                     return;
                 }
                 floatingPaletteInteraction = null;
-                bottomControlsPanel.classList.remove("palette-resizing");
+                delete bottomControlsPanel.dataset.paletteResizing;
                 rememberFloatingPalettePreference();
             };
 
-            handle.addEventListener("pointerdown", event => {
-                if (event.pointerType === "mouse" && event.button !== 0) {
-                    return;
-                }
-                const rect = bottomControlsPanel.getBoundingClientRect();
-                floatingPaletteInteraction = {
-                    pointerId: event.pointerId,
-                    startX: event.clientX,
-                    startY: event.clientY,
-                    startRect: {
-                        left: rect.left,
-                        top: rect.top,
-                        right: rect.right,
-                        bottom: rect.bottom,
-                        width: rect.width,
-                        height: rect.height
-                    },
-                    bounds: getFloatingPaletteViewportBounds()
-                };
-                bottomControlsPanel.classList.add("palette-resizing");
-                if (handle.setPointerCapture) {
-                    handle.setPointerCapture(event.pointerId);
-                }
-                event.preventDefault();
-            });
+            bottomControlsPanel.querySelectorAll("[data-palette-resize]").forEach(handle => {
+                const direction = handle.dataset.paletteResize;
+                const horizontalEdge = direction === "nw" ? "left" : "right";
 
-            handle.addEventListener("pointermove", event => {
-                const interaction = floatingPaletteInteraction;
-                if (!interaction || interaction.pointerId !== event.pointerId) {
-                    return;
-                }
-                resizeFloatingPaletteFromPoint(
-                    "nw",
-                    interaction.startRect.left + event.clientX - interaction.startX,
-                    interaction.startRect.top + event.clientY - interaction.startY,
-                    interaction.startRect,
-                    interaction.bounds
-                );
-                event.preventDefault();
-            });
+                handle.addEventListener("pointerdown", event => {
+                    if (floatingPaletteInteraction || (event.pointerType === "mouse" && event.button !== 0)) {
+                        return;
+                    }
+                    const rect = bottomControlsPanel.getBoundingClientRect();
+                    floatingPaletteInteraction = {
+                        pointerId: event.pointerId,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        startRect: {
+                            left: rect.left,
+                            top: rect.top,
+                            right: rect.right,
+                            bottom: rect.bottom,
+                            width: rect.width,
+                            height: rect.height
+                        },
+                        bounds: getFloatingPaletteViewportBounds()
+                    };
+                    bottomControlsPanel.dataset.paletteResizing = direction;
+                    if (handle.setPointerCapture) {
+                        handle.setPointerCapture(event.pointerId);
+                    }
+                    event.preventDefault();
+                });
 
-            handle.addEventListener("pointerup", finishInteraction);
-            handle.addEventListener("pointercancel", finishInteraction);
-            handle.addEventListener("lostpointercapture", finishInteraction);
+                handle.addEventListener("pointermove", event => {
+                    const interaction = floatingPaletteInteraction;
+                    if (!interaction || interaction.pointerId !== event.pointerId) {
+                        return;
+                    }
+                    resizeFloatingPaletteFromPoint(
+                        direction,
+                        interaction.startRect[horizontalEdge] + event.clientX - interaction.startX,
+                        interaction.startRect.top + event.clientY - interaction.startY,
+                        interaction.startRect,
+                        interaction.bounds
+                    );
+                    event.preventDefault();
+                });
 
-            handle.addEventListener("keydown", event => {
-                const offsets = {
-                    ArrowLeft: [-1, 0],
-                    ArrowRight: [1, 0],
-                    ArrowUp: [0, -1],
-                    ArrowDown: [0, 1]
-                };
-                if (!offsets[event.key]) {
-                    return;
-                }
-                const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-                const step = event.shiftKey ? rootFontSize : rootFontSize * 0.5;
-                const rect = bottomControlsPanel.getBoundingClientRect();
-                resizeFloatingPaletteFromPoint(
-                    "nw",
-                    rect.left + offsets[event.key][0] * step,
-                    rect.top + offsets[event.key][1] * step,
-                    rect,
-                    getFloatingPaletteViewportBounds()
-                );
-                rememberFloatingPalettePreference();
-                event.preventDefault();
+                handle.addEventListener("pointerup", finishInteraction);
+                handle.addEventListener("pointercancel", finishInteraction);
+                handle.addEventListener("lostpointercapture", finishInteraction);
+
+                handle.addEventListener("keydown", event => {
+                    const offsets = {
+                        ArrowLeft: [-1, 0],
+                        ArrowRight: [1, 0],
+                        ArrowUp: [0, -1],
+                        ArrowDown: [0, 1]
+                    };
+                    if (!offsets[event.key]) {
+                        return;
+                    }
+                    const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+                    const step = event.shiftKey ? rootFontSize : rootFontSize * 0.5;
+                    const rect = bottomControlsPanel.getBoundingClientRect();
+                    resizeFloatingPaletteFromPoint(
+                        direction,
+                        rect[horizontalEdge] + offsets[event.key][0] * step,
+                        rect.top + offsets[event.key][1] * step,
+                        rect,
+                        getFloatingPaletteViewportBounds()
+                    );
+                    rememberFloatingPalettePreference();
+                    event.preventDefault();
+                });
             });
         }
 
@@ -3555,7 +3549,8 @@ Promise.resolve().then(() => {
             clearParenthesizedExpressionSvg(targetExpressionSvg, targetExpressionCtx);
             clearParenthesizedExpressionSvg(currentExpressionSvg, currentExpressionCtx);
             workspaceSvg.replaceChildren();
-            renderWorkspaceNotation(null, null);
+            workspaceDisplayBounds = null;
+            workspaceSceneBounds = null;
             renderNextNumericalRewrite(null);
             floatingToolMenu.classList.add("hidden");
         }
@@ -4935,6 +4930,18 @@ Promise.resolve().then(() => {
             workspaceUtilityMenuItems.classList.toggle("hidden", !shouldOpen);
             workspaceUtilityMenuToggle.setAttribute("aria-expanded", String(shouldOpen));
             workspaceUtilityMenuToggle.setAttribute("aria-label", shouldOpen ? "Close workspace menu" : "Open workspace menu");
+            if (shouldOpen) positionWorkspaceUtilityMenu();
+        }
+
+        function positionWorkspaceUtilityMenu() {
+            const button = workspaceUtilityMenuToggle.getBoundingClientRect();
+            const bounds = getFloatingPaletteViewportBounds();
+            const gap = 8;
+            const above = button.top - bounds.top - gap;
+            const below = bounds.bottom - button.bottom - gap;
+            const opensDown = above < workspaceUtilityMenuItems.scrollHeight && below > above;
+            workspaceUtilityMenuItems.classList.toggle("opens-down", opensDown);
+            workspaceUtilityMenuItems.style.maxHeight = `${Math.max(1, opensDown ? below : above)}px`;
         }
 
         function resetCurrentRun() {
@@ -5302,6 +5309,7 @@ ctx.font = SETTINGS.textFont;
         let workspacePanX = 0;
         let workspacePanY = 0;
         let workspaceDisplayBounds = null;
+        let workspaceSceneBounds = null;
         let workspaceViewManuallyPanned = false;
         let responsiveLayoutFrame = null;
         let pendingResponsiveWorkspaceView = null;
@@ -5365,7 +5373,7 @@ ctx.font = SETTINGS.textFont;
         const WORKSPACE_PAN_MIN_VISIBLE = 32;
 
         function getWorkspaceContentBounds() {
-            const bounds = getExpressionBounds();
+            const bounds = workspaceSceneBounds ? { ...workspaceSceneBounds } : getExpressionBounds();
             const outlinePadding = SETTINGS.expressionOutline === false ? 0
                 : Number.isFinite(SETTINGS.expressionOutlinePadding) ? SETTINGS.expressionOutlinePadding : getSelectionMargin();
             bounds.left -= outlinePadding;
@@ -5407,11 +5415,9 @@ ctx.font = SETTINGS.textFont;
             const contentBounds = getWorkspaceContentBounds();
             const containerBounds = svgContainer.getBoundingClientRect();
             const viewportBounds = getFloatingPaletteViewportBounds();
-            const notationBottom = workspaceCurrentNotation.hidden ? 0
-                : workspaceCurrentNotation.getBoundingClientRect().bottom + 8;
             return clampWorkspacePan(
                 viewportBounds.left - containerBounds.left - contentBounds.left * workspaceZoom,
-                Math.max(viewportBounds.top, notationBottom) - containerBounds.top - contentBounds.top * workspaceZoom
+                viewportBounds.top - containerBounds.top - contentBounds.top * workspaceZoom
             );
         }
 
@@ -6172,14 +6178,74 @@ ctx.font = SETTINGS.textFont;
             }, SETTINGS.previewDurationMs);
         }
 
+        function createWorkspaceNotation(name, root, label = "") {
+            const box = document.createElementNS(SVG_NS, "foreignObject");
+            box.dataset.workspaceNotation = name;
+            box.setAttribute("width", "1");
+            box.setAttribute("height", "1");
+            const notation = document.createElement("div");
+            notation.className = "workspace-conventional-expression";
+            const formula = ExplodedAlgebraRenderer.expressionToCodeMarkup(root, false, false) || "□";
+            notation.innerHTML = label ? `<span class="workspace-expression-label">${label}</span> ${formula}` : formula;
+            box.appendChild(notation);
+            workspaceSvg.appendChild(box);
+            const width = notation.offsetWidth + 1;
+            const height = notation.offsetHeight + 1;
+            box.setAttribute("width", width);
+            box.setAttribute("height", height);
+            return { box, width, height, text: notation.textContent };
+        }
+
+        function drawWorkspaceExpressions(current, notationRoot, builder) {
+            const playback = getCurrentLevel()?.playbackData;
+            const starting = builder?.tool === "studentInitial" && playback;
+            const currentNotation = createWorkspaceNotation("current",
+                starting ? builder.mainRoot : notationRoot, starting ? "Starting expression" : "");
+            const goal = playback ? textToExpression(playback.g) : null;
+            const goalNotation = goal ? createWorkspaceNotation("goal", goal, "Goal") : null;
+            workspaceSvg.setAttribute("aria-label", goalNotation
+                ? `Current expression: ${currentNotation.text}. ${goalNotation.text}`
+                : `Current expression: ${currentNotation.text}`);
+            const horizontalGap = 88;
+            const verticalGap = 72;
+            const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
+            const currentHeight = Math.max(current.layout.height, currentNotation.height);
+
+            if (goal) {
+                layoutExpressionWithSettings(goal, ctx, SETTINGS, current.left(),
+                    current.top() + currentHeight + verticalGap + 2 * outline);
+                const goalGroup = document.createElementNS(SVG_NS, "g");
+                goalGroup.dataset.workspaceExploded = "goal";
+                goalGroup.setAttribute("pointer-events", "none");
+                workspaceSvg.appendChild(goalGroup);
+                const goalContext = createSvgContext(goalGroup);
+                drawNodeRecursiveToContext(goal, goalContext, SETTINGS, isCommuteSeparatorHidden);
+                drawExpressionOutlineToContext(goal, goalContext, SETTINGS);
+            }
+
+            const notationX = Math.max(current.right(), goal?.right() ?? 0) + horizontalGap + outline;
+            currentNotation.box.setAttribute("x", notationX);
+            currentNotation.box.setAttribute("y", current.top() + (currentHeight - currentNotation.height) / 2);
+            let width = currentNotation.width;
+            let bottom = current.top() + currentHeight;
+            if (goalNotation) {
+                const goalHeight = Math.max(goal.layout.height, goalNotation.height);
+                goalNotation.box.setAttribute("x", notationX);
+                goalNotation.box.setAttribute("y", goal.top() + (goalHeight - goalNotation.height) / 2);
+                width = Math.max(width, goalNotation.width);
+                bottom = goal.top() + goalHeight;
+            }
+            return { left: current.left(), top: current.top(), right: notationX + width, bottom };
+        }
+
         function drawExpression() {
             if (compilingMoves) return;
             updateWorkspaceToolbar();
             renderCurrentExpressionDisplay();
             if (!expressionRoot) {
                 workspaceDisplayBounds = null;
+                workspaceSceneBounds = null;
                 workspaceSvg.replaceChildren();
-                renderWorkspaceNotation(null, null);
                 return;
             }
 
@@ -6188,7 +6254,6 @@ ctx.font = SETTINGS.textFont;
             const contextualBuilder = isInContextReplacementBuilder(builder);
             const explodedDisplayRoot = uiState.distributionAnimation?.displayRoot || (integratedBuilder || contextualBuilder
                 ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
-            renderWorkspaceNotation(uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             if (uiState.mode === "inspect") {
                 return;
             }
@@ -6200,13 +6265,15 @@ ctx.font = SETTINGS.textFont;
                 right: explodedDisplayRoot.right(),
                 bottom: explodedDisplayRoot.bottom()
             };
+            ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
+            workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
+                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, builder);
             const padding = 40;
-            const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceDisplayBounds.right + padding));
-            const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceDisplayBounds.bottom + padding));
+            const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceSceneBounds.right + padding));
+            const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceSceneBounds.bottom + padding));
             if (getSvgWidth(workspaceSvg) !== neededWidth || getSvgHeight(workspaceSvg) !== neededHeight) {
                 setSvgSize(workspaceSvg, neededWidth, neededHeight);
             }
-            ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
 
             if (contextualBuilder) {
                 drawNodeRecursiveToContext(explodedDisplayRoot, ctx,
@@ -6245,7 +6312,7 @@ ctx.font = SETTINGS.textFont;
             // setSvgSize restores the SVG's CSS size when the expression changes.
             // Keep its rendered size in sync with the current workspace zoom.
             applyWorkspaceZoomSizing();
-            if (getCurrentLevel()?.playbackData) setWorkspacePan(workspacePanX, workspacePanY);
+            setWorkspacePan(workspacePanX, workspacePanY);
 
         }
 

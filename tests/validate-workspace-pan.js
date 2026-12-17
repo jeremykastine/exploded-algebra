@@ -172,12 +172,8 @@ assert(
     /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;/.test(playerHtml),
     "Button clusters must float above rather than reduce the workspace"
 );
-assert(
-    /\.workspace-conventional-line \{[^}]*position: fixed;[^}]*overflow-x: auto;[^}]*touch-action: pan-x;/.test(playerHtml),
-    "The conventional field must stay fixed and scroll horizontally on touch screens"
-);
-assert(!playerJs.includes("workspaceCurrentNotation.style.top"),
-    "Notation must remain independent of exploded expression positioning");
+assert(!playerHtml.includes('id="workspaceCurrentNotation"'),
+    "The workspace must omit the fixed conventional field");
 assert(
     !playerJs.includes('step-card step-hold-target'),
     "Conventional expressions must have no long-hold interaction"
@@ -185,13 +181,12 @@ assert(
 
 console.log("Workspace pan and pinch zoom checks passed.");
 
-// The enlarged outer outline belongs to the pan/zoom bounds, so default placement
-// cannot clip its left edge; conventional notation is independent of these bounds.
+// Pan bounds include the outline and the entire expression layout.
 const boundsScope = vm.createContext({
     SETTINGS: { expressionOutline: true, expressionOutlinePadding: 16 },
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
-    workspaceCurrentNotation: { hidden: true }, workspaceCompactNotation: { hidden: true }, workspaceGoalNotation: { hidden: true },
+    workspaceSceneBounds: null,
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10 }),
@@ -205,10 +200,8 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
 assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: 6, y: 6 });
 boundsScope.SETTINGS.expressionOutline = false;
 assert.equal(boundsScope.getWorkspaceContentBounds().left, 20);
-boundsScope.workspaceCompactNotation = { hidden: false, style: { left: "100px", top: "20px" }, offsetWidth: 240, offsetHeight: 150 };
-assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds())), { left: 20, top: 20, right: 60, bottom: 80 },
-    "Conventional notation never enlarges the exploded workspace pan bounds");
-
-boundsScope.workspaceCurrentNotation = { hidden: false, getBoundingClientRect: () => ({ bottom: 54 }) };
-assert.equal(boundsScope.getDefaultWorkspacePan().y, 42,
-    "Reset places the exploded expression below the fixed conventional field");
+boundsScope.workspaceSceneBounds = { left: 20, top: 20, right: 850, bottom: 900 };
+assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds())), boundsScope.workspaceSceneBounds,
+    "Pan bounds extend to the full width and height of the layout");
+assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
+    "Reset aligns the expression layout with the top of the safe area");
