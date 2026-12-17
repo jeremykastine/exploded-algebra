@@ -265,7 +265,8 @@ assert(/\.solution-step,[\s\S]*?padding: 0;[\s\S]*?line-height: inherit;/.test(p
 assert(playerJs.includes("function applyResponsiveMainButtonSize()"));
 assert(playerJs.includes("function applyResponsivePaletteSize(panel, content)"));
 assert(playerJs.includes('const availableWidth = Math.max(1, content.clientWidth || plannedWidth - handleAllowance);'));
-assert(playerJs.includes('const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);'));
+assert(playerJs.includes('(content.clientHeight || plannedHeight - handleAllowance) - nextNumericalRewrite.offsetHeight'),
+    'Button sizing uses the palette height available above the rewrite strip');
 assert(playerJs.includes("const columns = 6;"));
 assert(playerJs.includes("const rows = 5;"));
 assert(playerJs.includes("Math.min(widthLimit, heightLimit)"));

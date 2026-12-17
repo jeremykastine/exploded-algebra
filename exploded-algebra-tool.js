@@ -1367,6 +1367,9 @@ Promise.resolve().then(() => {
         const bottomPaletteContent = bottomControlsPanel && bottomControlsPanel.querySelector(".palette-content");
         const svgContainer = document.getElementById("svgContainer");
         const workspaceCurrentNotation = document.getElementById("workspaceCurrentNotation");
+        const nextNumericalRewrite = document.getElementById("nextNumericalRewrite");
+        const nextNumericalRewriteMath = document.getElementById("nextNumericalRewriteMath");
+        let displayedNumericalRewrite = null;
         const targetExpressionSvg = document.getElementById("targetExpressionSvg");
         const targetExpressionCtx = targetExpressionSvg ? createSvgContext(targetExpressionSvg) : null;
         const currentExpressionSvg = document.getElementById("currentExpressionSvg");
@@ -1455,7 +1458,8 @@ Promise.resolve().then(() => {
             const plannedWidth = parseFloat(panel.style.width) || 1;
             const plannedHeight = parseFloat(panel.style.height) || 1;
             const availableWidth = Math.max(1, content.clientWidth || plannedWidth - handleAllowance);
-            const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);
+            const availableHeight = Math.max(1,
+                (content.clientHeight || plannedHeight - handleAllowance) - nextNumericalRewrite.offsetHeight);
             const widthLimit = availableWidth / columns;
             const heightLimit = availableHeight / rows;
             const effectiveSize = Math.max(10, Math.min(widthLimit, heightLimit));
@@ -1799,11 +1803,40 @@ Promise.resolve().then(() => {
 
         function renderWorkspaceNotation(displayRoot, builder) {
             workspaceCurrentNotation.hidden = !displayRoot && !builder;
+            const playback = getCurrentLevel()?.playbackData;
             // Keep the field in place while entry temporarily replaces the notation.
-            workspaceCurrentNotation.innerHTML = builder?.tool === "studentInitial" && getCurrentLevel()?.playbackData
+            workspaceCurrentNotation.innerHTML = builder?.tool === "studentInitial" && playback
                 ? "Starting expression: " + ExplodedAlgebraRenderer.expressionToCodeMarkup(builder.mainRoot, false, false)
                 : builder ? "Building expression…"
                 : displayRoot ? ExplodedAlgebraRenderer.expressionToCodeMarkup(displayRoot, false, false) || "□" : "";
+            if (displayRoot && !builder && playback) {
+                const goal = ExplodedAlgebraRenderer.expressionToCodeMarkup(textToExpression(playback.g), false, false);
+                workspaceCurrentNotation.innerHTML += `<span class="workspace-playback-goal"><span>Goal</span> ${goal}</span>`;
+            }
+        }
+
+        function renderNextNumericalRewrite(next = null) {
+            if (next === displayedNumericalRewrite) return;
+            displayedNumericalRewrite = next;
+            nextNumericalRewrite.hidden = !next;
+            if (!next) {
+                nextNumericalRewriteMath.replaceChildren();
+                return;
+            }
+
+            const from = textToExpression(next.from);
+            const to = textToExpression(next.to);
+            if (window.katex) {
+                const before = ExplodedAlgebraRenderer.expressionToKatex(from);
+                const after = ExplodedAlgebraRenderer.expressionToKatex(to);
+                window.katex.render(`${before} \\to ${after}`, nextNumericalRewriteMath, { throwOnError: false });
+            } else {
+                const before = ExplodedAlgebraRenderer.expressionToCodeMarkup(from);
+                const after = ExplodedAlgebraRenderer.expressionToCodeMarkup(to);
+                nextNumericalRewriteMath.innerHTML = `${before} → ${after}`;
+            }
+            nextNumericalRewrite.scrollLeft = 0;
+            nextNumericalRewrite.scrollTop = 0;
         }
 
         function getMatchingParenthesisPairs(text) {
@@ -3523,6 +3556,7 @@ Promise.resolve().then(() => {
             clearParenthesizedExpressionSvg(currentExpressionSvg, currentExpressionCtx);
             workspaceSvg.replaceChildren();
             renderWorkspaceNotation(null, null);
+            renderNextNumericalRewrite(null);
             floatingToolMenu.classList.add("hidden");
         }
 
@@ -5986,66 +6020,6 @@ ctx.font = SETTINGS.textFont;
             return copyContext(builder.mainRoot);
         }
 
-        function layoutPlaybackColumns(current) {
-            const level = getCurrentLevel();
-            if (!level?.playbackData) return [];
-
-            const columns = [{ before: current, after: textToExpression(level.playbackData.g) }];
-            const rewrites = prescribedGuide?.rewrites || [];
-            for (const { from, to } of rewrites.slice(numericalRewriteIndex)) {
-                columns.push({ before: textToExpression(from), after: textToExpression(to) });
-            }
-
-            let upperRowHeight = current.layout.height;
-            columns.forEach(({ before, after }, index) => {
-                if (index > 0) measureNodeWithContext(before, ctx, SETTINGS);
-                measureNodeWithContext(after, ctx, SETTINGS);
-                upperRowHeight = Math.max(upperRowHeight, before.layout.height);
-            });
-
-            const upperBottom = current.top() + upperRowHeight;
-            const arrowClearance = getExpressionOutlinePadding(SETTINGS) + 8;
-            const arrowStart = upperBottom + arrowClearance;
-            const arrowEnd = arrowStart + 32;
-            const lowerTop = arrowEnd + arrowClearance;
-            let left = current.left();
-            return columns.map(({ before, after }) => {
-                const width = Math.max(before.layout.width, after.layout.width);
-                const center = left + width / 2;
-                placeNodeWithSettings(before, center - before.layout.width / 2, upperBottom - before.layout.height, SETTINGS);
-                placeNodeWithSettings(after, center - after.layout.width / 2, lowerTop, SETTINGS);
-                left += width + 56;
-                return { before, after, arrowStart, arrowEnd };
-            });
-        }
-
-        function drawPlaybackColumn({ before, after, arrowStart, arrowEnd }, index) {
-            // The workspace already draws the editable expression and its selection.
-            if (index > 0) {
-                drawNodeRecursiveToContext(before, ctx, SETTINGS);
-                drawExpressionOutlineToContext(before, ctx, SETTINGS);
-            }
-
-            const x = (before.left() + before.right()) / 2;
-            ctx.save();
-            ctx.strokeStyle = "#555";
-            ctx.fillStyle = "#555";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(x, arrowStart);
-            ctx.lineTo(x, arrowEnd);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(x, arrowEnd);
-            ctx.lineTo(x - 5, arrowEnd - 9);
-            ctx.lineTo(x + 5, arrowEnd - 9);
-            ctx.lineTo(x, arrowEnd);
-            ctx.fill();
-            ctx.restore();
-            drawNodeRecursiveToContext(after, ctx, SETTINGS);
-            drawExpressionOutlineToContext(after, ctx, SETTINGS);
-        }
-
         function makeDistributionAnimation(direction, reverse = false) {
             const original = reverse
                 ? makeFactoredNode(getFactoringData(direction), direction)
@@ -6220,24 +6194,12 @@ ctx.font = SETTINGS.textFont;
             }
 
             layoutExpression(explodedDisplayRoot);
-            const playbackColumns = layoutPlaybackColumns(explodedDisplayRoot);
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
                 right: explodedDisplayRoot.right(),
                 bottom: explodedDisplayRoot.bottom()
             };
-            for (const { before, after } of playbackColumns) {
-                workspaceDisplayBounds.left = Math.min(workspaceDisplayBounds.left, before.left(), after.left());
-                workspaceDisplayBounds.top = Math.min(workspaceDisplayBounds.top, before.top());
-                workspaceDisplayBounds.right = Math.max(workspaceDisplayBounds.right, before.right(), after.right());
-                workspaceDisplayBounds.bottom = Math.max(workspaceDisplayBounds.bottom, after.bottom());
-            }
-            const describeExpression = node => ExplodedAlgebraRenderer.expressionToCompactText(node).replace(/\s+/g, " ");
-            const descriptions = playbackColumns.map(({ before, after }, index) => index === 0
-                ? `Final goal ${describeExpression(after)}`
-                : `Rewrite ${numericalRewriteIndex + index} from ${describeExpression(before)} to ${describeExpression(after)}`);
-            workspaceSvg.setAttribute("aria-label", ["Exploded Algebra expression workspace", ...descriptions].join(". "));
             const padding = 40;
             const neededWidth = Math.max(svgContainer.clientWidth, Math.ceil(workspaceDisplayBounds.right + padding));
             const neededHeight = Math.max(svgContainer.clientHeight, Math.ceil(workspaceDisplayBounds.bottom + padding));
@@ -6276,7 +6238,6 @@ ctx.font = SETTINGS.textFont;
 
             drawExpressionOutlineToContext(explodedDisplayRoot, ctx, SETTINGS);
             drawDemoSelectionPrompt();
-            playbackColumns.forEach(drawPlaybackColumn);
             if (builder && !workspaceViewManuallyPanned) {
                 resetWorkspacePanToDefault();
             }
@@ -6284,7 +6245,7 @@ ctx.font = SETTINGS.textFont;
             // setSvgSize restores the SVG's CSS size when the expression changes.
             // Keep its rendered size in sync with the current workspace zoom.
             applyWorkspaceZoomSizing();
-            if (playbackColumns.length) setWorkspacePan(workspacePanX, workspacePanY);
+            if (getCurrentLevel()?.playbackData) setWorkspacePan(workspacePanX, workspacePanY);
 
         }
 
@@ -12202,6 +12163,9 @@ function renderToolArea() {
             if (builderActive) {
                 renderLevelInfo(currentLevelIndex);
             }
+            const nextRewrite = !buildingStartingExpression && uiState.mode === "edit"
+                ? prescribedGuide?.rewrites[numericalRewriteIndex] : null;
+            renderNextNumericalRewrite(nextRewrite);
             applyResponsiveMainButtonSize();
             if (builderKeypadPanel) {
                 builderKeypadPanel.classList.toggle("hidden", !builderActive);

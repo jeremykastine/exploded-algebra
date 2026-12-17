@@ -3995,6 +3995,15 @@
             pointer-events: auto;
             cursor: text;
         }
+        .workspace-playback-goal {
+            margin-inline-start: 0.8rem;
+            padding-inline-start: 0.8rem;
+            border-inline-start: 1px solid #bbb;
+        }
+        .workspace-playback-goal > span:first-child {
+            color: #444;
+            font: 600 0.8em Verdana, Arial, Helvetica, sans-serif;
+        }
         .workspace-rewrite-preview {
             display: inline-grid;
             grid-template-columns: max-content;
@@ -4052,6 +4061,31 @@
             box-sizing: border-box;
             background: rgba(255, 255, 255, 0.96);
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
+        }
+        .palette-content:has(> .next-numerical-rewrite:not([hidden])) {
+            grid-template-rows: repeat(5, minmax(0, 1fr)) 2.5rem;
+        }
+        .palette-content:has(> .next-numerical-rewrite:not([hidden])) > .main-action-panel {
+            grid-row: 2 / 6 !important;
+        }
+        .next-numerical-rewrite {
+            grid-row: 6;
+            grid-column: 1 / -1;
+            min-width: 0;
+            padding: 0.38rem 0.6rem;
+            border-top: 1px solid rgba(45, 55, 70, 0.4);
+            overflow: auto;
+            overscroll-behavior: contain;
+            touch-action: pan-x pan-y;
+            white-space: nowrap;
+            font: 1rem/1.35 Verdana, Arial, Helvetica, sans-serif;
+            color: #222;
+        }
+        .next-numerical-rewrite > span {
+            display: block;
+            width: max-content;
+            min-width: 100%;
+            text-align: center;
         }
         .palette-content > .quadrant-tools,
         .palette-content > .main-action-panel,
@@ -4298,8 +4332,8 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-16T23:11:03-05:00">12/16/26, 11:11 PM EST</time></p>
-    <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Current expression in conventional notation" aria-live="polite" tabindex="0" hidden></div>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T12:02:25-05:00">12/17/26, 12:02 PM EST</time></p>
+    <div id="workspaceCurrentNotation" class="workspace-conventional-line" role="region" aria-label="Conventional notation" aria-live="polite" tabindex="0" hidden></div>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4362,6 +4396,9 @@
                     <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500"/>
                 </svg>
             </div>
+                <div id="nextNumericalRewrite" class="next-numerical-rewrite" role="status" aria-label="Next numerical rewrite" tabindex="0" hidden>
+                    <span id="nextNumericalRewriteMath"></span>
+                </div>
             </div>
             <div class="palette-resize-handle palette-resize-handle-nw" data-palette-resize="nw" role="button" tabindex="0" aria-label="Resize controls palette from top left"></div>
         </div>
@@ -4437,7 +4474,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261216-aligned-playback"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-rewrite-strip"></script>
 
 </body>
 </html>
