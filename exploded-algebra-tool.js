@@ -2139,11 +2139,15 @@ Promise.resolve().then(() => {
             const safeBottom = Math.min(floatingPaletteSafeArea.bottom, Math.max(0, viewportHeight - safeTop - 1));
             const horizontalMargin = Math.min(safetyMargin, Math.max(0, (viewportWidth - safeLeft - safeRight - 1) / 2));
             const verticalMargin = Math.min(safetyMargin, Math.max(0, (viewportHeight - safeTop - safeBottom - 1) / 2));
+            const top = viewportTop + safeTop + verticalMargin;
+            const bottom = viewportTop + viewportHeight - safeBottom - verticalMargin;
+            const timestamp = document.querySelector("body > .page-last-updated");
+            const toolbarBottom = timestamp ? Math.min(bottom, timestamp.getBoundingClientRect().top - 4) : bottom;
             return {
                 left: viewportLeft + safeLeft + horizontalMargin,
-                top: viewportTop + safeTop + verticalMargin,
+                top,
                 right: viewportLeft + viewportWidth - safeRight - horizontalMargin,
-                bottom: viewportTop + viewportHeight - safeBottom - verticalMargin
+                bottom: Math.max(top + 1, toolbarBottom)
             };
         }
 
@@ -6054,62 +6058,96 @@ ctx.font = SETTINGS.textFont;
             const originalHeight = original.layout.height, finalHeight = final.layout.height;
             const originalWidth = original.layout.width;
             const sprite = new ExprNode("animation", [], null);
-            const model = { phase: "spacing", spacing: 0, alignment: 0, frameId: null, sprite,
+            const model = { spacing: 0, separation: 0, alignment: 0, highlight: 0, frameId: null, sprite,
                 needsSpacing: Math.abs(finalHeight - originalHeight) > 0.5 };
             sprite.animationWidth = originalWidth;
             sprite.animationHeight = originalHeight;
             const lerp = (a, b, t) => a + (b - a) * t;
-            const tint = (node, color, drawingContext) => {
-                drawingContext.save(); drawingContext.fillStyle = color; drawingContext.globalAlpha = SETTINGS.overlayAlpha;
-                const pad = getSelectionMargin();
-                drawingContext.fillRect(node.left() - pad, node.top() - pad, node.layout.width + pad * 2, node.layout.height + pad * 2);
-                drawingContext.restore();
-            };
+            const mainRow = Math.floor(rows.length / 2);
+            const offset = direction === "left" ? -12 : 12;
+            const sumBeam = new ExprNode("sum", sum.args);
+            const productBeams = rows.map(row => new ExprNode("prod", row.product.args));
             sprite.drawDistributionFrame = (drawingContext, settings) => {
-                const x = sprite.left(), y = sprite.top(), space = model.spacing, slide = model.alignment;
-                const copies = model.phase !== "spacing";
-                const height = lerp(originalHeight, finalHeight, space);
-                const beam = new ExprNode("sum", copies ? rows.map(row => row.product) : sum.args);
-                beam.layout = { ...sum.layout, x: x + lerp(sumPosition.x, 0, slide),
-                    y, width: lerp(sumPosition.width, final.layout.width, slide), height,
-                    hLines: sumPosition.lines.map((line, i) => lerp(sumPosition.y + line, final.layout.hLines[i], space)) };
-                drawNodeToContext(beam, drawingContext, settings);
+                const x = sprite.left(), y = sprite.top();
+                const { spacing, separation, alignment, highlight } = model;
+                const height = sprite.animationHeight;
+                const pad = getSelectionMargin();
+                const tint = (context, left, top, right, bottom, color, opacity) => {
+                    context.save();
+                    context.fillStyle = color;
+                    context.globalAlpha = opacity;
+                    context.fillRect(left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad);
+                    context.restore();
+                };
+
+                const sumLeft = x + lerp(sumPosition.x, 0, alignment);
+                const sumWidth = lerp(sumPosition.width, final.layout.width, alignment);
+                sumBeam.layout = { ...sum.layout, x: sumLeft, y, width: sumWidth, height,
+                    hLines: sumPosition.lines.map((line, i) => lerp(sumPosition.y + line, final.layout.hLines[i], spacing)) };
+                drawNodeToContext(sumBeam, drawingContext, settings);
+
                 sum.args.forEach((term, i) => {
                     const target = rowPositions[i];
-                    placeNodeWithSettings(term, x + lerp(originalTerms[i].x, target.termX, slide),
-                        y + lerp(originalTerms[i].y, target.termY, space), settings);
-                    drawNodeRecursiveToContext(term, drawingContext, settings);
-                    tint(term, uiState.previewColors[i + 1], drawingContext);
+                    placeNodeWithSettings(term, x + lerp(originalTerms[i].x, target.termX, alignment),
+                        y + lerp(originalTerms[i].y, target.termY, spacing), settings);
+                    if (term.type === "prod" && alignment > 0) {
+                        // This product's separators become part of the enclosing row when it flattens.
+                        term.args.forEach(factor => drawNodeRecursiveToContext(factor, drawingContext, settings));
+                        const originalLayout = term.layout;
+                        term.layout = { ...originalLayout, y: lerp(term.top(), y + target.y, alignment),
+                            height: lerp(originalLayout.height, target.height, alignment) };
+                        drawNodeToContext(term, drawingContext, settings);
+                        term.layout = originalLayout;
+                    } else {
+                        drawNodeRecursiveToContext(term, drawingContext, settings);
+                    }
+                    if (highlight > 0) {
+                        tint(drawingContext, lerp(sumLeft, term.left(), alignment), term.top(),
+                            lerp(sumLeft + sumWidth, term.right(), alignment), term.bottom(),
+                            uiState.previewColors[i + 1], highlight * settings.overlayAlpha);
+                    }
                 });
-                if (!copies) {
-                    const parent = new ExprNode("prod", original.args);
-                    parent.layout = { ...original.layout, x, y, height, vLines: originalSeparators };
-                    drawNodeToContext(parent, drawingContext, settings);
-                    factors.forEach((factor, i) => {
-                        placeNodeWithSettings(factor, x + factorPositions[i].x,
-                            y + factorPositions[i].y + (height - originalHeight) / 2, settings);
-                        drawNodeRecursiveToContext(factor, drawingContext, settings);
-                        tint(factor, uiState.previewColors[0], drawingContext);
-                    });
-                    return;
-                }
-                const offset = direction === "left" ? -12 : 12;
+
+                // A shared opacity keeps overlapping highlights from darkening as the copies separate.
+                const highlights = document.createElementNS(SVG_NS, "g");
+                highlights.dataset.distributionFactors = "";
+                highlights.setAttribute("opacity", String(highlight * settings.overlayAlpha));
+                const highlightContext = createSvgContext(highlights);
+                const extraCopyOpacity = Math.min(1, 3 * separation);
                 rows.forEach((row, i) => {
+                    const opacity = i === mainRow ? 1 : extraCopyOpacity;
+                    if (opacity === 0) return;
                     const target = rowPositions[i];
+                    const beam = productBeams[i];
+                    const top = y + target.y * separation;
+                    const rowHeight = lerp(height, target.height, separation);
+                    const copyOffset = offset * separation;
+
+                    let rowContext = drawingContext;
+                    let copyGroup;
+                    if (opacity < 1) {
+                        copyGroup = document.createElementNS(SVG_NS, "g");
+                        copyGroup.setAttribute("opacity", String(opacity));
+                        rowContext = createSvgContext(copyGroup);
+                    }
                     row.factors.forEach((factor, j) => {
-                        placeNodeWithSettings(factor, x + lerp(factorPositions[j].x + offset, target.factors[j].x, slide),
-                            y + target.factors[j].y, settings);
-                        drawNodeRecursiveToContext(factor, drawingContext, settings);
-                        tint(factor, uiState.previewColors[0], drawingContext);
+                        placeNodeWithSettings(factor,
+                            x + lerp(factorPositions[j].x + copyOffset, target.factors[j].x, alignment),
+                            y + lerp(factorPositions[j].y + (height - originalHeight) / 2, target.factors[j].y, separation),
+                            settings);
+                        drawNodeRecursiveToContext(factor, rowContext, settings);
                     });
-                    const rowBeam = new ExprNode("prod", row.product.args);
-                    rowBeam.layout = { ...row.product.layout, x, y: y + target.y, width: target.width, height: target.height,
-                        vLines: target.separators.map((line, j) => {
-                            const originalIndex = j;
-                            return lerp(originalSeparators[originalIndex] + offset, target.x + line, slide);
-                        }) };
-                    drawNodeToContext(rowBeam, drawingContext, settings);
+                    beam.layout = { ...row.product.layout, x, y: top, width: target.width, height: rowHeight,
+                        vLines: target.separators.map((line, j) =>
+                            lerp(originalSeparators[j] + copyOffset, target.x + line, alignment)) };
+                    drawNodeToContext(beam, rowContext, settings);
+                    if (copyGroup) drawingContext.appendSvgElement(copyGroup);
+                    if (highlight > 0) {
+                        tint(highlightContext, row.factors[0].left(), top, row.factors.at(-1).right(),
+                            top + rowHeight, uiState.previewColors[0], opacity);
+                    }
                 });
+                if (highlight > 0) drawingContext.appendSvgElement(highlights);
             };
             const replace = node => {
                 if (node === selection.node) {
@@ -6120,10 +6158,11 @@ ctx.font = SETTINGS.textFont;
                 return new ExprNode(node.type, node.args.map(replace), node.value);
             };
             model.displayRoot = replace(expressionRoot);
-            model.update = (phase, progress) => {
-                model.phase = phase;
-                model.spacing = phase === "spacing" ? progress : 1;
-                model.alignment = phase === "alignment" ? progress : 0;
+            model.update = (pose, progress, highlight = 1) => {
+                model.spacing = pose === "spacing" ? progress : 1;
+                model.separation = pose === "spacing" ? 0 : pose === "copies" ? progress : 1;
+                model.alignment = pose === "alignment" ? progress : 0;
+                model.highlight = highlight;
                 sprite.animationHeight = lerp(originalHeight, finalHeight, model.spacing);
                 sprite.animationWidth = lerp(originalWidth, final.layout.width, model.alignment);
             };
@@ -6137,51 +6176,55 @@ ctx.font = SETTINGS.textFont;
             }
             const phaseAttribute = reverse ? "data-factoring-phase" : "data-distribution-phase";
             hideFloatingMenu();
-            workspaceSvg.setAttribute(phaseAttribute, "highlight");
-            drawExpression();
-            uiState.previewTimerId = setTimeout(() => {
-                uiState.previewTimerId = null;
-                const model = makeDistributionAnimation(direction, reverse);
-                uiState.distributionAnimation = model;
-                const phases = [
-                    { name: "spacing", duration: model.needsSpacing ? 840 : 0 },
-                    { name: "before-copies", pose: "spacing", hold: 1, duration: 500 },
-                    { name: "copies", hold: 0, duration: 640 },
-                    { name: "alignment", duration: 1300 },
-                    { name: "aligned", pose: "alignment", hold: 1, duration: 500 }
-                ];
-                if (reverse) phases.reverse();
-                let start = null;
-                let previousPhase = null;
-                const tick = timestamp => {
-                    if (uiState.distributionAnimation !== model) return;
-                    if (start === null) start = timestamp;
+            const model = makeDistributionAnimation(direction, reverse);
+            uiState.distributionAnimation = model;
+            const movement = [
+                { name: "spacing", duration: model.needsSpacing ? 1300 : 0 },
+                { name: "before-copies", pose: "spacing", hold: 1, duration: 600 },
+                { name: "copies", duration: 1550 },
+                { name: "separated", pose: "copies", hold: 1, duration: 700 },
+                { name: "alignment", duration: 1900 },
+                { name: "aligned", pose: "alignment", hold: 1, duration: 700 }
+            ];
+            const startPose = reverse ? { pose: "alignment", hold: 1 } : { pose: "spacing", hold: 0 };
+            const endPose = reverse ? { pose: "spacing", hold: 0 } : { pose: "alignment", hold: 1 };
+            const phases = [
+                { name: "highlight", ...startPose, fade: "in", duration: 650 },
+                { name: "preview", ...startPose, duration: 750 },
+                ...(reverse ? movement.reverse() : movement),
+                { name: "fade", ...endPose, fade: "out", duration: 650 }
+            ];
+            let start = null;
+            let previousPhase = null;
+            const tick = timestamp => {
+                if (uiState.distributionAnimation !== model) return;
+                if (start === null) start = timestamp;
 
-                    let elapsed = timestamp - start;
-                    const phase = phases.find(step => {
-                        if (elapsed < step.duration) return true;
-                        elapsed -= step.duration;
-                        return false;
-                    });
-                    if (!phase) {
-                        uiState.distributionAnimation = null;
-                        workspaceSvg.setAttribute(phaseAttribute, "settled");
-                        execute();
-                        return;
-                    }
+                let elapsed = timestamp - start;
+                const phase = phases.find(step => {
+                    if (elapsed < step.duration) return true;
+                    elapsed -= step.duration;
+                    return false;
+                });
+                if (!phase) {
+                    uiState.distributionAnimation = null;
+                    workspaceSvg.setAttribute(phaseAttribute, "settled");
+                    execute(true);
+                    return;
+                }
 
-                    if (phase !== previousPhase || phase.hold === undefined) {
-                        const t = elapsed / phase.duration;
-                        const progress = phase.name === "alignment" ? t * t * (3 - 2 * t) : t;
-                        model.update(phase.pose ?? phase.name, phase.hold ?? (reverse ? 1 - progress : progress));
-                        workspaceSvg.setAttribute(phaseAttribute, phase.name);
-                        drawExpression();
-                        previousPhase = phase;
-                    }
-                    model.frameId = requestAnimationFrame(tick);
-                };
+                if (phase !== previousPhase) workspaceSvg.setAttribute(phaseAttribute, phase.name);
+                if (phase !== previousPhase || phase.hold === undefined || phase.fade) {
+                    const t = elapsed / phase.duration;
+                    const progress = t * t * (3 - 2 * t);
+                    const highlight = phase.fade === "in" ? progress : phase.fade === "out" ? 1 - progress : 1;
+                    model.update(phase.pose ?? phase.name, phase.hold ?? (reverse ? 1 - progress : progress), highlight);
+                    drawExpression();
+                    previousPhase = phase;
+                }
                 model.frameId = requestAnimationFrame(tick);
-            }, 2 * SETTINGS.previewDurationMs);
+            };
+            model.frameId = requestAnimationFrame(tick);
         }
 
         function createWorkspaceCardFace(width, height) {
@@ -8974,7 +9017,7 @@ ctx.font = SETTINGS.textFont;
             };
         }
 
-        function applyLeftDistribution() {
+        function applyLeftDistribution(animated = false) {
             const data = getDistributionData("left");
             if (!data) {
                 return false;
@@ -8996,11 +9039,12 @@ ctx.font = SETTINGS.textFont;
             const after = selection.node.args.slice(selection.lastPart + 1);
             selection.node.args = [...before, distributedNode, ...after];
 
-            beginPostview(getDistributionPostviewDataFromNode(distributedNode, "left", colors));
+            if (animated) finishOperation();
+            else beginPostview(getDistributionPostviewDataFromNode(distributedNode, "left", colors));
             return true;
         }
 
-        function applyRightDistribution() {
+        function applyRightDistribution(animated = false) {
             const data = getDistributionData("right");
             if (!data) {
                 return false;
@@ -9022,7 +9066,8 @@ ctx.font = SETTINGS.textFont;
             const after = selection.node.args.slice(selection.lastPart + 1);
             selection.node.args = [...before, distributedNode, ...after];
 
-            beginPostview(getDistributionPostviewDataFromNode(distributedNode, "right", colors));
+            if (animated) finishOperation();
+            else beginPostview(getDistributionPostviewDataFromNode(distributedNode, "right", colors));
             return true;
         }
 
@@ -9041,7 +9086,7 @@ ctx.font = SETTINGS.textFont;
             return makeProductFromFactors(direction === "left" ? [...commonFactors, innerSum] : [innerSum, ...commonFactors]);
         }
 
-        function applyFactoring(direction) {
+        function applyFactoring(direction, animated = false) {
             const data = getFactoringData(direction);
             if (!data || data.commonCount <= 0) return false;
 
@@ -9052,7 +9097,8 @@ ctx.font = SETTINGS.textFont;
             const after = selection.node.args.slice(selection.lastPart + 1);
             selection.node.args = [...before, factoredNode, ...after];
 
-            beginPostview(getFactoringPostviewDataFromNode(factoredNode, direction, data.commonCount, termCount, colors));
+            if (animated) finishOperation();
+            else beginPostview(getFactoringPostviewDataFromNode(factoredNode, direction, data.commonCount, termCount, colors));
             return true;
         }
 
@@ -12699,16 +12745,6 @@ function renderToolArea() {
             }
 
             refreshStatus();
-            drawExpression();
-
-            if (
-                (toolName === "commute" || toolName === "commuteTerms" || toolName === "commuteFactors") &&
-                getSelectedSliceLength() === 2
-            ) {
-                applyTwoItemCommuteWithPostview();
-                return;
-            }
-
             if (toolName === "distributeLeftToRight") {
                 beginDistributionAnimation("left", applyLeftDistribution);
                 return;
@@ -12720,12 +12756,22 @@ function renderToolArea() {
             }
 
             if (toolName === "factorLeft") {
-                beginDistributionAnimation("left", () => applyFactoring("left"), true);
+                beginDistributionAnimation("left", animated => applyFactoring("left", animated), true);
                 return;
             }
 
             if (toolName === "factorRight") {
-                beginDistributionAnimation("right", () => applyFactoring("right"), true);
+                beginDistributionAnimation("right", animated => applyFactoring("right", animated), true);
+                return;
+            }
+
+            drawExpression();
+
+            if (
+                (toolName === "commute" || toolName === "commuteTerms" || toolName === "commuteFactors") &&
+                getSelectedSliceLength() === 2
+            ) {
+                applyTwoItemCommuteWithPostview();
                 return;
             }
 

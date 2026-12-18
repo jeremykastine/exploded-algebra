@@ -116,19 +116,16 @@ numberings must remain stable for migration. New exports always use version 3.
 
 DISTRIBUTION ANIMATION
 
-Both left and right distribution use the same staged animation. The existing
-factor and term colors appear first. If the incoming factor is taller than a
-term, the terms spread vertically into their future product rows. When there is
-already enough space, that movement is skipped. The spaced expression pauses
-before copies of the distributed factor and its multiplication separators
-appear together off to the side. The copies pause there and then slide into
-alignment with the addition bars. The aligned result briefly holds its colors
-before they disappear. Factoring uses the same motion in reverse. The copies and
-addition bars slide apart, a single common factor replaces the copies, and
-terms close up vertically when needed. Multiple common factors, nested terms,
-and partial selections use the same process. The temporary drawing tree never enters the
-mathematical expression or recording. Reset and Undo cancel pending frames and
-timers. Reduced-motion mode performs the distribution without spatial movement.
+Both left and right distribution use the same staged animation. Factor and
+term colors fade in first. If more vertical space is needed, the terms spread
+into their future product rows. The outside factors share a single highlight
+and separate smoothly into copies alongside the terms. Their multiplication
+bars move with them. The copies pause there and then slide into alignment with
+the addition bars. The aligned result holds briefly before its colors fade.
+Factoring reverses the motion, including the merging of the copies into the
+common factor group. The temporary drawing tree never enters the mathematical
+expression or recording. Reset and Undo cancel pending frames and timers.
+Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 

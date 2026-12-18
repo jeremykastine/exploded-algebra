@@ -4013,6 +4013,11 @@
         .workspace-rewrite-original::before,
         .workspace-rewrite-original-text::before { content: attr(data-code); }
 
+        body > .page-last-updated {
+            top: auto;
+            bottom: max(3px, env(safe-area-inset-bottom));
+        }
+
         .bottom-controls-panel {
             --palette-handle-rail: clamp(0.5rem, 1.5vmin, 0.75rem);
             --palette-corner-handle: clamp(1.2rem, 4vmin, 1.65rem);
@@ -4315,7 +4320,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-18T11:33:36-05:00">12/18/26, 11:33 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-18T11:51:06-05:00">12/18/26, 11:51 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4454,7 +4459,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261218-slower-distribution"></script>
+    <script src="exploded-algebra-tool.js?v=20261218-smooth-distribution"></script>
 
 </body>
 </html>

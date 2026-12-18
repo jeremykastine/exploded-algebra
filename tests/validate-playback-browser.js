@@ -155,6 +155,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.keyboard.press('Escape');
 
         const palette = page.locator('#bottomControlsPanel');
+        const timestamp = await page.locator('.page-last-updated').boundingBox();
+        const paletteBox = await palette.boundingBox();
+        assert(timestamp.x + timestamp.width > 1070 && timestamp.y + timestamp.height > 780);
+        assert(timestamp.y >= paletteBox.y + paletteBox.height, 'The timestamp sits below the toolbar');
         const dragCorner = async (corner, dx, dy) => {
             const handle = await palette.locator(`[data-palette-resize="${corner}"]`).boundingBox();
             const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
@@ -197,11 +201,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         await settled();
         const phases = await page.evaluate(() => seenPhases);
-        assert.deepEqual(phases.map(phase => phase.name), ['highlight', 'before-copies', 'copies', 'alignment', 'aligned', 'settled'],
-            'Small factors skip vertical expansion and still pause around the copy jump');
-        const [, beforeCopies, copies, alignment, aligned, settledPhase] = phases;
-        assert(copies.time - beforeCopies.time >= 400 && alignment.time - copies.time >= 550);
-        assert(aligned.time - alignment.time >= 1200 && settledPhase.time - aligned.time >= 400);
+        assert.deepEqual(phases.map(phase => phase.name),
+            ['highlight', 'preview', 'before-copies', 'copies', 'separated', 'alignment', 'aligned', 'fade'],
+            'Small factors skip vertical expansion and still hold before and after separating');
+        const [, , beforeCopies, copies, separated, alignment, aligned, fade] = phases;
+        assert(copies.time - beforeCopies.time >= 500 && separated.time - copies.time >= 1400);
+        assert(aligned.time - alignment.time >= 1750 && fade.time - aligned.time >= 600);
         assert.equal((await state()).index, 0);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
         assert.equal(await usedCards.count(), 0);
@@ -359,9 +364,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.evaluate(d => testEA.activateTool(d === 'left' ? 'distributeLeftToRight' : 'distributeRightToLeft'), direction);
             await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'spacing');
             await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
-            assert.equal(await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).count(), 1);
-            await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'copies');
-            assert.equal(await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).count(), 2);
+            const factorLabels = workspace.locator('text:not([data-workspace-exploded] *)').filter({ hasText: /^x$/ });
+            assert.equal(await factorLabels.count(), 1);
+            const movingFrame = await page.waitForFunction(() => {
+                const separation = testEA.getAnimation()?.separation;
+                if (!(separation > 0.18 && separation < 0.50)) return false;
+                const labels = document.querySelectorAll('#expressionWorkspaceSvg text:not([data-workspace-exploded] *)');
+                return Array.from(labels).filter(label => label.textContent === 'x').map(label => Number(label.getAttribute('y')));
+            });
+            const partlySeparated = await movingFrame.jsonValue();
+            await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'separated');
+            const separated = await factorLabels.evaluateAll(labels => labels.map(label => Number(label.getAttribute('y'))));
+            assert.equal(partlySeparated.length, 2);
+            const partialGap = partlySeparated[1] - partlySeparated[0];
+            assert(partialGap > 0 && partialGap < separated[1] - separated[0],
+                'The copies start together and move apart before alignment');
             await settled();
             assert.equal((await state()).complete, true);
             assert.equal(await page.locator('#expressionWorkspaceSvg [fill]').count() > 0, true);
@@ -375,16 +392,32 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 }).observe(svg, { attributes: true, attributeFilter: ['data-factoring-phase'] });
             });
             await page.evaluate(d => testEA.activateTool(d === 'left' ? 'factorLeft' : 'factorRight'), direction);
+            await page.waitForFunction(() => {
+                const separation = testEA.getAnimation()?.separation;
+                return separation > 0.18 && separation < 0.50;
+            });
+            assert.equal(await factorLabels.count(), 2);
+            await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.factoringPhase === 'before-copies');
+            assert.equal(await factorLabels.count(), 1);
             await settled();
             assert.equal((await state()).complete, true);
             assert.deepEqual(await page.evaluate(() => [...new Set(seenFactoringPhases)]),
-                ['highlight', 'aligned', 'alignment', 'copies', 'before-copies', 'spacing', 'settled']);
+                ['highlight', 'preview', 'aligned', 'alignment', 'separated', 'copies', 'before-copies', 'spacing', 'fade']);
         }
         // Distribution of multiple factors inside a larger product preserves context.
         await open({ s: '((9)*(2)*(x)*((3)+(4))*(8))', r: [],
             g: '((9)*(((2)*(x)*(3))+((2)*(x)*(4)))*(8))' });
         await select([], 1, 3);
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
+        const factorHighlights = workspace.locator('[data-distribution-factors] > rect');
+        await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
+        assert.equal(await factorHighlights.count(), 1);
+        const groupHighlight = await factorHighlights.boundingBox();
+        const secondFactor = await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).boundingBox();
+        const firstFactor = await workspace.locator(':scope > text').filter({ hasText: /^2$/ }).boundingBox();
+        assert(groupHighlight.x < firstFactor.x && groupHighlight.x + groupHighlight.width > secondFactor.x + secondFactor.width);
+        await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'separated');
+        assert.equal(await factorHighlights.count(), 2);
         await settled();
         assert.equal((await state()).complete, true);
         // Authoring a new exercise extracts only completed numerical replacements.
@@ -480,7 +513,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         await page.waitForFunction(() => !!testEA.getAnimation());
         await page.evaluate(() => testEA.restart());
-        await page.waitForTimeout(3200);
+        await page.waitForTimeout(7600);
         assert.equal((await state()).text, distribution.s);
         assert.equal((await state()).stage, 'idle');
         await page.emulateMedia({ reducedMotion: 'reduce' });
