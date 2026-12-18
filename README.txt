@@ -11,32 +11,31 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback opens on the current conventional expression and the editable
-exploded expression just below it. Pan above the working expressions to see
-the original in both notations, or below them to see the goal in both
-notations. Arrows connect the three positions. Reset View returns to the
-working expressions.
+Playback opens on the editable exploded expression. Pan above it to see the
+original or below it to see the goal. Arrows connect the three expressions.
+Reset View returns to the working expression.
 
-Select a part of the expression and press 123 to see its recorded replacements.
-Choose a replacement to apply it. If none match, the palette shows the full
-recorded rewrite list in gray. The menu scrolls when its contents exceed the
-available space. Introducing A - A from 0, A * inverse(A) from 1, or a zero
-product from 0 also opens the menu and filters the choices to that rule.
-Matching rewrites can be applied in any order and used again. The optional
-starting-expression setup can still use the builder.
+Remaining rewrites form a horizontal row to the right of the current
+expression. Each card shows the exploded expression before the rewrite, a down
+arrow, and the exploded result. Pan the workspace to see later cards. The
+highlighted leftmost card shows the next rewrite. Select a matching part and
+press 123 to apply it. When the card calls for introducing A - A from 0,
+A * inverse(A) from 1, or a zero product from 0, the corresponding property
+button can also apply the rewrite. The optional starting-expression setup
+can still use the builder.
 
 Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum
 or a product within a product is retained. No commutation, numerical evaluation,
-or identity removal is done by the matching process. Repeated rewrites remain
-separate steps, and a rewrite counts toward its earliest unused matching step. There
-are no saved selection paths or occurrence identities in a minimal exercise.
+or identity removal is done by the matching process. Each card is a separate
+step in the recorded sequence, including repeated rewrites. Any selection
+with the structure of the highlighted card can be used.
 
 Completion requires using each recorded numerical rewrite and matching the goal's
 expression tree. A confetti
 celebration occurs once the final transformation settles; reduced-motion
-preferences use a quiet version. Undo restores the expression and which
-rewrites count as used. Reset restores the original start
+preferences use a quiet version. Undo restores the expression and its remaining
+cards. Reset restores the original start
 and rewrite sequence. Pan and zoom are independent of mathematical Undo.
 
 SHARING AND OPENING EXERCISES
@@ -131,8 +130,8 @@ timers. Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 
-Both notation styles pan and zoom together, and conventional expressions do
-not wrap. The palette starts at the lower right and can be resized from either
+Exploded expressions and rewrite cards pan and zoom together. The palette
+starts at the lower right and can be resized from either
 top corner. Its permanent top row contains Zoom In, Zoom Out, Reset View, Undo,
 and the menu for run and file actions. The remaining
 rows contain contextual actions or the Expression Builder. Before selection,

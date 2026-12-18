@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-tool.js'), 'utf8');
-const scope = vm.createContext({ window: {}, buildingStartingExpression: false, usedNumericalRewrites: new Set(),
+const scope = vm.createContext({ window: {}, buildingStartingExpression: false, numericalRewriteIndex: 0,
   uiState: { stage: 'idle' }, prescribedRewritesEnabled: true });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 function load(name) {
@@ -17,8 +17,8 @@ for (const name of ['textToExpression', 'findMatchingCloseParen', 'isWrappedBySi
   'exactRationalsAreEqual', 'numericalRewriteNodesHaveSameStructure', 'isValueNode', 'isInvNode',
   'makeSumFromTerms', 'makeProductFromFactors', 'isAlwaysZeroExpression', 'hasKnownZeroDivisor',
   'getRecordedInsertionTool', 'isValidRecordedRewrite', 'clonePlainData', 'makeMinimalPlaybackLevel',
-  'isMinimalPlaybackComplete', 'getPrescribedNumericalRewriteChoices', 'getPlaybackRewriteChoices',
-  'getMatchingPlaybackRewrites', 'recordedInsertionTool', 'makePrescribedNumericalGuide', 'canNumericalRewrite']) load(name);
+  'isMinimalPlaybackComplete', 'getPrescribedNumericalRewriteChoices', 'getMatchingPlaybackRewrite',
+  'recordedInsertionTool', 'makePrescribedNumericalGuide', 'canNumericalRewrite']) load(name);
 scope.ExplodedAlgebraRenderer = scope.window.ExplodedAlgebraRenderer;
 scope.BUILDER_VARIABLES = ['x', 'y', 'z'];
 const data = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
@@ -27,9 +27,9 @@ scope.getCurrentLevel = () => level;
 scope.prescribedGuide = scope.makePrescribedNumericalGuide(level);
 scope.expressionRoot = scope.textToExpression(data.g);
 assert.equal(scope.isMinimalPlaybackComplete(), false, 'Goal alone cannot skip required numerical steps');
-scope.usedNumericalRewrites = new Set([1]);
+scope.numericalRewriteIndex = 1;
 assert.equal(scope.isMinimalPlaybackComplete(), false);
-scope.usedNumericalRewrites.add(0);
+scope.numericalRewriteIndex = 2;
 assert.equal(scope.isMinimalPlaybackComplete(), true);
 scope.expressionRoot = scope.textToExpression('((6)+(6))');
 assert.equal(scope.isMinimalPlaybackComplete(), false, 'Numerical equivalence alone is not the target form');
@@ -37,7 +37,7 @@ scope.expressionRoot = scope.textToExpression(data.g);
 scope.buildingStartingExpression = true;
 assert.equal(scope.isMinimalPlaybackComplete(), false, 'Building cannot complete the exercise');
 scope.buildingStartingExpression = false;
-scope.usedNumericalRewrites.clear();
+scope.numericalRewriteIndex = 0;
 scope.cloneSelectedRangeNode = () => null;
 assert.equal(scope.canNumericalRewrite(), false, 'Applying a numerical rewrite requires a selection');
 assert.equal(scope.getPrescribedNumericalRewriteChoices().length, 0);

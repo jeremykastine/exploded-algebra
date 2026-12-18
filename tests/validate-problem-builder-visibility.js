@@ -89,15 +89,13 @@ function checkImportAndExport() {
     "canNumericalRewrite", "makePrescribedNumericalGuide", "numericalRewriteNodesHaveSameStructure",
     "normalizeCloneForMatching", "isValueNode", "isInvNode", "makeSumFromTerms", "makeProductFromFactors",
     "isAlwaysZeroExpression", "hasKnownZeroDivisor", "getRecordedInsertionTool", "isValidRecordedRewrite",
-    "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrites", "getPlaybackRewriteChoices",
+    "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrite",
     "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
     "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed"
   ];
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);
   scope.captureGuidedUndoPoint = () => null;
   scope.rememberGuidedUndoPoint = () => {};
-  scope.renderToolArea = () => {};
-  scope.drawExpression = () => {};
   scope.isNumericalRewriteTool = tool => tool === "numericalRewrite";
 
   const initial = "((x)+(2)+(4))";
@@ -144,7 +142,7 @@ function checkImportAndExport() {
   scope.exported = { playbackData: data };
   scope.prescribedGuide = vm.runInContext("makePrescribedNumericalGuide(exported)", scope);
   assert.equal(scope.prescribedGuide.rewrites.length, 2);
-  scope.usedNumericalRewrites = new Set();
+  scope.numericalRewriteIndex = 0;
   scope.buildingStartingExpression = false;
   scope.getCurrentDemoStep = () => null;
   scope.isDemoModeActive = () => false;
@@ -153,7 +151,7 @@ function checkImportAndExport() {
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((2)+(4))'))", scope)),
     ["((3)*(2))"]);
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((3)*(2))'))", scope)),
-    ["((1)+(5))"], "Later matching rewrites are available");
+    [], "Later matching rewrites wait for their turn");
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((4)+(2))'))", scope)), [],
     "Recorded operand order matters");
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('(6)'))", scope)), [],
@@ -172,22 +170,17 @@ function checkImportAndExport() {
     events.push("finish");
   };
   vm.runInContext("activateTool('numericalEquivalence')", scope);
-  assert.equal(scope.uiState.stage, "numericalChoices");
-  assert.deepEqual(events, [], "Opening a single-choice menu has no mathematical effect");
-  scope.applyPrescribedNumericalRewrite("((3)*(2))");
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
-  assert.deepEqual([...scope.usedNumericalRewrites], [0]);
+  assert.equal(scope.numericalRewriteIndex, 1);
   assert.equal(scope.solutionRecorder.actions.at(-1).numericalRewrite.to, "((3)*(2))");
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  scope.applyPrescribedNumericalRewrite("((3)*(2))");
-  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
-  assert.deepEqual([...scope.usedNumericalRewrites], [0], "Reusing a rewrite does not add a checkpoint");
+  assert.deepEqual(events.splice(0), [], "A used rewrite cannot be repeated ahead of the next card");
+  assert.equal(scope.numericalRewriteIndex, 1);
   selected = "((3)*(2))";
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  scope.applyPrescribedNumericalRewrite("((1)+(5))");
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((1)+(5))", "finish"]);
-  assert.deepEqual([...scope.usedNumericalRewrites], [0, 1]);
-  assert.deepEqual(Array.from(scope.getPrescribedNumericalRewriteChoices()), ["((1)+(5))"]);
+  assert.equal(scope.numericalRewriteIndex, 2);
+  assert.deepEqual(Array.from(scope.getPrescribedNumericalRewriteChoices()), []);
   const repeated = { playbackData: { r: [data.r[0], data.r[0], data.r[1]] } };
   scope.repeated = repeated;
   assert.equal(vm.runInContext("makePrescribedNumericalGuide(repeated).rewrites.length", scope), 3,

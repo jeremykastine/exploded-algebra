@@ -85,9 +85,8 @@ for (const corner of ["se", "sw"]) {
     assert(!playerHtml.includes(`data-palette-resize="${corner}"`), `The controls palette must not retain its ${corner} resize handle`);
 }
 assert(
-    !playerHtml.includes('id="workspaceCurrentNotation"') &&
-        /\.workspace-conventional-expression \{[^}]*white-space: pre;/.test(playerHtml),
-    "The single-line conventional notation must preserve operator spacing"
+    !playerHtml.includes('id="workspaceCurrentNotation"') && !playerHtml.includes(".workspace-conventional-expression"),
+    "The workspace must omit the conventional notation boxes"
 );
 assert(!playerHtml.includes('id="topPanelResizeHandle"'), "The removed conventional box must not retain a resize handle");
 assert(/\.left-panel,[\s\S]*?\.top-panel-resize-handle \{ display: none !important; \}/.test(playerHtml), "The former conventional history box must remain absent");
@@ -230,8 +229,8 @@ assert(playerJs.includes('selection.node.type === "prod"') && playerJs.includes(
 assert(!playerJs.includes("getNumericalRewriteProfile") &&
     !playerJs.includes("getNumericalRestrictionsTreeHtml"), "The player must omit the former permission matrix");
 assert(playerJs.includes('function resolveContextualNumericalRewriteAction()') &&
-    playerJs.includes("getPrescribedNumericalRewriteChoices"),
-    "Numerical Manipulation must surface recorded choices in prescribed mode");
+    playerJs.includes("prescribedGuide?.rewrites[numericalRewriteIndex]"),
+    "Numerical Manipulation must follow the next recorded rewrite in playback");
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));

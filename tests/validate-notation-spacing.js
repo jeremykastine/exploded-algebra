@@ -74,10 +74,10 @@ assert.equal(redraws, 2, "Settings still apply without local storage");
 assert.equal(scope.expressionToCodeMarkup(preview), codeBefore);
 assert.equal(scope.expressionToCompactText(preview), compactBefore);
 assert(!/expressionTo(?:CodeMarkup|CompactText)\([^;]*notationSpacingPreference/.test(source),
-    "Workspace conventional notation uses fixed spacing");
+    "Conventional text rendering uses fixed spacing");
 assert(source.includes('"explodedAlgebraOperationSpacingV1"'), "Ignore old conventional spacing preferences");
 assert(html.includes('data-workspace-action="notationSpacing"'));
 assert(html.includes('Exploded Operation Spacing'));
-assert(/\.workspace-conventional-expression\s*\{[^}]*color: #777;/.test(html));
+assert(!html.includes(".workspace-conventional-expression"));
 assert(!html.includes(".workspace-code-group {"), "Workspace expressions have no group highlight styling");
 console.log("Exploded plus/times spacing changes independent axes, preserves conventional notation, and persists including zero.");
