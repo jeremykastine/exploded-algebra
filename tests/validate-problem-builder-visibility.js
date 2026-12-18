@@ -96,6 +96,8 @@ function checkImportAndExport() {
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);
   scope.captureGuidedUndoPoint = () => null;
   scope.rememberGuidedUndoPoint = () => {};
+  scope.renderToolArea = () => {};
+  scope.drawExpression = () => {};
   scope.isNumericalRewriteTool = tool => tool === "numericalRewrite";
 
   const initial = "((x)+(2)+(4))";
@@ -165,16 +167,24 @@ function checkImportAndExport() {
   scope.solutionRecorder = { actions: [] };
   scope.recordActionForSolution = (action, value) => scope.solutionRecorder.actions.push({ action, value });
   scope.replaceSelectedRange = replacement => events.push(scope.expressionToFullyParenthesizedText(replacement));
-  scope.finishOperation = () => events.push("finish");
+  scope.finishOperation = () => {
+    scope.uiState.stage = "idle";
+    events.push("finish");
+  };
   vm.runInContext("activateTool('numericalEquivalence')", scope);
+  assert.equal(scope.uiState.stage, "numericalChoices");
+  assert.deepEqual(events, [], "Opening a single-choice menu has no mathematical effect");
+  scope.applyPrescribedNumericalRewrite("((3)*(2))");
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
   assert.deepEqual([...scope.usedNumericalRewrites], [0]);
   assert.equal(scope.solutionRecorder.actions.at(-1).numericalRewrite.to, "((3)*(2))");
   vm.runInContext("activateTool('numericalRewrite')", scope);
+  scope.applyPrescribedNumericalRewrite("((3)*(2))");
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
   assert.deepEqual([...scope.usedNumericalRewrites], [0], "Reusing a rewrite does not add a checkpoint");
   selected = "((3)*(2))";
   vm.runInContext("activateTool('numericalRewrite')", scope);
+  scope.applyPrescribedNumericalRewrite("((1)+(5))");
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((1)+(5))", "finish"]);
   assert.deepEqual([...scope.usedNumericalRewrites], [0, 1]);
   assert.deepEqual(Array.from(scope.getPrescribedNumericalRewriteChoices()), ["((1)+(5))"]);

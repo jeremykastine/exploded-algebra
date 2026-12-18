@@ -8,7 +8,6 @@ const codec = require('../moves-codec');
 const root = path.resolve(__dirname, '..');
 const url = pathToFileURL(path.join(root, 'exploded-algebra.html')).href;
 const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf8');
-assert(source.includes('setInterval(fillWorkspaceRewriteCards, 100)'));
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.testEA = {
             get state() { return { text: expressionRoot && expressionToFullyParenthesizedText(expressionRoot),
@@ -20,11 +19,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 selectWorkspaceTarget({ node, firstPart, lastPart });
             },
             getChoices: getPrescribedNumericalRewriteChoices,
-            get rewriteWeights() {
-                return displayedPlayback.items.map((item, index, items) =>
-                    item.weightLimit - (items[index - 1]?.weightLimit || 0));
-            },
-            fillCards: fillWorkspaceRewriteCards,
             performBuilderAction, activateTool, undoExpressionStep, getCurrentMoveHistory,
             getAnimation: () => uiState.distributionAnimation,
             restart: () => loadLevel(currentLevelIndex, buildFirstEnabled),
@@ -49,20 +43,29 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         const select = (p, first = 0, last = first) => page.evaluate(([p, f, l]) => testEA.select(p, f, l), [p, first, last]);
         const state = () => page.evaluate(() => testEA.state);
-        const numerical = () => page.locator('[data-contextual-numerical-rewrite]').click();
+        const openNumerical = () => page.locator('[data-contextual-numerical-rewrite]').click();
+        const choices = page.locator('[data-action="chooseNumericalRewrite"]');
+        const recordedRewrites = page.locator('.recorded-rewrite-list li');
+        const rewriteList = page.locator('.numerical-rewrite-menu-list');
+        const back = () => page.getByRole('button', { name: 'Back', exact: true }).click();
+        const listScrolls = () => rewriteList.evaluate(list => list.scrollHeight > list.clientHeight &&
+            getComputedStyle(list).overflowY === 'auto');
+        const numerical = async () => {
+            const before = await state();
+            await openNumerical();
+            assert.equal((await state()).stage, 'numericalChoices');
+            assert.equal((await state()).text, before.text, 'Opening the menu leaves the selection unchanged');
+            assert.deepEqual((await state()).used, before.used);
+            assert.equal(await choices.count(), 1);
+            assert.equal(await listScrolls(), false);
+            await choices.click();
+        };
         const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle');
         const distribution = { s: '((2)*((3)+(x)))', r: [['((2)*(3))', '(6)']], g: '(((2)*(x))+(6))' };
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
         assert.equal(await page.locator('.demo-selection-outline, .demo-highlight').count(), 0);
         const workspace = page.locator('#expressionWorkspaceSvg');
-        const rewrites = page.locator('#workspaceRewriteBackground');
-        const rewriteCards = rewrites.locator('.workspace-rewrite-card');
-        const rewriteWeights = () => page.evaluate(() => testEA.rewriteWeights);
-        const cardsIntersectViewport = () => rewriteCards.evaluateAll(cards => cards.every(card => {
-            const rect = card.getBoundingClientRect();
-            return rect.left < innerWidth && rect.top < innerHeight && rect.right > 0 && rect.bottom > 0;
-        }));
         const originalNotation = workspace.locator('[data-workspace-notation="original"]');
         const currentNotation = workspace.locator('[data-workspace-notation="current"]');
         const goalNotation = workspace.locator('[data-workspace-notation="goal"]');
@@ -95,63 +98,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(conventional.y > 40 && conventional.y < 80);
         assert(originalPicture.y + originalPicture.height < 0 && original.y + original.height < 0);
         assert(goal.y > 800 && goalPicture.y > 800);
-        assert.equal(await rewrites.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
-
-        await rewriteCards.first().waitFor({ state: 'attached' });
-        const firstCard = await rewriteCards.first().elementHandle();
-        const cardParts = await firstCard.evaluate(card => Array.from(card.children, part =>
-            part.textContent.trim().replace(/\s+/g, '')));
-        assert.deepEqual(cardParts, ['2*3', '↓', '6']);
-        const baseFont = await workspace.locator(':scope > text').first().evaluate(text =>
-            parseFloat(getComputedStyle(text).fontSize));
-        const cardStyle = await firstCard.evaluate(card => {
-            const animation = card.getAnimations()[0];
-            animation.pause();
-            animation.currentTime = 0;
-            const style = getComputedStyle(card);
-            return { opacity: Number(style.opacity), text: style.color, background: style.backgroundColor,
-                font: parseFloat(style.fontSize), duration: animation.effect.getTiming().duration };
-        });
-        const { background: cardColor, ...style } = cardStyle;
-        assert.deepEqual(style, { opacity: 0, text: 'rgb(255, 255, 255)',
-            font: baseFont, duration: 6000 });
-        const colorChannels = cardColor.match(/\d+/g).map(Number);
-        assert(Math.min(...colorChannels) >= 128 && Math.max(...colorChannels) > Math.min(...colorChannels));
-        const initialCardBox = await firstCard.boundingBox();
-        const opacitySamples = await firstCard.evaluate(card => {
-            const animation = card.getAnimations()[0];
-            return [1500, 3000, 4500].map(time => {
-                animation.currentTime = time;
-                return Number(getComputedStyle(card).opacity);
-            });
-        });
-        assert.deepEqual(opacitySamples, [0.5, 1, 0.5]);
-        assert.deepEqual(await firstCard.boundingBox(), initialCardBox);
-        assert(await cardsIntersectViewport());
-        const overlappingCards = await page.evaluate(() => {
-            const background = document.querySelector('#workspaceRewriteBackground');
-            const count = background.children.length;
-            const savedRandom = Math.random;
-            let draw = 0;
-            Math.random = () => {
-                const index = draw++;
-                return index === 3 ? 0.1 : index === 7 ? 0.65 : 0.999999;
-            };
-            try {
-                testEA.fillCards();
-                testEA.fillCards();
-                return [...background.children].slice(count)
-                    .map(card => ({ bounds: card.getBoundingClientRect().toJSON(), color: card.style.backgroundColor }));
-            } finally {
-                Math.random = savedRandom;
-            }
-        });
-        assert.equal(overlappingCards.length, 2);
-        assert.deepEqual(overlappingCards[0].bounds, overlappingCards[1].bounds, 'Two cards can share the same position');
-        assert.notEqual(overlappingCards[0].color, overlappingCards[1].color);
-        assert(overlappingCards[0].bounds.right > 1100 && overlappingCards[0].bounds.bottom > 800,
-            'A card can extend past two screen edges');
-        assert(await cardsIntersectViewport());
+        assert.equal(await page.locator('#workspaceRewriteBackground, .workspace-rewrite-card').count(), 0);
 
         const drag = async (x, y, dx, dy) => {
             await page.mouse.move(x, y);
@@ -164,16 +111,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             close(box.x - initialBoxes[index].x, 40);
             close(box.y - initialBoxes[index].y, 25);
         });
-        assert.deepEqual(await firstCard.boundingBox(), initialCardBox);
         await page.locator('[data-workspace-action=zoomIn]').click();
         (await cellBoxes()).forEach((box, index) => assert(box.width > initialBoxes[index].width));
-        assert.deepEqual(await firstCard.boundingBox(), initialCardBox);
-        assert.equal(await firstCard.evaluate(card => parseFloat(getComputedStyle(card).fontSize)), baseFont);
-        await page.waitForFunction(font => [...document.querySelectorAll('.workspace-rewrite-card')]
-            .some(card => parseFloat(card.style.fontSize) > font), baseFont);
-        await firstCard.evaluate(card => card.getAnimations()[0].finish());
-        await page.waitForFunction(card => !card.isConnected, firstCard);
-        assert(await cardsIntersectViewport());
         await resetView();
 
         const panVertically = async offset => {
@@ -233,7 +172,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(loweredMenu.y > raisedToggle.y + raisedToggle.height, 'The menu opens below a toolbar near the top');
         await page.keyboard.press('Escape');
         await dragCorner('ne', 0, -raisePalette);
-        const unusedWeight = (await rewriteWeights())[0];
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
@@ -250,7 +188,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0], 0, 1); await numerical();
         assert.equal((await state()).index, 1);
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
-        assert((await rewriteWeights())[0] > 0 && (await rewriteWeights())[0] < unusedWeight);
         assert.match(await originalNotation.textContent(), /2\*\( 3 \+ x \)/);
         assert.equal(await currentNotation.textContent(), '6 + 2*x');
         assert.equal(await goalNotation.isVisible(), true);
@@ -266,7 +203,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (let i = 0; i < 8 && (await state()).index; i++) await page.evaluate(() => testEA.undoExpressionStep());
         assert.equal((await state()).index, 0);
         assert.equal((await state()).celebrated, false);
-        assert.equal((await rewriteWeights())[0], unusedWeight);
         // The exploded expression remains selectable in the working view.
         const expanded = '(((2)*(2))+(1))';
         await open({ s: '(5)', r: [['(5)', expanded]], g: expanded });
@@ -284,14 +220,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Later recorded rewrites can be used first, and undo restores the exact set of used steps.
         await open({ s: '((2)+(3)+(4)+(5))',
             r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)'], ['((5)+(9))', '(14)']], g: '(14)' });
-        const weights = await rewriteWeights();
-        assert(weights[0] > weights[1] && weights[1] > weights[2] && weights[2] > 0);
         await select([], 2, 3); await numerical();
         assert.deepEqual((await state()).used, [1]);
-        assert.equal((await rewriteWeights())[1], 1);
         await page.evaluate(() => testEA.undoExpressionStep());
         assert.deepEqual((await state()).used, []);
-        assert.deepEqual(await rewriteWeights(), weights);
         await numerical();
         await select([], 0, 1); await numerical();
         assert.deepEqual((await state()).used, [1, 0]);
@@ -313,14 +245,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, true);
         // Goal-only exercises still require a structural transformation.
         await open({ s: '((x)+(2))', r: [], g: '((2)+(x))' });
-        assert.equal(await rewrites.isVisible(), false);
+        await select([0]);
+        await openNumerical();
+        assert.equal(await page.getByRole('group', { name: 'No recorded rewrites' }).isVisible(), true);
+        await back();
+        await page.mouse.click(30, 450);
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('commuteTerms')); await settled();
         assert.equal((await state()).complete, true);
         // Optional initial construction is free of guided clicks and matches the start.
         await open(repeated, true);
         assert.equal((await state()).building, true);
         assert.match(await originalNotation.textContent(), /Starting expression/);
-        assert.equal((await rewriteWeights()).length, 2);
         assert.equal(await goalNotation.isVisible(), true);
         await page.evaluate(() => {
             testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('pendingOperation', 'sum');
@@ -456,19 +391,25 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual((await state()).data, insertionData, 'Legacy selections and expression states recover the insertion pairs');
         await open(insertionData);
         await select([0]);
-        await numerical();
+        await openNumerical();
         assert.equal((await state()).stage, 'numericalChoices', 'Multiple matches offer a choice without opening the builder');
-        const choices = page.locator('[data-action="chooseNumericalRewrite"]');
         assert.equal(await choices.count(), 2);
-        await choices.first().click();
+        await back();
+        await page.locator('[data-contextual-rule-pair="additive-inverse"]').click();
+        assert.equal(await choices.count(), 1, 'The insertion rule filters the matching rewrites');
+        assert.equal((await choices.textContent()).trim(), 'x - x');
+        await choices.click();
         assert.deepEqual((await state()).used, [0]);
         for (const [i, { path, button }] of insertions.entries()) {
             if (i === 0) continue;
             await select(path);
             await page.locator(`[data-contextual-rule-pair="${button}"]`).click();
+            assert.equal((await state()).stage, 'numericalChoices');
+            assert.equal((await state()).index, i);
+            assert.equal(await choices.count(), 1);
+            await choices.click();
             assert.equal((await state()).stage, 'idle');
             assert.equal((await state()).index, i + 1);
-            assert.equal((await rewriteWeights()).length, insertions.length);
         }
         assert.equal((await state()).complete, true);
         // Reset interrupts pending animation; later frames must not mutate the reset expression.
@@ -483,14 +424,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         assert.equal(await page.evaluate(() => testEA.getAnimation() === undefined || testEA.getAnimation() === null), true);
         await settled();
-        // A phone pinch scales the workspace while placed cards keep their size and position.
+        // The phone still supports pinching the playback workspace.
         await page.setViewportSize({ width: 390, height: 844 });
         await open(distribution);
-        await rewriteCards.first().waitFor({ state: 'attached' });
-        const mobileCard = await rewriteCards.first().elementHandle();
-        const mobileBox = await mobileCard.boundingBox();
-        const mobileFont = await mobileCard.evaluate(card => parseFloat(card.style.fontSize));
-
         const beforePinch = await cellBoxes();
         const touch = await page.context().newCDPSession(page);
         await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
@@ -505,24 +441,47 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(box.width > beforePinch[index].width * 1.5, 'Every cell scales with the same pinch gesture');
         });
 
-        assert.deepEqual(await mobileCard.boundingBox(), mobileBox);
-        assert.equal(await mobileCard.evaluate(card => parseFloat(card.style.fontSize)), mobileFont);
-        await page.setViewportSize({ width: 300, height: 540 });
-        await page.waitForFunction(() => [...document.querySelectorAll('.workspace-rewrite-card')].every(card => {
-            const rect = card.getBoundingClientRect();
-            return rect.left < innerWidth && rect.top < innerHeight && rect.right > 0 && rect.bottom > 0;
-        }));
-        assert(await cardsIntersectViewport());
+        // The read-only list includes the whole recording, even for a nonnumeric selection.
+        const catalog = Array.from({ length: 12 }, (_, i) => [`((${i + 2})+(3))`, `(${i + 5})`]);
+        await open({ s: '((0)+(1)+(x))', r: catalog, g: '((0)+(1)+(x))' });
+        await select([2]);
+        await openNumerical();
+        assert.equal(await choices.count(), 0);
+        assert.equal(await recordedRewrites.count(), catalog.length);
+        const backButtonBox = await page.getByRole('button', { name: 'Back', exact: true }).boundingBox();
+        const paletteBox = await palette.boundingBox();
+        assert(backButtonBox.x + backButtonBox.width < paletteBox.x + paletteBox.width);
+        assert.match(await recordedRewrites.first().textContent(), /2 \+ 3 → 5/);
+        assert.match(await recordedRewrites.last().textContent(), /13 \+ 3 → 16/);
+        assert.equal(await recordedRewrites.first().evaluate(row => getComputedStyle(row).color), 'rgb(115, 115, 115)');
+        assert(await listScrolls());
+        await recordedRewrites.last().scrollIntoViewIfNeeded();
+        assert(await rewriteList.evaluate(list => list.scrollTop > 0));
+        await page.keyboard.press('Escape');
+        assert.equal((await state()).stage, 'idle');
+        assert.equal(await page.locator('[data-contextual-numerical-rewrite]').count(), 1);
 
-        const operand = '1' + '0'.repeat(32);
-        const total = '2' + '0'.repeat(32);
-        const sum = `((${operand})+(${operand}))`;
-        await open({ s: sum, r: [[sum, `(${total})`]], g: `(${total})` });
-        await rewriteCards.first().waitFor({ state: 'attached' });
-        assert((await rewriteCards.first().boundingBox()).width > 300, 'Wide cards can appear on a narrow screen');
-        assert(await cardsIntersectViewport());
-        assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
+        for (const [path, pair] of [[0, 'additive-inverse'], [0, 'zero-product'], [1, 'multiplicative-inverse']]) {
+            await page.mouse.click(30, 400);
+            await select([path]);
+            await page.locator(`[data-contextual-rule-pair="${pair}"]`).click();
+            assert.equal(await choices.count(), 0);
+            assert.equal(await recordedRewrites.count(), catalog.length);
+            assert(await listScrolls());
+            await back();
+        }
+
+        // A long list of matching options can scroll to a replacement at the bottom.
+        const replacements = Array.from({ length: 12 }, (_, i) => ['(20)', `((${i + 1})+(${19 - i}))`]);
+        await open({ s: '(20)', r: replacements, g: replacements.at(-1)[1] });
+        await select([]);
+        await openNumerical();
+        assert.equal(await choices.count(), replacements.length);
+        assert.equal(await recordedRewrites.count(), 0);
+        assert(await listScrolls());
+        await choices.last().click();
+        assert.deepEqual((await state()).used, [11]);
         assert.deepEqual(errors, []);
-        console.log('Browser playback: playback timeline, fading cards with fixed size and bounds, weighted reusable substitutions, Undo, legacy recordings, distribution and factoring passed.');
+        console.log('Browser playback: playback timeline, scrollable rewrite menus, filtered insertion choices, Undo, legacy recordings, distribution and factoring passed.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

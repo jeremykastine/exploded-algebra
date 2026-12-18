@@ -17,21 +17,13 @@ the original in both notations, or below them to see the goal in both
 notations. Arrows connect the three positions. Reset View returns to the
 working expressions.
 
-Recorded numerical substitutions appear every 100 milliseconds on cards
-with random light colors and white text. Each card has a random center within
-the visible workspace and can overlap other cards or extend past the screen
-edges. It stacks the original expression, a down arrow, and the replacement.
-Each card fades in for three seconds and then fades out for three seconds
-while holding its position and initial font size. Earlier unused substitutions
-are more likely to appear. Used substitutions can appear and be applied again.
-Play can use matching substitutions in any order.
-Select a part of the expression and press 123 to apply a saved replacement.
-When several replacements match, the palette lets you choose one.
-Introducing A - A from 0, A * inverse(A) from 1,
-or a zero product from 0 also uses the saved replacement. Each of those steps
-can use 123 or its matching property button. The optional starting-expression
-setup can still use the builder. During transformations the recorded replacement
-is applied directly.
+Select a part of the expression and press 123 to see its recorded replacements.
+Choose a replacement to apply it. If none match, the palette shows the full
+recorded rewrite list in gray. The menu scrolls when its contents exceed the
+available space. Introducing A - A from 0, A * inverse(A) from 1, or a zero
+product from 0 also opens the menu and filters the choices to that rule.
+Matching rewrites can be applied in any order and used again. The optional
+starting-expression setup can still use the builder.
 
 Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum

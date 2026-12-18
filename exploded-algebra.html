@@ -3996,37 +3996,6 @@
             stroke-linejoin: round;
             pointer-events: none;
         }
-        .workspace-rewrite-background {
-            position: absolute;
-            inset: 0;
-            overflow: hidden;
-            pointer-events: none;
-        }
-        .workspace-rewrite-card {
-            position: absolute;
-            transform: translate(-50%, -50%);
-            display: grid;
-            justify-items: center;
-            gap: 4px;
-            width: max-content;
-            padding: 10px 14px;
-            border-radius: 6px;
-            background: #aaa;
-            color: white;
-            text-align: center;
-            white-space: pre;
-            font-family: Verdana, Arial, Helvetica, sans-serif;
-            line-height: 1.2;
-        }
-        .workspace-rewrite-card-arrow { line-height: 1; }
-        .workspace-rewrite-card .katex { font-size: 1em; }
-        .workspace-rewrite-card-fading {
-            animation: workspace-rewrite-fade 6s linear forwards;
-        }
-        @keyframes workspace-rewrite-fade {
-            0%, 100% { opacity: 0; }
-            50% { opacity: 1; }
-        }
         .workspace-expression-label {
             margin-inline-end: 0.25em;
             color: inherit;
@@ -4147,7 +4116,31 @@
             min-width: 0;
             min-height: 0;
             padding: 0.5rem;
+            overflow: hidden;
+        }
+        .numerical-rewrite-menu-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        .numerical-rewrite-menu-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            min-height: 0;
             overflow: auto;
+            overscroll-behavior: contain;
+        }
+        .recorded-rewrite-list {
+            padding: 0;
+            margin: 0;
+            list-style: none;
+            color: #737373;
+        }
+        .recorded-rewrite-list li {
+            padding: 0.4rem 0.25rem;
+            overflow-wrap: anywhere;
         }
         .numerical-rewrite-choices p { margin: 0; }
         .bottom-controls-panel .numerical-rewrite-choices button {
@@ -4158,6 +4151,10 @@
             border: 1px solid #999;
             border-radius: 0.25rem;
             overflow-wrap: anywhere;
+        }
+        .bottom-controls-panel .numerical-rewrite-menu-header button {
+            width: auto;
+            padding-inline: 0.75rem;
         }
         .palette-content .workspace-toolbar-label,
         .palette-content .workspace-setting-name,
@@ -4333,7 +4330,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T21:54:38-05:00">12/17/26, 9:54 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T23:06:59-05:00">12/17/26, 11:06 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4413,7 +4410,6 @@
                 </div>
             </div>
             <div id="svgContainer" class="right-svg-wrap">
-                <div id="workspaceRewriteBackground" class="workspace-rewrite-background" role="region" aria-label="Recorded numerical substitutions" hidden></div>
                 <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
@@ -4473,7 +4469,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-card-fades"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-rewrite-menus"></script>
 
 </body>
 </html>
