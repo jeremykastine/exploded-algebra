@@ -117,7 +117,8 @@ numberings must remain stable for migration. New exports always use version 3.
 DISTRIBUTION ANIMATION
 
 Both left and right distribution use the same staged animation. Factor and
-term colors fade in first. If more vertical space is needed, the terms spread
+term colors fade in first as the multiplication bars fit to the outside factors.
+If more vertical space is needed, the terms spread
 into their future product rows. Each highlight follows the convex hull of its
 group's visible parts. The outside factors share a highlight that includes their
 multiplication signs and bars, including the separator next to the sum or term.
@@ -132,9 +133,9 @@ WORKSPACE AND EXPRESSION ENTRY
 
 Exploded expressions and rewrite cards pan and zoom together. The palette
 starts at the lower right and can be resized from either
-top corner. Its permanent top row contains Zoom In, Zoom Out, Reset View, Undo,
-and the menu for run and file actions. The remaining
-rows contain contextual actions or the Expression Builder. Before selection,
+top corner. Its bottom row contains Zoom In, Zoom Out, Reset View, Undo,
+and the menu for run and file actions. The rows above contain contextual
+actions or the Expression Builder. Before selection,
 actions remain visible but inactive.
 
 Tap a value, inverse header or separator to select; tap other parts to extend

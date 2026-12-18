@@ -2798,18 +2798,18 @@
             grid-template-rows: repeat(4, minmax(0, 1fr));
             grid-auto-flow: row;
         }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 3; }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 3; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="double-inverse"] { grid-column: 2; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="zero-product"] { grid-column: 3; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-identity"] { grid-column: 4; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-inverse"] { grid-column: 5; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-identity"] { grid-column: 6; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="inverse"] { grid-column: 1; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-left"] { grid-column: 2 / span 2; grid-row: 4; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-right"] { grid-column: 4 / span 2; grid-row: 4; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 1 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="double-inverse"] { grid-column: 2; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="zero-product"] { grid-column: 3; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-identity"] { grid-column: 4; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-inverse"] { grid-column: 5; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-identity"] { grid-column: 6; grid-row: 3 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="inverse"] { grid-column: 1; grid-row: 1 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-left"] { grid-column: 2 / span 2; grid-row: 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-right"] { grid-column: 4 / span 2; grid-row: 2; }
         .main-action-panel .intent-category-actions > button {
             position: relative;
             z-index: 1;
@@ -2854,9 +2854,9 @@
             stroke-width: 2.6;
             vector-effect: non-scaling-stroke;
         }
-        .main-action-panel [data-branch-pair="left"] { grid-column: 2 / span 2; grid-row: 4; }
-        .main-action-panel [data-branch-pair="right"] { grid-column: 4 / span 2; grid-row: 4; }
-        .main-action-panel [data-branch-pair="inverse"] { grid-column: 1; grid-row: 3 / span 2; }
+        .main-action-panel [data-branch-pair="left"] { grid-column: 2 / span 2; grid-row: 2; }
+        .main-action-panel [data-branch-pair="right"] { grid-column: 4 / span 2; grid-row: 2; }
+        .main-action-panel [data-branch-pair="inverse"] { grid-column: 1; grid-row: 1 / span 2; }
         .main-action-panel .reverse-pair-overlay {
             z-index: 3;
             align-self: stretch;
@@ -2875,12 +2875,12 @@
             stroke-linejoin: round;
             vector-effect: non-scaling-stroke;
         }
-        .main-action-panel [data-reverse-pair="zero-product"] { grid-column: 3; grid-row: 1 / span 2; }
-        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 2; grid-row: 1 / span 2; }
-        .main-action-panel [data-reverse-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 1 / span 2; }
-        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 4; grid-row: 1 / span 2; }
-        .main-action-panel [data-reverse-pair="additive-inverse"] { grid-column: 5; grid-row: 1 / span 2; }
-        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 6; grid-row: 1 / span 2; }
+        .main-action-panel [data-reverse-pair="zero-product"] { grid-column: 3; grid-row: 3 / span 2; }
+        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 2; grid-row: 3 / span 2; }
+        .main-action-panel [data-reverse-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 3 / span 2; }
+        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 4; grid-row: 3 / span 2; }
+        .main-action-panel [data-reverse-pair="additive-inverse"] { grid-column: 5; grid-row: 3 / span 2; }
+        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 6; grid-row: 3 / span 2; }
         .main-action-panel .post-selection-grid-overlay {
             z-index: 5;
             grid-column: 1 / -1;
@@ -4085,12 +4085,12 @@
             margin: 0;
         }
         .palette-content > .quadrant-tools {
-            grid-row: 1 !important;
+            grid-row: 5 !important;
             display: grid !important;
         }
         .palette-content > .main-action-panel,
         .palette-content > .builder-keypad-panel {
-            grid-row: 2 / -1 !important;
+            grid-row: 1 / 5 !important;
         }
         .palette-content > .quadrant-tools > .workspace-toolbar,
         .palette-content > .main-action-panel > .panel-tool-menu,
@@ -4320,13 +4320,38 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-18T12:11:11-05:00">12/18/26, 12:11 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-18T12:22:09-05:00">12/18/26, 12:22 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
         </div>
         <div id="bottomControlsPanel" class="bottom-controls-panel" aria-label="Expression actions">
             <div class="palette-content">
+                <div id="mainActionPanel" class="main-action-panel hidden" role="group" aria-label="Expression actions"></div>
+            <div id="builderKeypadPanel" class="builder-keypad-panel hidden" role="group" aria-label="Expression builder keypad">
+                <div id="builderInputRail" class="builder-input-rail hidden">
+                    <div id="builderVariableRail" class="builder-variable-rail">
+                        <button type="button" id="builderVariableButton" class="builder-variable-button" data-builder-action="value" data-value="x">XYZ</button>
+                        <select id="builderExtraValues" class="builder-extra-value" aria-label="Insert another value" hidden></select>
+                    </div>
+                    <div id="builderDigitRail" class="builder-digit-rail" aria-label="Expression builder digits">
+                        <button type="button" data-builder-action="digit" data-value="9">9</button>
+                        <button type="button" data-builder-action="digit" data-value="8">8</button>
+                        <button type="button" data-builder-action="digit" data-value="7">7</button>
+                        <button type="button" data-builder-action="digit" data-value="6">6</button>
+                        <button type="button" data-builder-action="digit" data-value="5">5</button>
+                        <button type="button" data-builder-action="digit" data-value="4">4</button>
+                        <button type="button" data-builder-action="digit" data-value="3">3</button>
+                        <button type="button" data-builder-action="digit" data-value="2">2</button>
+                        <button type="button" data-builder-action="digit" data-value="1">1</button>
+                        <button type="button" data-builder-action="digit" data-value="0">0</button>
+                    </div>
+                </div>
+                <div id="builderCommandPanel" class="builder-command-panel"></div>
+                <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500"/>
+                </svg>
+            </div>
                 <div class="quadrant-tools">
                     <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Expression workspace tools">
                         <button type="button" data-workspace-action="zoomIn" aria-label="Zoom in">
@@ -4354,35 +4379,10 @@
                             </div>
                         </div>
                         <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <path class="controls-grid-lines" d="M0 100 H600 M100 0 V100 M200 0 V100 M400 0 V100 M500 0 V100"/>
+                            <path class="controls-grid-lines" d="M0 0 H600 M100 0 V100 M200 0 V100 M400 0 V100 M500 0 V100"/>
                         </svg>
                     </div>
                 </div>
-                <div id="mainActionPanel" class="main-action-panel hidden" role="group" aria-label="Expression actions"></div>
-            <div id="builderKeypadPanel" class="builder-keypad-panel hidden" role="group" aria-label="Expression builder keypad">
-                <div id="builderInputRail" class="builder-input-rail hidden">
-                    <div id="builderVariableRail" class="builder-variable-rail">
-                        <button type="button" id="builderVariableButton" class="builder-variable-button" data-builder-action="value" data-value="x">XYZ</button>
-                        <select id="builderExtraValues" class="builder-extra-value" aria-label="Insert another value" hidden></select>
-                    </div>
-                    <div id="builderDigitRail" class="builder-digit-rail" aria-label="Expression builder digits">
-                        <button type="button" data-builder-action="digit" data-value="9">9</button>
-                        <button type="button" data-builder-action="digit" data-value="8">8</button>
-                        <button type="button" data-builder-action="digit" data-value="7">7</button>
-                        <button type="button" data-builder-action="digit" data-value="6">6</button>
-                        <button type="button" data-builder-action="digit" data-value="5">5</button>
-                        <button type="button" data-builder-action="digit" data-value="4">4</button>
-                        <button type="button" data-builder-action="digit" data-value="3">3</button>
-                        <button type="button" data-builder-action="digit" data-value="2">2</button>
-                        <button type="button" data-builder-action="digit" data-value="1">1</button>
-                        <button type="button" data-builder-action="digit" data-value="0">0</button>
-                    </div>
-                </div>
-                <div id="builderCommandPanel" class="builder-command-panel"></div>
-                <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500"/>
-                </svg>
-            </div>
             </div>
             <div class="palette-resize-handle palette-resize-handle-nw" data-palette-resize="nw" role="button" tabindex="0" aria-label="Resize controls palette from top left"></div>
             <div class="palette-resize-handle palette-resize-handle-ne" data-palette-resize="ne" role="button" tabindex="0" aria-label="Resize controls palette from top right"></div>
@@ -4459,7 +4459,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261218-distribution-hulls"></script>
+    <script src="exploded-algebra-tool.js?v=20261218-factor-bars-and-tool-rows"></script>
 
 </body>
 </html>

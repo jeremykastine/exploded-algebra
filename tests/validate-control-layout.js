@@ -64,18 +64,18 @@ assert(
     "All control modes must fill the floating palette's shared footprint"
 );
 assert(
-    playerHtml.indexOf('id="bottomControlsPanel"') < playerHtml.indexOf('class="quadrant-tools"') &&
-        playerHtml.indexOf('class="quadrant-tools"') < playerHtml.indexOf('id="workspaceToolbar"') &&
-        playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('id="mainActionPanel"') &&
+    playerHtml.indexOf('id="bottomControlsPanel"') < playerHtml.indexOf('id="mainActionPanel"') &&
         playerHtml.indexOf('id="mainActionPanel"') < playerHtml.indexOf('id="builderKeypadPanel"') &&
-        playerHtml.indexOf('id="builderKeypadPanel"') < playerHtml.indexOf('data-palette-resize="nw"') &&
+        playerHtml.indexOf('id="builderKeypadPanel"') < playerHtml.indexOf('class="quadrant-tools"') &&
+        playerHtml.indexOf('class="quadrant-tools"') < playerHtml.indexOf('id="workspaceToolbar"') &&
+        playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('data-palette-resize="nw"') &&
         playerHtml.indexOf('data-palette-resize="nw"') < playerHtml.indexOf('id="mainArea"'),
     "The permanent workspace row and action modes must be inside the integrated palette"
 );
 assert(
     /\.palette-content \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(5, minmax\(0, 1fr\)\);/.test(playerHtml) &&
         /\.palette-content > \.quadrant-tools,[\s\S]*?\.palette-content > \.main-action-panel,[\s\S]*?\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;/.test(playerHtml),
-    "The integrated palette must retain one permanent row above the four-by-six mode grid"
+    "The integrated palette must retain a four-by-six mode grid and a permanent workspace row"
 );
 for (const corner of ["nw", "ne"]) {
     assert(playerHtml.includes(`data-palette-resize="${corner}"`), `The controls palette must resize from its ${corner} corner`);
@@ -113,25 +113,25 @@ const workspaceToolbar = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)
 assert.deepEqual(Array.from(workspaceToolbar.matchAll(/<button[^>]*data-workspace-action="([^"]+)"/g), match => match[1]),
     ["zoomIn", "zoomOut", "resetZoom", "undoExpression"]);
 assert.equal((workspaceToolbar.match(/<button\b/g) || []).length, 4, "The toolbar must retain four view and editing controls before the menu");
-assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: 1 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar must remain visible above post-selection and builder controls");
+assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: 5 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar is the fifth row below action and builder controls");
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
     "Every Expression Builder refresh must update the live conventional workspace line"
 );
 assert(!playerHtml.includes("cancel-selection-button") && !playerJs.includes("data-cancel-selection"), "The action grid must not include a Cancel Selection button");
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 3; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 3; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 3 / span 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 1 / span 2; }'));
 const expectedContextualButtonPositions = [
-    ["multiplicative-inverse", "1", "1 / span 2"],
-    ["double-inverse", "2", "1 / span 2"],
-    ["zero-product", "3", "1 / span 2"],
-    ["multiplicative-identity", "4", "1 / span 2"],
-    ["additive-inverse", "5", "1 / span 2"],
-    ["additive-identity", "6", "1 / span 2"],
-    ["inverse", "1", "3 / span 2"],
-    ["distribute-left", "2 / span 2", "4"],
-    ["distribute-right", "4 / span 2", "4"]
+    ["multiplicative-inverse", "1", "3 / span 2"],
+    ["double-inverse", "2", "3 / span 2"],
+    ["zero-product", "3", "3 / span 2"],
+    ["multiplicative-identity", "4", "3 / span 2"],
+    ["additive-inverse", "5", "3 / span 2"],
+    ["additive-identity", "6", "3 / span 2"],
+    ["inverse", "1", "1 / span 2"],
+    ["distribute-left", "2 / span 2", "2"],
+    ["distribute-right", "4 / span 2", "2"]
 ];
 expectedContextualButtonPositions.forEach(([pair, column, row]) => {
     assert(
@@ -236,13 +236,13 @@ assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextual
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
 assert(playerHtml.includes('.main-action-panel .branch-rule-symbol-2') && playerHtml.includes('.main-action-panel .direct-commute-icon'));
 assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V400'));
-assert(playerJs.includes('M200 0 V200') && playerJs.includes('M400 0 V200') && playerJs.includes('M100 300 H500'));
+assert(playerJs.includes('M200 200 V400') && playerJs.includes('M400 200 V400') && playerJs.includes('M100 100 H500'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
 assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-overlay"'), "The permanent workspace row must draw the same continuous grid treatment as the action rows");
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
-assert(playerHtml.includes('d="M0 100 H600 M100 0 V100') && playerHtml.includes('d="M100 0 V400 M200 0 V400'), "Only the toolbar draws the boundary between the two portions of the grid");
+assert(playerHtml.includes('d="M0 0 H600 M100 0 V100') && playerHtml.includes('d="M100 0 V400 M200 0 V400'), "Only the toolbar draws the boundary between the two portions of the grid");
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The shared toolbar must fill the same six columns as the lower palette");
 assert(/\.palette-content \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(5, minmax\(0, 1fr\)\);[\s\S]*?gap: 0;/.test(playerHtml), "The unified palette must use five gapless shared grid tracks");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");

@@ -155,6 +155,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.keyboard.press('Escape');
 
         const palette = page.locator('#bottomControlsPanel');
+        const content = await palette.locator('.palette-content').boundingBox();
+        const rowHeight = (content.height - 2) / 5;
+        const actionNumerical = await palette.locator('[data-contextual-numerical-rewrite]').boundingBox();
+        const distribute = await palette.locator('[data-contextual-rule-pair="distribute-left"]').boundingBox();
+        const identities = await palette.locator('[data-contextual-rule-pair="multiplicative-inverse"]').boundingBox();
+        const workspaceTools = await palette.locator('#workspaceToolbar').boundingBox();
+        close(actionNumerical.y, content.y + 1);
+        close(distribute.y, content.y + 1 + rowHeight);
+        close(identities.y, content.y + 1 + 2 * rowHeight);
+        close(identities.height, 2 * rowHeight);
+        close(workspaceTools.y, content.y + 1 + 4 * rowHeight);
         const timestamp = await page.locator('.page-last-updated').boundingBox();
         const paletteBox = await palette.boundingBox();
         assert(timestamp.x + timestamp.width > 1070 && timestamp.y + timestamp.height > 780);
@@ -186,7 +197,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await menuToggle.click();
         const loweredMenu = await menu.boundingBox();
         const raisedToggle = await menuToggle.boundingBox();
-        assert(loweredMenu.y > raisedToggle.y + raisedToggle.height, 'The menu opens below a toolbar near the top');
+        assert(loweredMenu.y + loweredMenu.height < raisedToggle.y, 'The menu still opens above the workspace row after resizing');
         await page.keyboard.press('Escape');
         await dragCorner('ne', 0, -raisePalette);
         await page.evaluate(() => {
@@ -408,6 +419,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await open({ s: '((9)*(2)*(x)*((3)+(4))*(8))', r: [],
             g: '((9)*(((2)*(x)*(3))+((2)*(x)*(4)))*(8))' });
         await select([], 1, 3);
+        const originalBarHeight = await workspace.locator(':scope > path[stroke^="url"]').evaluateAll(paths =>
+            Math.max(...paths.map(path => path.getBBox().height)));
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         const factorHighlights = workspace.locator('[data-distribution-factors] > path');
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
@@ -416,19 +429,25 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const secondFactor = await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).boundingBox();
         const firstFactor = await workspace.locator(':scope > text').filter({ hasText: /^2$/ }).boundingBox();
         assert(groupHighlight.x < firstFactor.x && groupHighlight.x + groupHighlight.width > secondFactor.x + secondFactor.width);
-        const includesJoiningSeparator = await factorHighlights.evaluate(hull => {
+        const separators = await factorHighlights.evaluate(hull => {
             const svg = hull.ownerSVGElement;
             const texts = [...svg.querySelectorAll(':scope > text')];
+            const first = texts.find(text => text.textContent === '2').getBBox();
             const factor = texts.find(text => text.textContent === 'x').getBBox();
             const term = texts.find(text => text.textContent === '3').getBBox();
-            const bars = [...svg.querySelectorAll(':scope > path[stroke^="url"]')].map(bar => bar.getBBox());
-            const joiningBar = bars.find(bar => bar.width === 0 && bar.height > 0 &&
-                bar.x > factor.x + factor.width && bar.x < term.x);
-            if (!joiningBar) return false;
-            return [0, 0.5, 1].every(fraction =>
-                hull.isPointInFill(new DOMPoint(joiningBar.x, joiningBar.y + joiningBar.height * fraction)));
+            const bars = [...svg.querySelectorAll(':scope > path[stroke^="url"]')]
+                .map(bar => bar.getBBox())
+                .filter(bar => bar.width === 0 && bar.height > 0 && bar.x > first.x + first.width && bar.x < term.x);
+            return bars.map(bar => ({
+                height: bar.height,
+                covered: [0, 0.5, 1].every(fraction =>
+                    hull.isPointInFill(new DOMPoint(bar.x, bar.y + bar.height * fraction)))
+            }));
         });
-        assert(includesJoiningSeparator, 'The factor hull covers the whole joining bar and multiplication sign');
+        assert.equal(separators.length, 2, 'The group includes its internal bar and its joining bar');
+        assert(separators.every(bar => bar.covered), 'The hull covers both multiplication signs and bars');
+        assert(separators.every(bar => bar.height < originalBarHeight / 2), 'The bars fit the factor group before it separates');
+        close(separators[0].height, separators[1].height);
         assert((await factorHighlights.getAttribute('d')).match(/L/g).length > 4,
             'The factor shading follows the visible parts instead of their bounding rectangle');
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'separated');

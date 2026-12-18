@@ -707,7 +707,7 @@ Promise.resolve().then(() => {
 
         function buildPostSelectionGridOverlayHtml() {
             return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 0 V400 M200 0 V200 M300 0 V400 M400 0 V200 M500 0 V400 M0 200 H600 M100 300 H500"/>
+                <path class="post-selection-grid-lines" d="M100 0 V400 M200 200 V400 M300 0 V400 M400 200 V400 M500 0 V400 M100 100 H500 M0 200 H600"/>
             </svg>`;
         }
 
@@ -785,17 +785,17 @@ Promise.resolve().then(() => {
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
                         ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
-                        ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
                         ${buildContextualNumericalRewriteButtonHtml()}
+                        ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
                         ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
-                        ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
-                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity")}
-                        ${buildDirectOptionRulePairHtml("additive-inverse", DIRECT_IDENTITY_RULE_BUTTONS[2], "insert", DIRECT_REVERSE_RULE_BUTTONS[2], "delete", "Introduce or cancel additive inverses")}
                         ${buildDirectOptionRulePairHtml("multiplicative-inverse", DIRECT_IDENTITY_RULE_BUTTONS[3], "insert", DIRECT_REVERSE_RULE_BUTTONS[3], "delete", "Introduce or cancel multiplicative inverses")}
                         ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
                         ${buildDirectOptionRulePairHtml("zero-product", DIRECT_EXTRA_RULE_BUTTONS[2], "insert", DIRECT_EXTRA_RULE_BUTTONS[3], "delete", "Introduce or cancel a zero product")}
+                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity")}
+                        ${buildDirectOptionRulePairHtml("additive-inverse", DIRECT_IDENTITY_RULE_BUTTONS[2], "insert", DIRECT_REVERSE_RULE_BUTTONS[2], "delete", "Introduce or cancel additive inverses")}
+                        ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -6133,6 +6133,7 @@ ctx.font = SETTINGS.textFont;
             }));
             const sumPosition = { x: sum.left(), y: sum.top(), width: sum.layout.width, height: sum.layout.height, lines: sum.layout.hLines.slice() };
             const factorPositions = factors.map(factor => ({ x: factor.left(), y: factor.top() }));
+            const factorHeight = Math.max(...factors.map(factor => factor.layout.height));
             const originalSeparators = original.layout.vLines.slice();
             const originalHeight = original.layout.height, finalHeight = final.layout.height;
             const originalWidth = original.layout.width;
@@ -6150,6 +6151,9 @@ ctx.font = SETTINGS.textFont;
                 const x = sprite.left(), y = sprite.top();
                 const { spacing, separation, alignment, highlight } = model;
                 const height = sprite.animationHeight;
+                // Fit the original bars to the factors as the opening highlight comes in.
+                const fittedBarHeight = lerp(height, factorHeight, highlight);
+                const fittedBarTop = (height - fittedBarHeight) / 2;
                 const sumLeft = x + lerp(sumPosition.x, 0, alignment);
                 const sumWidth = lerp(sumPosition.width, final.layout.width, alignment);
                 sumBeam.layout = { ...sum.layout, x: sumLeft, y, width: sumWidth, height,
@@ -6188,8 +6192,8 @@ ctx.font = SETTINGS.textFont;
                     if (opacity === 0) return;
                     const target = rowPositions[i];
                     const beam = productBeams[i];
-                    const top = y + target.y * separation;
-                    const rowHeight = lerp(height, target.height, separation);
+                    const top = y + lerp(fittedBarTop, target.y, separation);
+                    const rowHeight = lerp(fittedBarHeight, target.height, separation);
                     const copyOffset = offset * separation;
 
                     let rowContext = drawingContext;
