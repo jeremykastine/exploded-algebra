@@ -65,6 +65,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', '3', 'x']);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
         assert.equal(await page.locator('#svgContainer').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(216, 205, 185)');
+        const currentBackground = workspace.locator(':scope > rect[fill="#ffffff"]');
+        const rectDimensions = rect => rect.evaluate(element =>
+            ['x', 'y', 'width', 'height'].map(attribute => element.getAttribute(attribute)));
+        assert.deepEqual(await rectDimensions(currentBackground), await rectDimensions(currentOutline));
+        assert.equal(await currentBackground.evaluate(rect =>
+            rect.getAttribute('opacity') === null &&
+            !!(rect.compareDocumentPosition(rect.parentNode.querySelector(':scope > text')) & Node.DOCUMENT_POSITION_FOLLOWING)), true,
+            'The current expression has an opaque background behind its notation');
         assert((await workspace.locator('.workspace-rewrite-card-face').evaluateAll(faces =>
             faces.every(face => getComputedStyle(face).fill === 'none'))), 'Playback card faces are transparent');
         assert.deepEqual(await workspace.locator('[data-workspace-exploded] > .workspace-rewrite-card-face')

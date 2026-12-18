@@ -6342,6 +6342,11 @@ ctx.font = SETTINGS.textFont;
             currentX += cardGap;
             placeNodeWithSettings(current, currentX + outline, top, SETTINGS);
             workspaceHomeLeft = currentX;
+            ctx.save();
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 1;
+            ctx.fillRect(currentX, rowY, current.layout.width + 2 * outline, current.layout.height + 2 * outline);
+            ctx.restore();
 
             const nextX = current.right() + outline + 2 * cardGap;
             const next = cards[numericalRewriteIndex];
