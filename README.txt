@@ -16,8 +16,8 @@ far right. Used rewrite cards sit between the original and the working
 expression. Remaining cards sit between the working expression and the goal.
 At completion, the final expression and the goal are side by side. Pan left
 or right to explore the row. A quick swipe coasts to a stop. Touch or click
-the workspace to interrupt it. Reset View returns to the working expression
-and shows both endpoints when the completed row fits on screen.
+the workspace to interrupt it. Playback opens with the working expression in
+the upper-left corner, and Reset View returns it there.
 
 Each rewrite card shows the exploded expression before the rewrite, a down
 arrow, and the exploded result. The card immediately right of the working
@@ -119,11 +119,11 @@ DISTRIBUTION ANIMATION
 Both left and right distribution use the same staged animation. The existing
 factor and term colors appear first. If the incoming factor is taller than a
 term, the terms spread vertically into their future product rows. When there is
-already enough space, that movement is skipped. Copies of the distributed
-factor and its multiplication separators then appear together off to the side,
-without sliding into view. In the final movement, those copies and the addition
-bars slide into alignment. Colors persist briefly in the completed expression,
-then disappear. Factoring uses the same motion in reverse. The copies and
+already enough space, that movement is skipped. The spaced expression pauses
+before copies of the distributed factor and its multiplication separators
+appear together off to the side. The copies pause there and then slide into
+alignment with the addition bars. The aligned result briefly holds its colors
+before they disappear. Factoring uses the same motion in reverse. The copies and
 addition bars slide apart, a single common factor replaces the copies, and
 terms close up vertically when needed. Multiple common factors, nested terms,
 and partial selections use the same process. The temporary drawing tree never enters the

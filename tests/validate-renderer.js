@@ -92,6 +92,16 @@ rendererContext.document = {
         };
     }
 };
+function transparentBeamGaps(gradient) {
+    const stops = gradient.children.map(stop => ({
+        offset: parseFloat(stop.attributes.offset),
+        opacity: Number(stop.attributes["stop-opacity"])
+    }));
+    return stops.flatMap((stop, index) => {
+        const next = stops[index + 1];
+        return stop.opacity === 0 && next?.opacity === 0 ? [[stop.offset, next.offset]] : [];
+    });
+}
 const shapes = ["thick", "endpoint-operators", "ellipse", "flared", "midline",
     "nested-parentheses", "nested-operator-parentheses", "outward-parentheses"];
 const shadings = ["black", "gray", "light-gray", "gradient", "gradient-gray", "gradient-light-gray"];
@@ -107,22 +117,20 @@ for (const type of ["sum", "prod"]) {
                     operationBarShading: shading
                 });
                 assert.ok(drawing.operations.length > 0, `${type}/${shape}/${shading} must draw`);
-                assert.ok(drawing.operations.some(op => op[0] === "rect" && op[1] === "white"),
-                    "The bar must leave a white reserved area for the black operation");
-                if (shading.startsWith("gradient")) {
-                    const gradient = drawing.svgElements[0]?.children[0];
-                    assert.ok(gradient, `${type}/${shape}/${shading} must use the chosen gradient`);
-                    const edge = shading === "gradient-gray" ? "#666666" :
-                        shading === "gradient-light-gray" ? "#bdbdbd" : "black";
-                    assert.deepEqual(gradient.children.map(stop => stop.attributes["stop-color"]),
-                        [edge, "white", "white", edge]);
-                    const offsets = gradient.children.map(stop => parseFloat(stop.attributes.offset));
-                    const symbolWidth = rendererContext.getOperationMarkGeometry(settings, type).width;
-                    assert.ok(Math.abs((offsets[2] - offsets[1]) * (type === "sum" ? expression.layout.width : expression.layout.height) / 100 - symbolWidth) < 0.00001,
-                        "The fixed white area must span only the operation symbol");
-                    assert.ok(Math.abs((offsets[1] + offsets[2]) / 2 - 50) < 0.000001,
-                        "The white area must stay centered on the operation");
-                }
+                assert.ok(!drawing.operations.some(op => op[0] === "rect" && op[1] === "white"),
+                    "The operation symbols must not have white backings");
+                const gradient = drawing.svgElements[0]?.children[0];
+                assert.ok(gradient, `${type}/${shape}/${shading} must clear the beam under the symbol`);
+                const color = shading.endsWith("light-gray") ? "#bdbdbd" :
+                    shading.endsWith("gray") ? "#666666" : "black";
+                assert(gradient.children.every(stop => stop.attributes["stop-color"] === color));
+                const gaps = transparentBeamGaps(gradient);
+                const centralGap = gaps.find(([from, to]) => Math.abs(from + to - 100) < 0.000001);
+                assert.equal(gaps.length, shape === "endpoint-operators" ? 3 : 1);
+                assert(centralGap, "The transparent gap must be centered on the operation");
+                const symbolWidth = rendererContext.getOperationMarkGeometry(settings, type).width;
+                assert.ok(Math.abs(centralGap[1] - centralGap[0] - symbolWidth) < 0.00001,
+                    "The transparent gap must span only the operation symbol");
             }
         }
     }
@@ -145,12 +153,9 @@ for (const type of ["sum", "prod"]) {
             const complexDraw = recordingContext();
             rendererContext.drawNodeToContext(complex, complexDraw, adjustedSettings);
             const width = rendererContext.getOperationMarkGeometry(adjustedSettings, type).width;
-            const stops = complexDraw.svgElements[0].children[0].children.map(stop => parseFloat(stop.attributes.offset));
-            assert.ok(Math.abs((stops[2] - stops[1]) - width) < 0.00001,
-                `${type}/${operationStyle}/${operationSize}: white gradient width must match the symbol`);
-            const backing = complexDraw.operations.find(op => op[0] === "rect" && op[1] === "white");
-            assert.ok(Math.abs(backing[type === "sum" ? 4 : 5] - width) < 0.000001,
-                "The white backing must use the same symbol width");
+            const [[from, to]] = transparentBeamGaps(complexDraw.svgElements[0].children[0]);
+            assert.ok(Math.abs((to - from) - width) < 0.00001,
+                `${type}/${operationStyle}/${operationSize}: transparent gap must match the symbol`);
         }
     }
 }

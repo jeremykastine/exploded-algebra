@@ -73,6 +73,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             rect.getAttribute('opacity') === null &&
             !!(rect.compareDocumentPosition(rect.parentNode.querySelector(':scope > text')) & Node.DOCUMENT_POSITION_FOLLOWING)), true,
             'The current expression has an opaque background behind its notation');
+        assert.equal(await workspace.locator('rect[fill="white"]').count(), 0,
+            'The operators have no white rectangular backings');
         assert((await workspace.locator('.workspace-rewrite-card-face').evaluateAll(faces =>
             faces.every(face => getComputedStyle(face).fill === 'none'))), 'Playback card faces are transparent');
         assert.deepEqual(await workspace.locator('[data-workspace-exploded] > .workspace-rewrite-card-face')
@@ -106,8 +108,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             }
         };
         await assertHorizontalOrder(originalExploded, currentOutline, cards.first(), goalExploded);
-        assert(original.x >= 0 && exploded.x + exploded.width <= 1100);
-        assert(exploded.y >= 0 && goal.y < 80);
+        assert(original.x + original.width < 0, 'The original is available by panning left');
+        close(exploded.x, 10);
+        close(exploded.y, 10);
+        assert(goal.y < 80);
 
         const drag = async (x, y, dx, dy) => {
             await page.mouse.move(x, y);
@@ -181,18 +185,23 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(loweredMenu.y > raisedToggle.y + raisedToggle.height, 'The menu opens below a toolbar near the top');
         await page.keyboard.press('Escape');
         await dragCorner('ne', 0, -raisePalette);
-        const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
-            new MutationObserver(() => seenPhases.push(document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase))
-                .observe(document.getElementById('expressionWorkspaceSvg'), { attributes: true, attributeFilter: ['data-distribution-phase'] });
+            const svg = document.getElementById('expressionWorkspaceSvg');
+            new MutationObserver(() => {
+                const name = svg.dataset.distributionPhase;
+                if (name && name !== seenPhases.at(-1)?.name) seenPhases.push({ name, time: performance.now() });
+            }).observe(svg, { attributes: true, attributeFilter: ['data-distribution-phase'] });
         });
         await select([], 0, 1);
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         await settled();
-        (await page.evaluate(() => seenPhases)).forEach(phase => phases.add(phase));
-        for (const phase of ['highlight', 'copies', 'alignment', 'settled']) assert(phases.has(phase), phase);
-        assert(!phases.has('spacing'), 'Small factors skip unnecessary vertical expansion');
+        const phases = await page.evaluate(() => seenPhases);
+        assert.deepEqual(phases.map(phase => phase.name), ['highlight', 'before-copies', 'copies', 'alignment', 'aligned', 'settled'],
+            'Small factors skip vertical expansion and still pause around the copy jump');
+        const [, beforeCopies, copies, alignment, aligned, settledPhase] = phases;
+        assert(copies.time - beforeCopies.time >= 400 && alignment.time - copies.time >= 550);
+        assert(aligned.time - alignment.time >= 1200 && settledPhase.time - aligned.time >= 400);
         assert.equal((await state()).index, 0);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
         assert.equal(await usedCards.count(), 0);
@@ -227,10 +236,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
-        const completedOriginal = await originalExploded.boundingBox();
-        const completedGoal = await goalExploded.boundingBox();
-        assert(completedOriginal.x >= 0 && completedGoal.x + completedGoal.width <= 1100,
-            'Both endpoints stay visible when the completed row fits');
+        close((await currentOutline.boundingBox()).x, 10);
         await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
@@ -352,6 +358,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(geometry.necessary && geometry.expanded > geometry.initial);
             await page.evaluate(d => testEA.activateTool(d === 'left' ? 'distributeLeftToRight' : 'distributeRightToLeft'), direction);
             await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'spacing');
+            await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
+            assert.equal(await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).count(), 1);
+            await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'copies');
+            assert.equal(await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).count(), 2);
             await settled();
             assert.equal((await state()).complete, true);
             assert.equal(await page.locator('#expressionWorkspaceSvg [fill]').count() > 0, true);
@@ -368,7 +378,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await settled();
             assert.equal((await state()).complete, true);
             assert.deepEqual(await page.evaluate(() => [...new Set(seenFactoringPhases)]),
-                ['highlight', 'alignment', 'copies', 'spacing', 'settled']);
+                ['highlight', 'aligned', 'alignment', 'copies', 'before-copies', 'spacing', 'settled']);
         }
         // Distribution of multiple factors inside a larger product preserves context.
         await open({ s: '((9)*(2)*(x)*((3)+(4))*(8))', r: [],
@@ -470,7 +480,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         await page.waitForFunction(() => !!testEA.getAnimation());
         await page.evaluate(() => testEA.restart());
-        await page.waitForTimeout(1800);
+        await page.waitForTimeout(3200);
         assert.equal((await state()).text, distribution.s);
         assert.equal((await state()).stage, 'idle');
         await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -231,7 +231,12 @@ for (const operationStyle of ["bare", "outlined", "filled"]) {
     const ink = layered.svg.children.filter(child => child.name === "text");
     assert(ink.length >= 4);
     assert(ink.every(child => child.attributes.opacity === "0.28"), "All original values, variables and inverse numerators must be faded equally");
-    assert(layered.svg.children.some(child => child.attributes.stroke === "black" && child.attributes.opacity === "0.28"), "The old grouping and operation marks must be gray rather than inverted white");
+    const beams = layered.svg.children.filter(child => child.name === "defs").map(defs => defs.children[0]);
+    assert(beams.length > 0 && beams.every(beam =>
+        beam.children.every(stop => stop.attributes["stop-color"] === "black")));
+    assert(beams.every(beam => layered.svg.children.some(child =>
+        child.attributes.stroke === `url(#${beam.attributes.id})` && child.attributes.opacity === "0.28")),
+    "The original grouping beams keep their ink and fade with the values");
 }
 context.settings.operationStyle = "bare";
 

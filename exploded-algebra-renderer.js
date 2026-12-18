@@ -237,71 +237,54 @@ function drawOperatorCircle(drawingContext, centerX, centerY, diameter, fillStyl
     drawingContext.restore();
 }
 
-let nextSumBeamGradientId = 1;
-let nextProductBeamGradientId = 1;
+let nextOperationBeamGradientId = 1;
 
-function getGradientWhiteOffsets(start, end, symbolWidth) {
-    const halfFraction = Math.min(0.5, symbolWidth / Math.max(1, end - start) / 2);
-    return [`${((0.5 - halfFraction) * 100).toFixed(6)}%`,
-        `${((0.5 + halfFraction) * 100).toFixed(6)}%`];
-}
+function createOperationBeamPaint(drawingContext, type, start, end, crossPosition, shading, symbolWidth, endpoints) {
+    if (end <= start) return "none";
+    const color = getOperationBarColor(shading);
+    const fade = isOperationBarGradient(shading);
+    const center = (start + end) / 2;
+    const centers = [...endpoints, center].sort((a, b) => a - b);
+    const gaps = [];
+    for (const position of centers) {
+        const from = Math.max(start, position - symbolWidth / 2);
+        const to = Math.min(end, position + symbolWidth / 2);
+        const previous = gaps.at(-1);
+        if (previous && from <= previous.to) previous.to = to;
+        else gaps.push({ from, to });
+    }
 
-function createProductBeamGradient(drawingContext, x, y1, y2, edgeColor, symbolWidth) {
-    const gradientId = `oops-product-beam-gradient-${nextProductBeamGradientId++}`;
+    // Solid beams step to zero opacity at the symbol. Shaded beams fade into the same gap.
+    const stops = [[start, 1]];
+    for (const [index, { from, to }] of gaps.entries()) {
+        if (!fade) stops.push([from, 1]);
+        else if (index > 0) stops.push([(gaps[index - 1].to + from) / 2, 1]);
+        stops.push([from, 0], [to, 0]);
+        if (!fade) stops.push([to, 1]);
+    }
+    stops.push([end, 1]);
+
+    const id = `oops-operation-beam-gradient-${nextOperationBeamGradientId++}`;
     const defs = document.createElementNS(SVG_NS, "defs");
     const gradient = document.createElementNS(SVG_NS, "linearGradient");
-    gradient.setAttribute("id", gradientId);
+    const horizontal = type === "sum";
+    gradient.setAttribute("id", id);
     gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-    gradient.setAttribute("x1", String(x));
-    gradient.setAttribute("y1", String(y1));
-    gradient.setAttribute("x2", String(x));
-    gradient.setAttribute("y2", String(y2));
-
-    const [whiteStart, whiteEnd] = getGradientWhiteOffsets(y1, y2, symbolWidth);
-    [
-        ["0%", edgeColor],
-        [whiteStart, "white"],
-        [whiteEnd, "white"],
-        ["100%", edgeColor]
-    ].forEach(([offset, color]) => {
+    gradient.setAttribute("x1", String(horizontal ? start : crossPosition));
+    gradient.setAttribute("x2", String(horizontal ? end : crossPosition));
+    gradient.setAttribute("y1", String(horizontal ? crossPosition : start));
+    gradient.setAttribute("y2", String(horizontal ? crossPosition : end));
+    for (const [position, opacity] of stops) {
         const stop = document.createElementNS(SVG_NS, "stop");
-        stop.setAttribute("offset", offset);
+        stop.setAttribute("offset", `${((position - start) * 100 / (end - start)).toFixed(6)}%`);
         stop.setAttribute("stop-color", color);
+        stop.setAttribute("stop-opacity", String(opacity));
         gradient.appendChild(stop);
-    });
+    }
 
     defs.appendChild(gradient);
     drawingContext.appendSvgElement(defs);
-    return `url(#${gradientId})`;
-}
-
-function createSumBeamGradient(drawingContext, x1, x2, y, edgeColor, symbolWidth) {
-    const gradientId = `oops-sum-beam-gradient-${nextSumBeamGradientId++}`;
-    const defs = document.createElementNS(SVG_NS, "defs");
-    const gradient = document.createElementNS(SVG_NS, "linearGradient");
-    gradient.setAttribute("id", gradientId);
-    gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-    gradient.setAttribute("x1", String(x1));
-    gradient.setAttribute("y1", String(y));
-    gradient.setAttribute("x2", String(x2));
-    gradient.setAttribute("y2", String(y));
-
-    const [whiteStart, whiteEnd] = getGradientWhiteOffsets(x1, x2, symbolWidth);
-    [
-        ["0%", edgeColor],
-        [whiteStart, "white"],
-        [whiteEnd, "white"],
-        ["100%", edgeColor]
-    ].forEach(([offset, color]) => {
-        const stop = document.createElementNS(SVG_NS, "stop");
-        stop.setAttribute("offset", offset);
-        stop.setAttribute("stop-color", color);
-        gradient.appendChild(stop);
-    });
-
-    defs.appendChild(gradient);
-    drawingContext.appendSvgElement(defs);
-    return `url(#${gradientId})`;
+    return `url(#${id})`;
 }
 
 function drawThickProductBeam(drawingContext, x, y1, y2, halfThickness, paintStyle) {
@@ -331,20 +314,14 @@ function drawFilledEllipse(drawingContext, centerX, centerY, radiusX, radiusY, p
     drawingContext.restore();
 }
 
-function getOperationBarSolidColor(shading) {
-    if (shading === "gray") {
+function getOperationBarColor(shading) {
+    if (shading === "gray" || shading === "gradient-gray") {
         return "#666666";
     }
-    if (shading === "light-gray") {
+    if (shading === "light-gray" || shading === "gradient-light-gray") {
         return "#bdbdbd";
     }
     return "black";
-}
-
-function getOperationBarGradientEdgeColor(shading, fallbackColor) {
-    if (shading === "gradient-gray") return getOperationBarSolidColor("gray");
-    if (shading === "gradient-light-gray") return getOperationBarSolidColor("light-gray");
-    return fallbackColor;
 }
 
 function isOperationBarGradient(shading) {
@@ -1453,32 +1430,19 @@ function drawOperationBar(drawingContext, node, type, center, settings) {
     const shading = settings.operationBarShading || "gradient-gray";
     const start = type === "sum" ? node.left() : node.top();
     const end = type === "sum" ? node.right() : node.bottom();
-    const paint = isOperationBarGradient(shading)
-        ? (type === "sum"
-            ? createSumBeamGradient(drawingContext, start, end, center, getOperationBarGradientEdgeColor(shading, "black"), symbolWidth)
-            : createProductBeamGradient(drawingContext, center, start, end, getOperationBarGradientEdgeColor(shading, "black"), symbolWidth))
-        : getOperationBarSolidColor(shading);
+    const endpoints = style === "endpoint-operators" ? getEndpointOperatorCenters(start, end, half) : [];
+    const paint = createOperationBeamPaint(drawingContext, type, start, end, center, shading, symbolWidth, endpoints);
     drawingContext.save();
     drawingContext.strokeStyle = paint;
     drawingContext.fillStyle = paint;
     if (style === "thick" || style === "endpoint-operators") {
         if (type === "sum") drawThickSumBeam(drawingContext, start, end, center, half, paint);
         else drawThickProductBeam(drawingContext, center, start, end, half, paint);
-        // Endpoint symbols follow the same style and size as the central one.
-        if (style === "endpoint-operators") {
-            drawingContext.fillStyle = "white";
-            getEndpointOperatorCenters(start, end, half).forEach(position => {
-                const markX = type === "sum" ? position : center;
-                const markY = type === "sum" ? center : position;
-                if (type === "sum") drawingContext.fillRect(markX - symbolWidth / 2, markY - half, symbolWidth, half * 2);
-                else drawingContext.fillRect(markX - half, markY - symbolWidth / 2, half * 2, symbolWidth);
-            });
-            getEndpointOperatorCenters(start, end, half).forEach(position => {
-                drawOperationMark(drawingContext, type,
-                    type === "sum" ? position : center,
-                    type === "sum" ? center : position, settings);
-            });
-        }
+        endpoints.forEach(position => {
+            drawOperationMark(drawingContext, type,
+                type === "sum" ? position : center,
+                type === "sum" ? center : position, settings);
+        });
     } else if (style === "ellipse") {
         if (type === "sum") drawFilledEllipse(drawingContext, (start + end) / 2, center, (end - start) / 2, half, paint);
         else drawFilledEllipse(drawingContext, center, (start + end) / 2, half, (end - start) / 2, paint);
@@ -1543,17 +1507,7 @@ function drawNodeToContext(
             const position = type === "sum" ? relHLine(node, j) : relVLine(node, j);
             const x = type === "sum" ? (node.left() + node.right()) / 2 : position;
             const y = type === "sum" ? position : (node.top() + node.bottom()) / 2;
-            if (needsBar) {
-                drawOperationBar(drawingContext, node, type, position, settings);
-                // Keep black glyphs legible over every solid and gradient shade.
-                const half = getOperatorHalfSize(settings);
-                const symbolWidth = getOperationMarkGeometry(settings, type).width;
-                drawingContext.save();
-                drawingContext.fillStyle = "white";
-                if (type === "sum") drawingContext.fillRect(x - symbolWidth / 2, y - half, symbolWidth, half * 2);
-                else drawingContext.fillRect(x - half, y - symbolWidth / 2, half * 2, symbolWidth);
-                drawingContext.restore();
-            }
+            if (needsBar) drawOperationBar(drawingContext, node, type, position, settings);
             drawOperationMark(drawingContext, type, x, y, settings, separatorFill(node, j - 1));
             drawSeparatorBufferBounds(drawingContext, node, type, x, y, settings);
             const half = getOperatorHalfSize(settings);

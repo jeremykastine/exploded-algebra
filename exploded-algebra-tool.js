@@ -5407,13 +5407,7 @@ ctx.font = SETTINGS.textFont;
             const contentBounds = getWorkspaceContentBounds();
             const containerBounds = svgContainer.getBoundingClientRect();
             const viewportBounds = getFloatingPaletteViewportBounds();
-            const workingLeft = workspaceHomeLeft ?? contentBounds.left;
-            const viewportWidth = viewportBounds.right - viewportBounds.left;
-            const beginningWidth = (workingLeft - contentBounds.left + WORKSPACE_PAN_MIN_VISIBLE) * workspaceZoom;
-            const showBeginning = numericalRewriteIndex === 0 && beginningWidth <= viewportWidth;
-            const showCompletedRow = (contentBounds.right - contentBounds.left) * workspaceZoom <= viewportWidth &&
-                isMinimalPlaybackComplete();
-            const viewLeft = showBeginning || showCompletedRow ? contentBounds.left : workingLeft;
+            const viewLeft = workspaceHomeLeft ?? contentBounds.left;
             return clampWorkspacePan(
                 viewportBounds.left - containerBounds.left - viewLeft * workspaceZoom,
                 viewportBounds.top - containerBounds.top - contentBounds.top * workspaceZoom
@@ -6150,12 +6144,15 @@ ctx.font = SETTINGS.textFont;
                 const model = makeDistributionAnimation(direction, reverse);
                 uiState.distributionAnimation = model;
                 const phases = [
-                    { name: "spacing", duration: model.needsSpacing ? 420 : 0 },
-                    { name: "copies", duration: 320 },
-                    { name: "alignment", duration: 650 }
+                    { name: "spacing", duration: model.needsSpacing ? 840 : 0 },
+                    { name: "before-copies", pose: "spacing", hold: 1, duration: 500 },
+                    { name: "copies", hold: 0, duration: 640 },
+                    { name: "alignment", duration: 1300 },
+                    { name: "aligned", pose: "alignment", hold: 1, duration: 500 }
                 ];
                 if (reverse) phases.reverse();
                 let start = null;
+                let previousPhase = null;
                 const tick = timestamp => {
                     if (uiState.distributionAnimation !== model) return;
                     if (start === null) start = timestamp;
@@ -6173,15 +6170,18 @@ ctx.font = SETTINGS.textFont;
                         return;
                     }
 
-                    const t = elapsed / phase.duration;
-                    const progress = phase.name === "alignment" ? t * t * (3 - 2 * t) : t;
-                    model.update(phase.name, reverse ? 1 - progress : progress);
-                    workspaceSvg.setAttribute(phaseAttribute, model.phase);
-                    drawExpression();
+                    if (phase !== previousPhase || phase.hold === undefined) {
+                        const t = elapsed / phase.duration;
+                        const progress = phase.name === "alignment" ? t * t * (3 - 2 * t) : t;
+                        model.update(phase.pose ?? phase.name, phase.hold ?? (reverse ? 1 - progress : progress));
+                        workspaceSvg.setAttribute(phaseAttribute, phase.name);
+                        drawExpression();
+                        previousPhase = phase;
+                    }
                     model.frameId = requestAnimationFrame(tick);
                 };
                 model.frameId = requestAnimationFrame(tick);
-            }, SETTINGS.previewDurationMs);
+            }, 2 * SETTINGS.previewDurationMs);
         }
 
         function createWorkspaceCardFace(width, height) {

@@ -261,10 +261,9 @@ const boundsScope = vm.createContext({
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
     workspaceSceneBounds: null, workspaceHomeLeft: null,
-    expressionRoot: {}, workspaceZoom: 1, numericalRewriteIndex: 0, WORKSPACE_PAN_MIN_VISIBLE: 32,
+    expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
-    isMinimalPlaybackComplete: () => false,
     clampWorkspacePan: (x, y) => ({ x, y })
 });
 for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
@@ -281,16 +280,8 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
 assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
     "Reset aligns the expression layout with the top of the safe area");
 boundsScope.workspaceHomeLeft = 700;
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -10,
-    "Reset shows the original as well as the working expression at the start when there is room");
-boundsScope.numericalRewriteIndex = 1;
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
-    "Playback reset brings the working expression back into view");
-boundsScope.isMinimalPlaybackComplete = () => true;
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -10,
-    "The completed row starts with the original when it all fits");
-boundsScope.isMinimalPlaybackComplete = () => false;
-boundsScope.numericalRewriteIndex = 0;
+    "Playback starts and resets at the working expression, even when the original can fit");
 boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
-    "A narrow workspace starts at the working expression");
+    "A narrow workspace also starts at the working expression");
