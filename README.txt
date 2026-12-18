@@ -118,9 +118,10 @@ DISTRIBUTION ANIMATION
 
 Both left and right distribution use the same staged animation. Factor and
 term colors fade in first. If more vertical space is needed, the terms spread
-into their future product rows. The outside factors share a single highlight
-and separate smoothly into copies alongside the terms. Their multiplication
-bars move with them. The copies pause there and then slide into alignment with
+into their future product rows. Each highlight follows the convex hull of its
+group's visible parts. The outside factors share a highlight that includes their
+multiplication signs and bars, including the separator next to the sum or term.
+The factors separate smoothly into copies, which pause and then slide into alignment with
 the addition bars. The aligned result holds briefly before its colors fade.
 Factoring reverses the motion, including the merging of the copies into the
 common factor group. The temporary drawing tree never enters the mathematical

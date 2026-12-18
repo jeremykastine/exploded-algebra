@@ -6030,6 +6030,85 @@ ctx.font = SETTINGS.textFont;
             return copyContext(builder.mainRoot);
         }
 
+        function drawDistributionHull(drawingContext, settings, nodes, color, opacity, separators) {
+            const points = [];
+            const padding = 2;
+            const addBox = (left, top, right, bottom) => {
+                points.push({ x: left - padding, y: top - padding }, { x: right + padding, y: top - padding },
+                    { x: right + padding, y: bottom + padding }, { x: left - padding, y: bottom + padding });
+            };
+            const addEllipse = (x, y, rx, ry) => {
+                for (let i = 0; i < 16; i++) {
+                    const angle = i * Math.PI / 8;
+                    points.push({ x: x + (rx + padding) * Math.cos(angle), y: y + (ry + padding) * Math.sin(angle) });
+                }
+            };
+            const addSeparators = (node, first, last) => {
+                const horizontal = node.type === "sum";
+                const lines = horizontal ? node.layout.hLines : node.layout.vLines;
+                const start = horizontal ? node.left() : node.top();
+                const end = horizontal ? node.right() : node.bottom();
+                const middle = (start + end) / 2;
+                const style = horizontal ? settings.sumBeamStyle : settings.productBeamStyle;
+                const beamHalf = style === "midline" ? getStructuralStrokeWidth(settings) / 2 : getOperatorHalfSize(settings);
+                const mark = getOperationMarkGeometry(settings, node.type);
+                for (let i = Math.max(1, first); i <= Math.min(last, lines.length - 2); i++) {
+                    const cross = horizontal ? relHLine(node, i) : relVLine(node, i);
+                    if (style === "ellipse") {
+                        const span = (end - start) / 2;
+                        if (horizontal) addEllipse(middle, cross, span, beamHalf);
+                        else addEllipse(cross, middle, beamHalf, span);
+                    } else if (horizontal) {
+                        addBox(start, cross - beamHalf, end, cross + beamHalf);
+                    } else {
+                        addBox(cross - beamHalf, start, cross + beamHalf, end);
+                    }
+
+                    const centers = style === "endpoint-operators"
+                        ? [middle, ...getEndpointOperatorCenters(start, end, beamHalf)] : [middle];
+                    for (const center of centers) {
+                        const radius = mark.width / 2;
+                        if (horizontal && mark.style === "bare") {
+                            const halfStroke = mark.strokeWidth / 2;
+                            addBox(center - radius, cross - halfStroke, center + radius, cross + halfStroke);
+                            addBox(center - halfStroke, cross - radius, center + halfStroke, cross + radius);
+                        } else {
+                            addEllipse(horizontal ? center : cross, horizontal ? cross : center, radius, radius);
+                        }
+                    }
+                }
+            };
+            const addNode = node => {
+                if (node.isBuilderPlaceholder) return;
+                if (node.type === "value") {
+                    addBox(node.left(), node.top(), node.right(), node.bottom());
+                    return;
+                }
+                if (node.type === "inv") {
+                    const radius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
+                    const r = Math.min(radius, node.layout.width / 2, node.layout.height / 2);
+                    for (const x of [node.left() + r, node.right() - r]) {
+                        for (const y of [node.top() + r, node.bottom() - r]) addEllipse(x, y, r, r);
+                    }
+                    return;
+                }
+                node.args.forEach(addNode);
+                if (node.type === "sum" || node.type === "prod") addSeparators(node, 1, node.args.length - 1);
+            };
+            nodes.forEach(addNode);
+            if (separators) addSeparators(separators.node, separators.first, separators.last);
+            const hull = convexHull(points);
+            if (hull.length >= 3) {
+                drawShadingToContext({ rectangles: [], polygons: [{ points: hull, color, opacity }] }, drawingContext);
+            }
+        }
+
+        function drawDistributionProductHull(node, first, last, color, direction) {
+            // The separator between the common factors and the term travels with the factors.
+            const separators = { node, first: first + (direction === "right" ? 0 : 1), last: last + (direction === "left" ? 1 : 0) };
+            drawDistributionHull(ctx, SETTINGS, node.args.slice(first, last + 1), color, SETTINGS.overlayAlpha, separators);
+        }
+
         function makeDistributionAnimation(direction, reverse = false) {
             const original = reverse
                 ? makeFactoredNode(getFactoringData(direction), direction)
@@ -6071,15 +6150,6 @@ ctx.font = SETTINGS.textFont;
                 const x = sprite.left(), y = sprite.top();
                 const { spacing, separation, alignment, highlight } = model;
                 const height = sprite.animationHeight;
-                const pad = getSelectionMargin();
-                const tint = (context, left, top, right, bottom, color, opacity) => {
-                    context.save();
-                    context.fillStyle = color;
-                    context.globalAlpha = opacity;
-                    context.fillRect(left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad);
-                    context.restore();
-                };
-
                 const sumLeft = x + lerp(sumPosition.x, 0, alignment);
                 const sumWidth = lerp(sumPosition.width, final.layout.width, alignment);
                 sumBeam.layout = { ...sum.layout, x: sumLeft, y, width: sumWidth, height,
@@ -6090,22 +6160,21 @@ ctx.font = SETTINGS.textFont;
                     const target = rowPositions[i];
                     placeNodeWithSettings(term, x + lerp(originalTerms[i].x, target.termX, alignment),
                         y + lerp(originalTerms[i].y, target.termY, spacing), settings);
+                    const originalLayout = term.layout;
                     if (term.type === "prod" && alignment > 0) {
                         // This product's separators become part of the enclosing row when it flattens.
                         term.args.forEach(factor => drawNodeRecursiveToContext(factor, drawingContext, settings));
-                        const originalLayout = term.layout;
                         term.layout = { ...originalLayout, y: lerp(term.top(), y + target.y, alignment),
                             height: lerp(originalLayout.height, target.height, alignment) };
                         drawNodeToContext(term, drawingContext, settings);
-                        term.layout = originalLayout;
                     } else {
                         drawNodeRecursiveToContext(term, drawingContext, settings);
                     }
                     if (highlight > 0) {
-                        tint(drawingContext, lerp(sumLeft, term.left(), alignment), term.top(),
-                            lerp(sumLeft + sumWidth, term.right(), alignment), term.bottom(),
+                        drawDistributionHull(drawingContext, settings, [term],
                             uiState.previewColors[i + 1], highlight * settings.overlayAlpha);
                     }
+                    term.layout = originalLayout;
                 });
 
                 // A shared opacity keeps overlapping highlights from darkening as the copies separate.
@@ -6143,8 +6212,8 @@ ctx.font = SETTINGS.textFont;
                     drawNodeToContext(beam, rowContext, settings);
                     if (copyGroup) drawingContext.appendSvgElement(copyGroup);
                     if (highlight > 0) {
-                        tint(highlightContext, row.factors[0].left(), top, row.factors.at(-1).right(),
-                            top + rowHeight, uiState.previewColors[0], opacity);
+                        drawDistributionHull(highlightContext, settings, row.factors, uiState.previewColors[0], opacity,
+                            { node: beam, first: 1, last: beam.layout.vLines.length - 2 });
                     }
                 });
                 if (highlight > 0) drawingContext.appendSvgElement(highlights);
@@ -6835,75 +6904,30 @@ ctx.font = SETTINGS.textFont;
                 return;
             }
 
-            const sumNode = data.sumNode;
-            const partitionCount = 1 + sumNode.args.length;
-            const colors = uiState.previewColors || getDistinctRandomColors(partitionCount);
-
-            if (direction === "left") {
-                fillProductFactorRange(selection.node, selection.firstPart, selection.lastPart - 1, colors[0]);
-                for (let i = 0; i < sumNode.args.length; i++) {
-                    fillSingleSumTermRegion(sumNode, i, colors[i + 1]);
-                }
-            } else {
-                fillProductFactorRange(selection.node, selection.firstPart + 1, selection.lastPart, colors[0]);
-                for (let i = 0; i < sumNode.args.length; i++) {
-                    fillSingleSumTermRegion(sumNode, i, colors[i + 1]);
-                }
-            }
+            const terms = data.sumNode.args;
+            const colors = uiState.previewColors || getDistinctRandomColors(1 + terms.length);
+            const first = selection.firstPart + (direction === "right" ? 1 : 0);
+            const last = selection.lastPart - (direction === "left" ? 1 : 0);
+            drawDistributionProductHull(selection.node, first, last, colors[0], direction);
+            terms.forEach((term, i) => drawDistributionHull(ctx, SETTINGS, [term], colors[i + 1], SETTINGS.overlayAlpha));
         }
 
         function drawFactoringPreview(direction) {
             const data = getFactoringData(direction);
-            if (!data || data.commonCount <= 0) {
-                return;
-            }
+            if (!data || data.commonCount <= 0) return;
 
-            const termCount = selection.lastPart - selection.firstPart + 1;
-            const partitionCount = 1 + termCount;
-            const colors = uiState.previewColors || getDistinctRandomColors(partitionCount);
-
-            for (let termOffset = 0; termOffset < termCount; termOffset++) {
-                const termIndex = selection.firstPart + termOffset;
-                const termNode = selection.node.args[termIndex];
-                const factorNodes = getTermFactors(termNode);
-
+            const colors = uiState.previewColors || getDistinctRandomColors(1 + data.selectedTerms.length);
+            data.selectedTerms.forEach((term, i) => {
+                const last = term.args.length - 1;
                 if (direction === "left") {
-                    if (data.commonCount === 1) {
-                        fillHighlightRect(factorNodes[0], colors[0]);
-                    } else {
-                        fillProductFactorRange(termNode, 0, data.commonCount - 1, colors[0]);
-                    }
-
-                    const remainderFirst = data.commonCount;
-                    const remainderLast = factorNodes.length - 1;
-                    if (remainderFirst <= remainderLast) {
-                        if (termNode.type === "prod") {
-                            fillProductFactorRange(termNode, remainderFirst, remainderLast, colors[1 + termOffset]);
-                        } else {
-                            fillHighlightRect(termNode, colors[1 + termOffset]);
-                        }
-                    }
+                    drawDistributionProductHull(term, 0, data.commonCount - 1, colors[0], direction);
+                    drawDistributionProductHull(term, data.commonCount, last, colors[i + 1]);
                 } else {
-                    const firstCommon = factorNodes.length - data.commonCount;
-                    const lastCommon = factorNodes.length - 1;
-
-                    if (data.commonCount === 1) {
-                        fillHighlightRect(factorNodes[lastCommon], colors[0]);
-                    } else {
-                        fillProductFactorRange(termNode, firstCommon, lastCommon, colors[0]);
-                    }
-
-                    const remainderFirst = 0;
-                    const remainderLast = factorNodes.length - data.commonCount - 1;
-                    if (remainderFirst <= remainderLast) {
-                        if (termNode.type === "prod") {
-                            fillProductFactorRange(termNode, remainderFirst, remainderLast, colors[1 + termOffset]);
-                        } else {
-                            fillHighlightRect(termNode, colors[1 + termOffset]);
-                        }
-                    }
+                    const firstCommon = term.args.length - data.commonCount;
+                    drawDistributionProductHull(term, firstCommon, last, colors[0], direction);
+                    drawDistributionProductHull(term, 0, firstCommon - 1, colors[i + 1]);
                 }
-            }
+            });
         }
 
         function drawIdentityInsertionPreview(identityKind) {
@@ -7048,38 +7072,25 @@ ctx.font = SETTINGS.textFont;
             }
 
             if (data.type === "distribution") {
-                for (const region of data.factorRegions) {
-                    if (region.firstIndex === region.lastIndex) {
-                        fillHighlightRect(region.node.args[region.firstIndex], data.colors[0]);
-                    } else {
-                        fillProductFactorRange(region.node, region.firstIndex, region.lastIndex, data.colors[0]);
-                    }
+                for (const { node, firstIndex, lastIndex } of data.factorRegions) {
+                    drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[0], data.direction);
                 }
-                for (let i = 0; i < data.termRegions.length; i++) {
-                    const region = data.termRegions[i];
-                    if (region.firstIndex === region.lastIndex) {
-                        fillHighlightRect(region.node.args[region.firstIndex], data.colors[i + 1]);
+                data.termRegions.forEach(({ node, firstIndex, lastIndex }, i) => {
+                    if (node.type === "prod") {
+                        drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[i + 1]);
                     } else {
-                        fillProductFactorRange(region.node, region.firstIndex, region.lastIndex, data.colors[i + 1]);
+                        drawDistributionHull(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha);
                     }
-                }
+                });
                 return;
             }
 
             if (data.type === "factoring") {
-                for (const region of data.commonFactorRegions) {
-                    if (region.firstIndex === region.lastIndex) {
-                        fillHighlightRect(region.node.args[region.firstIndex], data.colors[0]);
-                    } else {
-                        fillProductFactorRange(region.node, region.firstIndex, region.lastIndex, data.colors[0]);
-                    }
+                for (const { node, firstIndex, lastIndex } of data.commonFactorRegions) {
+                    drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[0], data.direction);
                 }
-                for (let i = 0; i < data.remainderNodes.length; i++) {
-                    fillHighlightRect(
-                        data.remainderNodes[i],
-                        data.colors[1 + i]
-                    );
-                }
+                data.remainderNodes.forEach((node, i) =>
+                    drawDistributionHull(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha));
             }
         }
 
@@ -8892,6 +8903,7 @@ ctx.font = SETTINGS.textFont;
 
             return {
                 type: "distribution",
+                direction,
                 factorRegions,
                 termRegions,
                 colors
@@ -8952,6 +8964,7 @@ ctx.font = SETTINGS.textFont;
 
             return {
                 type: "factoring",
+                direction,
                 commonFactorRegions,
                 remainderNodes,
                 colors

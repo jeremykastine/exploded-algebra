@@ -409,13 +409,28 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             g: '((9)*(((2)*(x)*(3))+((2)*(x)*(4)))*(8))' });
         await select([], 1, 3);
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
-        const factorHighlights = workspace.locator('[data-distribution-factors] > rect');
+        const factorHighlights = workspace.locator('[data-distribution-factors] > path');
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
         assert.equal(await factorHighlights.count(), 1);
         const groupHighlight = await factorHighlights.boundingBox();
         const secondFactor = await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).boundingBox();
         const firstFactor = await workspace.locator(':scope > text').filter({ hasText: /^2$/ }).boundingBox();
         assert(groupHighlight.x < firstFactor.x && groupHighlight.x + groupHighlight.width > secondFactor.x + secondFactor.width);
+        const includesJoiningSeparator = await factorHighlights.evaluate(hull => {
+            const svg = hull.ownerSVGElement;
+            const texts = [...svg.querySelectorAll(':scope > text')];
+            const factor = texts.find(text => text.textContent === 'x').getBBox();
+            const term = texts.find(text => text.textContent === '3').getBBox();
+            const bars = [...svg.querySelectorAll(':scope > path[stroke^="url"]')].map(bar => bar.getBBox());
+            const joiningBar = bars.find(bar => bar.width === 0 && bar.height > 0 &&
+                bar.x > factor.x + factor.width && bar.x < term.x);
+            if (!joiningBar) return false;
+            return [0, 0.5, 1].every(fraction =>
+                hull.isPointInFill(new DOMPoint(joiningBar.x, joiningBar.y + joiningBar.height * fraction)));
+        });
+        assert(includesJoiningSeparator, 'The factor hull covers the whole joining bar and multiplication sign');
+        assert((await factorHighlights.getAttribute('d')).match(/L/g).length > 4,
+            'The factor shading follows the visible parts instead of their bounding rectangle');
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'separated');
         assert.equal(await factorHighlights.count(), 2);
         await settled();
