@@ -9,7 +9,7 @@ function extract(name) {
     return match[0];
 }
 const scope = {
-  numericalRewriteIndex: 0, resetGuidedCelebration() {},
+  numericalRewriteIndex: 0, playbackHasMoved: false, resetGuidedCelebration() {},
     window: {}, compilingMoves: false, restoringGuidedUndo: false,
     expressionUndoHistory: [], completedSteps: [], completionExportReadyForRun: false,
     completionExportCompletedAtDate: null, solutionRecorder: { actions: [], demoSteps: [] },

@@ -3972,7 +3972,6 @@
             position: relative;
             z-index: 1;
         }
-        .workspace-playback-arrow,
         .workspace-rewrite-arrow {
             fill: none;
             stroke: #b4b4b4;
@@ -3984,6 +3983,10 @@
         .workspace-rewrite-card-face {
             fill: #fafafa;
             stroke: #b5bcc5;
+        }
+        [data-workspace-exploded="goal"] > .workspace-rewrite-card-face {
+            fill: #f1f7ef;
+            stroke: #86a17e;
         }
         .workspace-rewrite-card:not(.workspace-rewrite-next) > g {
             opacity: 0.65;
@@ -4315,7 +4318,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T23:28:27-05:00">12/17/26, 11:28 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T23:42:59-05:00">12/17/26, 11:42 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4454,7 +4457,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-exploded-rewrite-row"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-horizontal-playback"></script>
 
 </body>
 </html>

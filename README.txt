@@ -11,14 +11,16 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback opens on the editable exploded expression. Pan above it to see the
-original or below it to see the goal. Arrows connect the three expressions.
-Reset View returns to the working expression.
+Playback opens on the editable exploded expression. The goal card sits at
+the far right and disappears when the exercise is complete. After the first
+completed move, the original expression appears at the far left. Used rewrite
+cards sit between the original and the working expression in recorded order.
+Pan left or right to explore the row. Reset View returns to the working expression.
 
-Remaining rewrites form a horizontal row to the right of the current
-expression. Each card shows the exploded expression before the rewrite, a down
-arrow, and the exploded result. Pan the workspace to see later cards. The
-highlighted leftmost card shows the next rewrite. Select a matching part and
+Remaining rewrites sit between the working expression and the goal. Each card
+shows the exploded expression before the rewrite, a down arrow, and the
+exploded result. The highlighted card immediately right of the working
+expression shows the next rewrite. Select a matching part and
 press 123 to apply it. When the card calls for introducing A - A from 0,
 A * inverse(A) from 1, or a zero product from 0, the corresponding property
 button can also apply the rewrite. The optional starting-expression setup
@@ -34,8 +36,8 @@ with the structure of the highlighted card can be used.
 Completion requires using each recorded numerical rewrite and matching the goal's
 expression tree. A confetti
 celebration occurs once the final transformation settles; reduced-motion
-preferences use a quiet version. Undo restores the expression and its remaining
-cards. Reset restores the original start
+preferences use a quiet version. Undo restores the expression and the timeline
+at that step. Reset restores the original start
 and rewrite sequence. Pan and zoom are independent of mathematical Undo.
 
 SHARING AND OPENING EXERCISES
