@@ -8,6 +8,7 @@ const codec = require('../moves-codec');
 const root = path.resolve(__dirname, '..');
 const url = pathToFileURL(path.join(root, 'exploded-algebra.html')).href;
 const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf8');
+assert(source.includes('setInterval(fillWorkspaceRewriteCards, 100)'));
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.testEA = {
             get state() { return { text: expressionRoot && expressionToFullyParenthesizedText(expressionRoot),
@@ -58,14 +59,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const rewrites = page.locator('#workspaceRewriteBackground');
         const rewriteCards = rewrites.locator('.workspace-rewrite-card');
         const rewriteWeights = () => page.evaluate(() => testEA.rewriteWeights);
-        const assertCardsFit = () => rewriteCards.evaluateAll(cards => {
-            const rects = cards.map(card => card.getBoundingClientRect());
-            return rects.every((rect, index) =>
-                rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
-                rects.slice(0, index).every(other =>
-                    rect.right <= other.left || rect.left >= other.right ||
-                    rect.bottom <= other.top || rect.top >= other.bottom));
-        });
+        const assertCardsFit = () => rewriteCards.evaluateAll(cards => cards.every(card => {
+            const rect = card.getBoundingClientRect();
+            return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+        }));
         const originalNotation = workspace.locator('[data-workspace-notation="original"]');
         const currentNotation = workspace.locator('[data-workspace-notation="current"]');
         const goalNotation = workspace.locator('[data-workspace-notation="goal"]');
@@ -115,14 +112,39 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return { opacity: Number(style.opacity), text: style.color, background: style.backgroundColor,
                 font: parseFloat(style.fontSize), duration: animation.effect.getTiming().duration };
         });
-        assert.deepEqual(cardStyle, { opacity: 1, text: 'rgb(255, 255, 255)', background: 'rgb(170, 170, 170)',
+        const { background: cardColor, ...style } = cardStyle;
+        assert.deepEqual(style, { opacity: 1, text: 'rgb(255, 255, 255)',
             font: baseFont, duration: 5000 });
+        const colorChannels = cardColor.match(/\d+/g).map(Number);
+        assert(Math.min(...colorChannels) >= 128 && Math.max(...colorChannels) > Math.min(...colorChannels));
         const initialCardBox = await firstCard.boundingBox();
         close(await firstCard.evaluate(card => {
             card.getAnimations()[0].currentTime = 2500;
             return Number(getComputedStyle(card).opacity);
         }) * 100, 50);
         assert.deepEqual(await firstCard.boundingBox(), initialCardBox);
+        assert(await assertCardsFit());
+        const overlappingCards = await page.evaluate(() => {
+            const background = document.querySelector('#workspaceRewriteBackground');
+            const count = background.children.length;
+            const savedRandom = Math.random;
+            let draw = 0;
+            Math.random = () => {
+                const index = draw++;
+                return index === 3 ? 0.1 : index === 7 ? 0.65 : 0.999999;
+            };
+            try {
+                testEA.fillCards();
+                testEA.fillCards();
+                return [...background.children].slice(count)
+                    .map(card => ({ bounds: card.getBoundingClientRect().toJSON(), color: card.style.backgroundColor }));
+            } finally {
+                Math.random = savedRandom;
+            }
+        });
+        assert.equal(overlappingCards.length, 2);
+        assert.deepEqual(overlappingCards[0].bounds, overlappingCards[1].bounds, 'Two cards can share the same position');
+        assert.notEqual(overlappingCards[0].color, overlappingCards[1].color);
         assert(await assertCardsFit());
 
         const drag = async (x, y, dx, dy) => {
@@ -492,6 +514,19 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await open({ s: sum, r: [[sum, `(${total})`]], g: `(${total})` });
         await page.evaluate(() => testEA.fillCards());
         assert.equal(await rewriteCards.count(), 0, 'A card wider than the screen waits for more space');
+        await open({ s: sum, r: [[sum, `(${total})`], ['((2)+(3))', '(5)']], g: `(${total})` });
+        const fittingIndex = await page.evaluate(() => {
+            const savedRandom = Math.random;
+            Math.random = () => 0;
+            try {
+                testEA.fillCards();
+                return document.querySelector('#workspaceRewriteBackground').lastElementChild?.dataset.rewriteIndex;
+            } finally {
+                Math.random = savedRandom;
+            }
+        });
+        assert.equal(fittingIndex, '1', 'The same tick can choose a substitute card that fits');
+        assert(await assertCardsFit());
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
         console.log('Browser playback: playback timeline, fading cards with fixed size and bounds, weighted reusable substitutions, Undo, legacy recordings, distribution and factoring passed.');

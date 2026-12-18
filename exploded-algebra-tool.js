@@ -5545,7 +5545,7 @@ ctx.font = SETTINGS.textFont;
                 if (expressionRoot) {
                     drawExpression();
                 }
-                if (displayedPlayback?.items.length) fillWorkspaceRewriteCards();
+                if (displayedPlayback?.items.length) removeOffscreenRewriteCards();
                 if (pendingResponsiveWorkspaceView) {
                     restoreWorkspaceView(pendingResponsiveWorkspaceView);
                 } else if (!workspaceViewManuallyPanned) {
@@ -6234,55 +6234,67 @@ ctx.font = SETTINGS.textFont;
             return item.measurement;
         }
 
-        function fillWorkspaceRewriteCards() {
-            const { items, totalWeight } = displayedPlayback;
+        function getWorkspaceRewriteCardBounds() {
             const layer = workspaceRewriteBackground.getBoundingClientRect();
             const viewport = getFloatingPaletteViewportBounds();
-            const bounds = {
+            return {
                 left: Math.max(layer.left, viewport.left),
                 top: Math.max(layer.top, viewport.top),
                 right: Math.min(layer.right, viewport.right),
-                bottom: Math.min(layer.bottom, viewport.bottom)
+                bottom: Math.min(layer.bottom, viewport.bottom),
+                originX: layer.left,
+                originY: layer.top
             };
-            if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return;
-            const occupied = [];
-            const gap = 8;
-            const overlapsCard = (left, top, right, bottom, margin = gap) => occupied.some(rect =>
-                left < rect.right + margin && right > rect.left - margin &&
-                top < rect.bottom + margin && bottom > rect.top - margin);
+        }
+
+        function removeOffscreenRewriteCards(bounds = getWorkspaceRewriteCardBounds()) {
             for (const card of [...workspaceRewriteBackground.children]) {
                 const rect = card.getBoundingClientRect();
                 if (rect.left < bounds.left - 0.5 || rect.top < bounds.top - 0.5 ||
-                    rect.right > bounds.right + 0.5 || rect.bottom > bounds.bottom + 0.5 ||
-                    overlapsCard(rect.left, rect.top, rect.right, rect.bottom, 0)) {
+                    rect.right > bounds.right + 0.5 || rect.bottom > bounds.bottom + 0.5) {
                     card.remove();
-                } else {
-                    occupied.push(rect);
                 }
             }
+        }
+
+        function fillWorkspaceRewriteCards() {
+            const { items, totalWeight } = displayedPlayback;
+            const bounds = getWorkspaceRewriteCardBounds();
+            const spaceWidth = bounds.right - bounds.left;
+            const spaceHeight = bounds.bottom - bounds.top;
+            if (spaceWidth <= 0 || spaceHeight <= 0) return;
+            removeOffscreenRewriteCards(bounds);
 
             const fontSize = parseFontSize(SETTINGS.textFont) * workspaceZoom;
-            for (let attempt = 0; attempt < 16; attempt++) {
-                const left = bounds.left + Math.random() * (bounds.right - bounds.left);
-                const top = bounds.top + Math.random() * (bounds.bottom - bounds.top);
-                if (overlapsCard(left, top, left, top)) continue;
-
-                const ticket = Math.random() * totalWeight;
-                const item = items.find(rewrite => rewrite.weightLimit > ticket);
-                const { width, height } = measureWorkspaceRewriteCard(item, fontSize);
-                const right = left + width;
-                const bottom = top + height;
-                if (right > bounds.right || bottom > bounds.bottom || overlapsCard(left, top, right, bottom)) continue;
-
-                const card = item.template.cloneNode(true);
-                card.style.left = `${left - layer.left}px`;
-                card.style.top = `${top - layer.top}px`;
-                card.style.fontSize = `${fontSize}px`;
-                card.classList.add("workspace-rewrite-card-fading");
-                card.addEventListener("animationend", () => card.remove(), { once: true });
-                workspaceRewriteBackground.appendChild(card);
-                return;
+            const ticket = Math.random() * totalWeight;
+            let item = items.find(rewrite => rewrite.weightLimit > ticket);
+            let size = measureWorkspaceRewriteCard(item, fontSize);
+            if (size.width > spaceWidth || size.height > spaceHeight) {
+                // Keep the relative weights when the selected rewrite is too large.
+                let fittingWeight = 0;
+                const fitting = [];
+                for (const [index, candidate] of items.entries()) {
+                    if (candidate === item) continue;
+                    const candidateSize = measureWorkspaceRewriteCard(candidate, fontSize);
+                    if (candidateSize.width > spaceWidth || candidateSize.height > spaceHeight) continue;
+                    fittingWeight += candidate.weightLimit - (items[index - 1]?.weightLimit ?? 0);
+                    fitting.push({ item: candidate, size: candidateSize, weightLimit: fittingWeight });
+                }
+                if (!fitting.length) return;
+                const fittingTicket = Math.random() * fittingWeight;
+                ({ item, size } = fitting.find(candidate => candidate.weightLimit > fittingTicket));
             }
+
+            const left = bounds.left + Math.random() * (spaceWidth - size.width);
+            const top = bounds.top + Math.random() * (spaceHeight - size.height);
+            const card = item.template.cloneNode(true);
+            card.style.left = `${left - bounds.originX}px`;
+            card.style.top = `${top - bounds.originY}px`;
+            card.style.fontSize = `${fontSize}px`;
+            card.style.backgroundColor = `hsl(${Math.floor(Math.random() * 360)} 25% 64%)`;
+            card.classList.add("workspace-rewrite-card-fading");
+            card.addEventListener("animationend", () => card.remove(), { once: true });
+            workspaceRewriteBackground.appendChild(card);
         }
 
         function renderWorkspaceRewriteBackground(playback) {
@@ -6292,7 +6304,7 @@ ctx.font = SETTINGS.textFont;
                 workspaceRewriteBackground.replaceChildren();
                 workspaceRewriteBackground.hidden = items.length === 0;
                 displayedPlayback = { data: playback, items, progress: null, totalWeight: 0,
-                    timer: items.length ? setInterval(fillWorkspaceRewriteCards, 125) : null };
+                    timer: items.length ? setInterval(fillWorkspaceRewriteCards, 100) : null };
             }
             if (displayedPlayback.progress === usedNumericalRewrites) return;
             let unusedRank = 0;
