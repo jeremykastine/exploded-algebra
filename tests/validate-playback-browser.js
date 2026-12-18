@@ -64,9 +64,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await page.locator('dialog[open]').count(), 0);
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', '3', 'x']);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
-        assert.equal(await page.locator('#svgContainer').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(247, 245, 238)');
+        assert.equal(await page.locator('#svgContainer').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(216, 205, 185)');
         assert((await workspace.locator('.workspace-rewrite-card-face').evaluateAll(faces =>
             faces.every(face => getComputedStyle(face).fill === 'none'))), 'Playback card faces are transparent');
+        assert.deepEqual(await workspace.locator('[data-workspace-exploded] > .workspace-rewrite-card-face')
+            .evaluateAll(faces => faces.map(face => getComputedStyle(face).stroke)), ['none', 'none']);
         assert.deepEqual(await goalExploded.locator('text').allTextContents(), ['2', 'x', '6']);
         await assertExplodedOnly();
         assert.equal(await page.locator('#workspaceRewriteBackground, #nextNumericalRewrite').count(), 0);
@@ -103,6 +105,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.mouse.move(x, y);
             await page.mouse.down();
             await page.mouse.move(x + dx, y + dy, { steps: 5 });
+            await page.waitForTimeout(110);
             await page.mouse.up();
         };
         await drag(card.x + 10, card.y + 10, 40, 25);
@@ -115,6 +118,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await resetView();
 
         close((await currentOutline.boundingBox()).x, exploded.x);
+        const touchSession = await page.context().newCDPSession(page);
+        await touchSession.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 620, y: 430 }] });
+        for (const x of [570, 520]) {
+            await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 430 }] });
+        }
+        const beforeRelease = (await currentOutline.boundingBox()).x;
+        await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(x =>
+            document.querySelector('#expressionWorkspaceSvg > rect[stroke="#444444"]').getBoundingClientRect().x < x - 15,
+            beforeRelease);
+        await resetView();
+        await page.waitForTimeout(100);
+        close((await currentOutline.boundingBox()).x, exploded.x);
+        await touchSession.detach();
 
         const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
         const menu = page.locator('#workspaceUtilityMenuItems');
@@ -202,6 +219,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
+        const completedOriginal = await originalExploded.boundingBox();
+        const completedGoal = await goalExploded.boundingBox();
+        assert(completedOriginal.x >= 0 && completedGoal.x + completedGoal.width <= 1100,
+            'Both endpoints stay visible when the completed row fits');
+        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
         await open(repeated);
@@ -217,7 +239,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
         const cardStrokes = await remainingCards.locator(':scope > .workspace-rewrite-card-face')
             .evaluateAll(faces => faces.map(face => getComputedStyle(face).stroke));
-        assert.equal(new Set(cardStrokes).size, 1, 'The next and later cards use the same border');
+        assert.deepEqual(cardStrokes, ['none', 'none', 'none'], 'No rewrite card has a border');
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '0');
         const initialCurrentX = (await currentOutline.boundingBox()).x;
         await select([], 2, 3);

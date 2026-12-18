@@ -17,11 +17,17 @@ const workspace = {
 };
 const svgChild = {};
 const taps = [];
+const frames = new Map();
+let now = 0;
+let nextFrame = 0;
+let reduceMotion = false;
+let rightLimit = Infinity;
 const context = vm.createContext({
     currentExpressionRoot: {},
     workspacePointerStart: null,
     workspacePointers: new Map(),
     workspacePinchStart: null,
+    workspaceMomentumFrame: null,
     workspaceZoom: 1,
     WORKSPACE_ZOOM_MIN: 0.5,
     WORKSPACE_ZOOM_MAX: 3,
@@ -33,29 +39,40 @@ const context = vm.createContext({
     workspaceNotationLayer: { style: {} },
     getSvgWidth: () => 500,
     getSvgHeight: () => 400,
+    performance: { now: () => now },
+    requestAnimationFrame(callback) {
+        frames.set(++nextFrame, callback);
+        return nextFrame;
+    },
+    cancelAnimationFrame(id) { frames.delete(id); },
+    window: {
+        matchMedia: () => ({ matches: reduceMotion }),
+        addEventListener() {}
+    },
     document: {
         body: { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } },
         addEventListener(type, listener) { documentListeners[type] = listener; }
     },
     setWorkspacePan(x, y) {
-        context.workspacePanX = x;
+        context.workspacePanX = Math.min(x, rightLimit);
         context.workspacePanY = y;
         context.applyWorkspaceContentTransform();
     },
     handleWorkspaceTap(event) { taps.push(event); }
 });
+vm.runInContext(playerJs.match(/const WORKSPACE_FLING_.*;/g).join("\n"), context);
 for (const name of ["releaseWorkspacePointer", "isWorkspaceTap", "applyWorkspaceZoomSizing", "applyWorkspaceContentTransform"]) {
     const start = playerJs.indexOf(`        function ${name}(`);
     const end = playerJs.indexOf("\n        function ", start + 1);
     vm.runInContext(playerJs.slice(start, end), context);
 }
 vm.runInContext(playerJs.slice(
-    playerJs.indexOf("        function updateWorkspacePan("),
+    playerJs.indexOf("        function stopWorkspaceMomentum("),
     playerJs.indexOf('        document.addEventListener("pointerdown", e => {\n            if (dismissNumericalRewriteError())')
 ), context);
 
 function pointer(clientX, clientY, options = {}) {
-    return { clientX, clientY, pointerId: 1, pointerType: "mouse", button: 0, target: workspace, ...options };
+    return { clientX, clientY, timeStamp: now, pointerId: 1, pointerType: "mouse", button: 0, target: workspace, ...options };
 }
 workspaceListeners.pointerdown(pointer(10, 20, { target: svgChild }));
 documentListeners.pointermove(pointer(14, 20));
@@ -90,6 +107,7 @@ function touch(id, x, y) {
 }
 function resetView() {
     for (const pointer of [...context.workspacePointers.values()]) documentListeners.pointercancel(pointer);
+    context.stopWorkspaceMomentum();
     context.workspaceZoom = 1;
     context.workspacePanX = 20;
     context.workspacePanY = 30;
@@ -159,6 +177,62 @@ workspaceListeners.pointerdown(touch(1, 140, 160));
 documentListeners.pointerup(touch(1, 140, 160));
 assert.equal(taps.length, 2, "A fresh single-finger tap still selects after a pinch");
 
+function animateFrame() {
+    now += 16;
+    const pending = [...frames.values()];
+    frames.clear();
+    for (const callback of pending) callback(now);
+}
+function swipeToRelease(releaseDelay = 4, endEvent = "pointerup") {
+    resetView();
+    workspaceListeners.pointerdown(touch(1, 100, 100));
+    now += 24;
+    documentListeners.pointermove(touch(1, 145, 120));
+    now += 24;
+    documentListeners.pointermove(touch(1, 190, 140));
+    now += releaseDelay;
+    documentListeners[endEvent](touch(1, 190, 140));
+}
+swipeToRelease();
+const releaseX = context.workspacePanX;
+const releaseY = context.workspacePanY;
+animateFrame();
+const firstGlide = context.workspacePanX - releaseX;
+assert(firstGlide > 0 && context.workspacePanY > releaseY, "A quick swipe keeps moving in its release direction");
+const glideX = context.workspacePanX;
+animateFrame();
+assert(context.workspacePanX - glideX > 0 && context.workspacePanX - glideX < firstGlide,
+    "The glide gradually slows");
+for (let i = 0; i < 100 && frames.size; i++) animateFrame();
+assert.equal(frames.size, 0, "Momentum eventually stops");
+
+swipeToRelease();
+const interruptedX = context.workspacePanX;
+const tapsBeforeInterrupt = taps.length;
+workspaceListeners.pointerdown(touch(1, 190, 140));
+documentListeners.pointerup(touch(1, 190, 140));
+animateFrame();
+assert.equal(context.workspacePanX, interruptedX, "Touching the workspace stops the glide");
+assert.equal(taps.length, tapsBeforeInterrupt, "A touch that stops the glide must not select");
+
+rightLimit = 120;
+swipeToRelease();
+animateFrame();
+assert.equal(context.workspacePanX, rightLimit, "Momentum respects the pan limit");
+const edgeY = context.workspacePanY;
+animateFrame();
+assert.equal(context.workspacePanX, rightLimit);
+assert(context.workspacePanY > edgeY, "The other axis keeps coasting when one hits a limit");
+rightLimit = Infinity;
+
+swipeToRelease(120);
+assert.equal(frames.size, 0, "Pausing before release prevents a glide");
+swipeToRelease(4, "pointercancel");
+assert.equal(frames.size, 0, "A cancelled gesture does not start a glide");
+reduceMotion = true;
+swipeToRelease();
+assert.equal(frames.size, 0, "Reduced-motion preferences suppress the glide");
+
 assert(
     /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?viewLeft \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
         && /scheduleResponsiveLayoutRecalculation\(\)[\s\S]*?workspaceViewManuallyPanned[\s\S]*?resetWorkspacePanToDefault\(\)/.test(playerJs),
@@ -179,7 +253,7 @@ assert(
     "Conventional expressions must have no long-hold interaction"
 );
 
-console.log("Workspace pan and pinch zoom checks passed.");
+console.log("Workspace pan, momentum, and pinch zoom checks passed.");
 
 // Pan bounds include the outline and the entire expression layout.
 const boundsScope = vm.createContext({
@@ -190,6 +264,7 @@ const boundsScope = vm.createContext({
     expressionRoot: {}, workspaceZoom: 1, numericalRewriteIndex: 0, WORKSPACE_PAN_MIN_VISIBLE: 32,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
+    isMinimalPlaybackComplete: () => false,
     clampWorkspacePan: (x, y) => ({ x, y })
 });
 for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
@@ -211,6 +286,10 @@ assert.equal(boundsScope.getDefaultWorkspacePan().x, -10,
 boundsScope.numericalRewriteIndex = 1;
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
     "Playback reset brings the working expression back into view");
+boundsScope.isMinimalPlaybackComplete = () => true;
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -10,
+    "The completed row starts with the original when it all fits");
+boundsScope.isMinimalPlaybackComplete = () => false;
 boundsScope.numericalRewriteIndex = 0;
 boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,

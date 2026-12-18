@@ -15,7 +15,9 @@ Playback keeps the original expression at the far left and the goal at the
 far right. Used rewrite cards sit between the original and the working
 expression. Remaining cards sit between the working expression and the goal.
 At completion, the final expression and the goal are side by side. Pan left
-or right to explore the row. Reset View returns to the working expression.
+or right to explore the row. A quick swipe coasts to a stop. Touch or click
+the workspace to interrupt it. Reset View returns to the working expression
+and shows both endpoints when the completed row fits on screen.
 
 Each rewrite card shows the exploded expression before the rewrite, a down
 arrow, and the exploded result. The card immediately right of the working
