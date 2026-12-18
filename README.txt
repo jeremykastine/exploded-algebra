@@ -17,9 +17,12 @@ the original in both notations, or below them to see the goal in both
 notations. Arrows connect the three positions. Reset View returns to the
 working expressions.
 
-Recorded numerical substitutions drift across the background. Earlier unused
-substitutions tend to appear larger, and used substitutions can still appear
-and be applied again. Play can use matching substitutions in any order.
+Recorded numerical substitutions appear on light-gray cards in open areas of
+the background. Each card stacks the original expression, a down arrow, and
+the replacement. It holds its position and initial font size as it fades
+over five seconds. Earlier unused substitutions are more likely to appear,
+and used substitutions can appear and be applied again. Play can use matching
+substitutions in any order.
 Select a part of the expression and press 123 to apply a saved replacement.
 When several replacements match, the palette lets you choose one.
 Introducing A - A from 0, A * inverse(A) from 1,

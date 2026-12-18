@@ -4001,40 +4001,30 @@
             inset: 0;
             overflow: hidden;
             pointer-events: none;
-            color: #a0a0a0;
         }
-        .workspace-rewrite-lane {
+        .workspace-rewrite-card {
             position: absolute;
-            left: 0;
-            display: flex;
-            align-items: center;
-            gap: clamp(5rem, 18vw, 14rem);
+            display: grid;
+            justify-items: center;
+            gap: 4px;
             width: max-content;
-            animation: workspace-rewrite-drift linear infinite;
-        }
-        .workspace-floating-rewrite {
+            padding: 10px 14px;
+            border-radius: 6px;
+            background: #aaa;
+            color: white;
+            text-align: center;
             white-space: pre;
             font-family: Verdana, Arial, Helvetica, sans-serif;
-            transition: font-size 0.8s ease;
+            line-height: 1.2;
         }
-        @keyframes workspace-rewrite-drift {
-            from { transform: translateX(calc(100vw + 1rem)); }
-            to { transform: translateX(calc(-100% - 1rem)); }
+        .workspace-rewrite-card-arrow { line-height: 1; }
+        .workspace-rewrite-card .katex { font-size: 1em; }
+        .workspace-rewrite-card-fading {
+            animation: workspace-rewrite-fade 5s linear forwards;
         }
-        @media (prefers-reduced-motion: reduce) {
-            .workspace-rewrite-background:not([hidden]) {
-                display: grid;
-                align-content: space-evenly;
-                padding: 0 6vw;
-            }
-            .workspace-rewrite-lane {
-                position: static;
-                flex-wrap: wrap;
-                width: auto;
-                gap: 1rem 2rem;
-                animation: none;
-            }
-            .workspace-floating-rewrite { transition: none; }
+        @keyframes workspace-rewrite-fade {
+            from { opacity: 1; }
+            to { opacity: 0; }
         }
         .workspace-expression-label {
             margin-inline-end: 0.25em;
@@ -4342,7 +4332,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T19:51:35-05:00">12/17/26, 7:51 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T20:47:28-05:00">12/17/26, 8:47 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4482,7 +4472,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-playback-drift"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-playback-cards"></script>
 
 </body>
 </html>
