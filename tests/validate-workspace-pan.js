@@ -160,7 +160,7 @@ documentListeners.pointerup(touch(1, 140, 160));
 assert.equal(taps.length, 2, "A fresh single-finger tap still selects after a pinch");
 
 assert(
-    /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?contentBounds\.top \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
+    /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?\(workspaceHomeTop \?\? contentBounds\.top\) \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
         && /scheduleResponsiveLayoutRecalculation\(\)[\s\S]*?workspaceViewManuallyPanned[\s\S]*?resetWorkspacePanToDefault\(\)/.test(playerJs),
     "Responsive mode changes must keep the combined notation group anchored at the upper-left"
 );
@@ -186,7 +186,7 @@ const boundsScope = vm.createContext({
     SETTINGS: { expressionOutline: true, expressionOutlinePadding: 16 },
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
-    workspaceSceneBounds: null,
+    workspaceSceneBounds: null, workspaceHomeTop: null,
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10 }),
@@ -205,3 +205,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
     "Pan bounds extend to the full width and height of the layout");
 assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
     "Reset aligns the expression layout with the top of the safe area");
+boundsScope.workspaceHomeTop = 700;
+assert.equal(boundsScope.getDefaultWorkspacePan().y, -690,
+    "Playback reset brings the working expression back into view");

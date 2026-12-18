@@ -11,15 +11,18 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback stacks four boxed expressions. The original in conventional notation
-comes first, followed by the current expression in conventional and exploded
-notation, then the goal in conventional notation. The full list
-of recorded numerical substitutions sits to the right of the editable
-exploded expression. The list stays in chronological order and highlights
-the next available rewrite as you work or undo.
+Playback opens on the current conventional expression and the editable
+exploded expression just below it. Pan above the working expressions to see
+the original in both notations, or below them to see the goal in both
+notations. Arrows connect the three positions. Reset View returns to the
+working expressions.
 
-Select a part matching the next rewrite's original expression, then press 123
-to apply the saved replacement. Introducing A - A from 0, A * inverse(A) from 1,
+Recorded numerical substitutions drift across the background. Earlier unused
+substitutions tend to appear larger, and used substitutions can still appear
+and be applied again. Play can use matching substitutions in any order.
+Select a part of the expression and press 123 to apply a saved replacement.
+When several replacements match, the palette lets you choose one.
+Introducing A - A from 0, A * inverse(A) from 1,
 or a zero product from 0 also uses the saved replacement. Each of those steps
 can use 123 or its matching property button. The optional starting-expression
 setup can still use the builder. During transformations the recorded replacement
@@ -29,14 +32,14 @@ Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum
 or a product within a product is retained. No commutation, numerical evaluation,
 or identity removal is done by the matching process. Repeated rewrites remain
-separate steps, and any matching occurrence can consume the next step. There
+separate steps, and a rewrite counts toward its earliest unused matching step. There
 are no saved selection paths or occurrence identities in a minimal exercise.
 
-Completion requires consuming every numerical rewrite and matching the goal's
-expression tree. The goal remains visible after completion. A confetti
+Completion requires using each recorded numerical rewrite and matching the goal's
+expression tree. A confetti
 celebration occurs once the final transformation settles; reduced-motion
-preferences use a quiet version. Undo restores the expression and numerical
-rewrite position and clears the celebration. Reset restores the original start
+preferences use a quiet version. Undo restores the expression and which
+rewrites count as used. Reset restores the original start
 and rewrite sequence. Pan and zoom are independent of mathematical Undo.
 
 SHARING AND OPENING EXERCISES

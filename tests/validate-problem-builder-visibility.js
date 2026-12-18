@@ -89,7 +89,7 @@ function checkImportAndExport() {
     "canNumericalRewrite", "makePrescribedNumericalGuide", "numericalRewriteNodesHaveSameStructure",
     "normalizeCloneForMatching", "isValueNode", "isInvNode", "makeSumFromTerms", "makeProductFromFactors",
     "isAlwaysZeroExpression", "hasKnownZeroDivisor", "getRecordedInsertionTool", "isValidRecordedRewrite",
-    "recordedInsertionTool", "isRecordedRewriteTool", "getPlaybackRewriteForTool",
+    "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrites", "getPlaybackRewriteChoices",
     "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
     "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed"
   ];
@@ -142,15 +142,16 @@ function checkImportAndExport() {
   scope.exported = { playbackData: data };
   scope.prescribedGuide = vm.runInContext("makePrescribedNumericalGuide(exported)", scope);
   assert.equal(scope.prescribedGuide.rewrites.length, 2);
-  scope.numericalRewriteIndex = 0;
+  scope.usedNumericalRewrites = new Set();
+  scope.buildingStartingExpression = false;
   scope.getCurrentDemoStep = () => null;
   scope.isDemoModeActive = () => false;
   scope.prescribedRewritesEnabled = true;
   scope.uiState = { stage: "idle" };
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((2)+(4))'))", scope)),
     ["((3)*(2))"]);
-  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((3)*(2))'))", scope)), [],
-    "Later rewrites must remain unavailable");
+  assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((3)*(2))'))", scope)),
+    ["((1)+(5))"], "Later matching rewrites are available");
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('((4)+(2))'))", scope)), [],
     "Recorded operand order matters");
   assert.deepEqual(Array.from(vm.runInContext("getPrescribedNumericalRewriteChoices(textToExpression('(6)'))", scope)), [],
@@ -167,15 +168,16 @@ function checkImportAndExport() {
   scope.finishOperation = () => events.push("finish");
   vm.runInContext("activateTool('numericalEquivalence')", scope);
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
-  assert.equal(scope.numericalRewriteIndex, 1);
+  assert.deepEqual([...scope.usedNumericalRewrites], [0]);
   assert.equal(scope.solutionRecorder.actions.at(-1).numericalRewrite.to, "((3)*(2))");
   vm.runInContext("activateTool('numericalRewrite')", scope);
-  assert.deepEqual(events.splice(0), [], "An earlier rewrite cannot be used again");
+  assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((3)*(2))", "finish"]);
+  assert.deepEqual([...scope.usedNumericalRewrites], [0], "Reusing a rewrite does not add a checkpoint");
   selected = "((3)*(2))";
   vm.runInContext("activateTool('numericalRewrite')", scope);
   assert.deepEqual(events.splice(0), ["select", "numericalRewrite", "((1)+(5))", "finish"]);
-  assert.equal(scope.numericalRewriteIndex, 2);
-  assert.equal(scope.getPrescribedNumericalRewriteChoices().length, 0);
+  assert.deepEqual([...scope.usedNumericalRewrites], [0, 1]);
+  assert.deepEqual(Array.from(scope.getPrescribedNumericalRewriteChoices()), ["((1)+(5))"]);
   const repeated = { playbackData: { r: [data.r[0], data.r[0], data.r[1]] } };
   scope.repeated = repeated;
   assert.equal(vm.runInContext("makePrescribedNumericalGuide(repeated).rewrites.length", scope), 3,

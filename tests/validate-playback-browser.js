@@ -11,7 +11,7 @@ const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.testEA = {
             get state() { return { text: expressionRoot && expressionToFullyParenthesizedText(expressionRoot),
-                index: numericalRewriteIndex, mode: assistanceMode, building: buildingStartingExpression,
+                index: usedNumericalRewrites.size, used: [...usedNumericalRewrites], mode: assistanceMode, building: buildingStartingExpression,
                 stage: uiState.stage, complete: isMinimalPlaybackComplete(), data: getCurrentLevel()?.playbackData,
                 celebrated: guidedCompletionCelebrated }; },
             select(path, firstPart, lastPart) {
@@ -50,58 +50,98 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).mode, 'playback');
         assert.equal(await page.locator('.demo-selection-outline, .demo-highlight').count(), 0);
         const workspace = page.locator('#expressionWorkspaceSvg');
-        const rewrites = workspace.locator('#workspaceNumericalSubstitutions');
-        const rewriteRows = rewrites.locator('li');
-        const activeRewrite = rewrites.locator('li[aria-current="step"]');
-        const rewriteTexts = async () => (await rewriteRows.allTextContents()).map(text => text.replace(/\s+/g, ''));
-        const rewriteText = async () => (await activeRewrite.textContent()).replace(/\s+/g, '');
+        const rewrites = page.locator('#workspaceRewriteBackground');
+        const rewriteRows = rewrites.locator('[data-rewrite-index]');
+        const rewriteTexts = () => rewriteRows.evaluateAll(rows =>
+            rows.sort((a, b) => a.dataset.rewriteIndex - b.dataset.rewriteIndex)
+                .map(row => row.textContent.replace(/\s+/g, '')));
+        const rewriteSize = index => rewrites.locator(`[data-rewrite-index="${index}"]`)
+            .evaluate(row => parseFloat(row.style.fontSize));
         const originalNotation = workspace.locator('[data-workspace-notation="original"]');
         const currentNotation = workspace.locator('[data-workspace-notation="current"]');
         const goalNotation = workspace.locator('[data-workspace-notation="goal"]');
+        const originalExploded = workspace.locator('[data-workspace-exploded="original"]');
+        const goalExploded = workspace.locator('[data-workspace-exploded="goal"]');
         const currentOutline = workspace.locator(':scope > rect[stroke="#444444"]');
+        const resetView = () => page.locator('[data-workspace-action=resetZoom]').click();
         assert.equal(await page.locator('dialog[open]').count(), 0);
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', '3', 'x']);
-        assert.equal(await rewriteText(), '2*3→6');
+        assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
+        assert.deepEqual(await goalExploded.locator('text').allTextContents(), ['2', 'x', '6']);
+        assert.deepEqual(await rewriteTexts(), ['2*3→6']);
         assert.match(await currentNotation.textContent(), /2\*\( 3 \+ x \)/);
         assert.equal(await originalNotation.textContent(), await currentNotation.textContent());
         assert.equal(await goalNotation.textContent(), '2*x + 6');
         for (const notation of [originalNotation, currentNotation, goalNotation]) {
             assert.deepEqual(await notation.locator('.workspace-conventional-expression').evaluate(expression => {
                 const style = getComputedStyle(expression);
-                return [style.borderTopWidth, style.borderTopColor, style.color];
-            }), ['1px', 'rgb(153, 153, 153)', 'rgb(119, 119, 119)']);
+                return [style.borderTopWidth, style.color];
+            }), ['1px', notation === currentNotation ? 'rgb(51, 51, 51)' : 'rgb(160, 160, 160)']);
         }
-        assert.equal(await workspace.locator('rect[stroke="#444444"]').count(), 1);
-        assert.equal(await page.locator('#workspaceCurrentNotation').count(), 0);
-        assert.equal(await page.locator('#nextNumericalRewrite').count(), 0);
-        const cells = [originalNotation, currentNotation, currentOutline, goalNotation, rewrites];
+        assert.equal(await page.locator('#workspaceCurrentNotation, #nextNumericalRewrite').count(), 0);
+        assert.equal(await workspace.locator('.workspace-playback-arrow').count(), 2);
+        const cells = [originalNotation, originalExploded, currentNotation, currentOutline, goalNotation, goalExploded];
         const cellBoxes = () => Promise.all(cells.map(cell => cell.boundingBox()));
         const initialBoxes = await cellBoxes();
-        const [original, conventional, exploded, goal, list] = initialBoxes;
+        const [original, originalPicture, conventional, exploded, goal, goalPicture] = initialBoxes;
         const close = (a, b) => assert(Math.abs(a - b) < 2, `Expected ${a} to be close to ${b}`);
-        const centerY = box => box.y + box.height / 2;
-        const centerX = box => box.x + box.width / 2;
-        for (const [above, below] of [[original, conventional], [conventional, exploded], [exploded, goal]]) {
-            close(centerX(above), centerX(below));
-            assert(below.y - above.y - above.height >= 40, 'The four expressions are spaced vertically');
-        }
-        close(list.y, exploded.y);
-        assert(list.x - exploded.x - exploded.width >= 48);
+        close(conventional.x, exploded.x);
+        close(exploded.y - conventional.y - conventional.height, 12);
+        assert(conventional.y > 40 && conventional.y < 80);
+        assert(originalPicture.y + originalPicture.height < 0 && original.y + original.height < 0);
+        assert(goal.y > 800 && goalPicture.y > 800);
+        assert.equal(await rewrites.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
 
-        // The expressions and full list pan and zoom as one surface.
-        await page.mouse.move(list.x + 10, centerY(list));
-        await page.mouse.down();
-        await page.mouse.move(list.x + 50, centerY(list) + 25, { steps: 5 });
-        await page.mouse.up();
+        const lane = rewrites.locator('.workspace-rewrite-lane').first();
+        const motion = () => lane.evaluate(node => {
+            const animation = node.getAnimations()[0];
+            animation.pause();
+            const duration = animation.effect.getTiming().duration;
+            animation.currentTime = duration * 0.35;
+            return getComputedStyle(node).transform;
+        });
+        const initialMotion = await motion();
+        const laterMotion = await lane.evaluate(node => {
+            const animation = node.getAnimations()[0];
+            animation.currentTime += 1500;
+            return getComputedStyle(node).transform;
+        });
+        assert.notEqual(laterMotion, initialMotion, 'The background lane drifts across the viewport');
+        await motion();
+
+        const drag = async (x, y, dx, dy) => {
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + dx, y + dy, { steps: 5 });
+            await page.mouse.up();
+        };
+        await drag(conventional.x + 10, conventional.y + 10, 40, 25);
         (await cellBoxes()).forEach((box, index) => {
             close(box.x - initialBoxes[index].x, 40);
             close(box.y - initialBoxes[index].y, 25);
         });
+        assert.equal(await lane.evaluate(node => getComputedStyle(node).transform), initialMotion);
         await page.locator('[data-workspace-action=zoomIn]').click();
-        (await cellBoxes()).forEach((box, index) => {
-            assert(box.width > initialBoxes[index].width);
-        });
-        await page.locator('[data-workspace-action=resetZoom]').click();
+        (await cellBoxes()).forEach((box, index) => assert(box.width > initialBoxes[index].width));
+        assert.equal(await lane.evaluate(node => getComputedStyle(node).transform), initialMotion);
+        await resetView();
+
+        const panVertically = async offset => {
+            while (Math.abs(offset) > 1) {
+                const step = Math.max(-360, Math.min(360, offset));
+                await drag(35, step > 0 ? 120 : 510, 0, step);
+                offset -= step;
+            }
+        };
+        await panVertically(70 - original.y);
+        assert((await originalNotation.boundingBox()).y >= 65);
+        assert((await originalExploded.boundingBox()).y < 430);
+        await resetView();
+        await panVertically(70 - goal.y);
+        assert((await goalNotation.boundingBox()).y >= 65);
+        assert((await goalExploded.boundingBox()).y < 430);
+        await resetView();
+        close((await currentNotation.boundingBox()).y, conventional.y);
 
         const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
         const menu = page.locator('#workspaceUtilityMenuItems');
@@ -143,6 +183,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(loweredMenu.y > raisedToggle.y + raisedToggle.height, 'The menu opens below a toolbar near the top');
         await page.keyboard.press('Escape');
         await dragCorner('ne', 0, -raisePalette);
+        const unusedSize = await rewriteSize(0);
         const phases = new Set();
         await page.evaluate(() => {
             window.seenPhases = [];
@@ -159,7 +200,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0], 0, 1); await numerical();
         assert.equal((await state()).index, 1);
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
-        assert.equal(await activeRewrite.count(), 0, 'No rewrite is highlighted after the last one');
+        assert(await rewriteSize(0) < unusedSize, 'A used rewrite stays in the background at a smaller size');
         assert.deepEqual(await rewriteTexts(), ['2*3→6'], 'Completed substitutions stay visible');
         assert.match(await originalNotation.textContent(), /2\*\( 3 \+ x \)/);
         assert.equal(await currentNotation.textContent(), '6 + 2*x');
@@ -176,12 +217,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (let i = 0; i < 8 && (await state()).index; i++) await page.evaluate(() => testEA.undoExpressionStep());
         assert.equal((await state()).index, 0);
         assert.equal((await state()).celebrated, false);
-        assert.equal(await rewriteText(), '2*3→6', 'Undo restores the next rewrite');
-        // A narrow exploded expression remains selectable at its centered position.
+        close(await rewriteSize(0), unusedSize);
+        // The exploded expression remains selectable in the working view.
         const expanded = '(((2)*(2))+(1))';
         await open({ s: '(5)', r: [['(5)', expanded]], g: expanded });
-        const [, , smallCurrent, wideGoal] = await cellBoxes();
-        close(centerX(smallCurrent), centerX(wideGoal));
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
@@ -193,20 +232,30 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0]); await numerical();
         assert.equal((await state()).index, 2);
         assert.equal((await state()).complete, true);
-        // The full list stays in order while later steps remain unavailable.
+        // Later recorded rewrites can be used first, and undo restores the exact set of used steps.
         await open({ s: '((2)+(3)+(4)+(5))',
             r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)'], ['((5)+(9))', '(14)']], g: '(14)' });
-        assert.equal(await rewriteText(), '2+3→5');
         const expectedRewrites = ['2+3→5', '4+5→9', '5+9→14'];
         assert.deepEqual(await rewriteTexts(), expectedRewrites);
+        const laterSize = await rewriteSize(1);
         await select([], 2, 3); await numerical();
-        assert.equal((await state()).index, 0);
-        assert.equal(await rewriteText(), '2+3→5');
-        await page.mouse.click(20, 600);
+        assert.deepEqual((await state()).used, [1]);
+        assert(await rewriteSize(1) < laterSize);
+        await page.evaluate(() => testEA.undoExpressionStep());
+        assert.deepEqual((await state()).used, []);
+        close(await rewriteSize(1), laterSize);
+        await numerical();
         await select([], 0, 1); await numerical();
-        assert.equal((await state()).index, 1);
-        assert.equal(await rewriteText(), '4+5→9');
+        assert.deepEqual((await state()).used, [1, 0]);
         assert.deepEqual(await rewriteTexts(), expectedRewrites);
+        await select([], 0, 1); await numerical();
+        assert.equal((await state()).complete, true);
+        // A recorded pair can be used again without counting as another recorded step.
+        await open({ ...repeated, r: [repeated.r[0]] });
+        await select([1]); await numerical();
+        await select([0]); await numerical();
+        assert.deepEqual((await state()).used, [0]);
+        assert.equal((await state()).complete, true);
         // Ordered source operands remain significant.
         await open({ s: '((3)*(2))', r: [['((2)*(3))', '(6)']], g: '(6)' });
         await select([], 0, 1);
@@ -217,7 +266,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, true);
         // Goal-only exercises still require a structural transformation.
         await open({ s: '((x)+(2))', r: [], g: '((2)+(x))' });
-        assert.equal(await rewrites.count(), 0);
+        assert.equal(await rewrites.isVisible(), false);
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('commuteTerms')); await settled();
         assert.equal((await state()).complete, true);
         // Optional initial construction is free of guided clicks and matches the start.
@@ -225,7 +274,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).building, true);
         assert.match(await originalNotation.textContent(), /Starting expression/);
         assert.equal(await rewriteRows.count(), 2);
-        assert.equal(await activeRewrite.count(), 0);
         assert.equal(await goalNotation.isVisible(), true);
         await page.evaluate(() => {
             testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('pendingOperation', 'sum');
@@ -360,19 +408,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.waitForFunction(() => window.testEA.state.mode === 'playback');
         assert.deepEqual((await state()).data, insertionData, 'Legacy selections and expression states recover the insertion pairs');
         await open(insertionData);
-        assert.equal(await rewriteText(), '0→x-x');
+        assert.equal((await rewriteTexts())[0], '0→x-x');
         await select([0]);
-        await page.locator('[data-contextual-rule-pair="zero-product"]').click();
-        assert.equal((await state()).stage, 'idle', 'An out-of-order insertion never opens the builder');
-        assert.equal((await state()).index, 0);
+        await numerical();
+        assert.equal((await state()).stage, 'numericalChoices', 'Multiple matches offer a choice without opening the builder');
+        const choices = page.locator('[data-action="chooseNumericalRewrite"]');
+        assert.equal(await choices.count(), 2);
+        await choices.first().click();
+        assert.deepEqual((await state()).used, [0]);
         for (const [i, { path, button }] of insertions.entries()) {
-            if (i > 0) await select(path);
-            if (i === 0) await numerical();
-            else await page.locator(`[data-contextual-rule-pair="${button}"]`).click();
+            if (i === 0) continue;
+            await select(path);
+            await page.locator(`[data-contextual-rule-pair="${button}"]`).click();
             assert.equal((await state()).stage, 'idle');
             assert.equal((await state()).index, i + 1);
             assert.equal(await rewriteRows.count(), insertions.length);
-            assert.equal(await activeRewrite.count(), i < insertions.length - 1 ? 1 : 0);
         }
         assert.equal((await state()).complete, true);
         // Reset interrupts pending animation; later frames must not mutate the reset expression.
@@ -387,13 +437,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         assert.equal(await page.evaluate(() => testEA.getAnimation() === undefined || testEA.getAnimation() === null), true);
         await settled();
-        // The full list pans and pinch-zooms with the expressions on a phone.
+        // The working view pinch-zooms on a phone while reduced-motion rewrites stay still.
         await page.setViewportSize({ width: 390, height: 844 });
         await open(distribution);
-        assert.equal(await rewriteText(), '2*3→6');
-        const mobileList = await rewrites.boundingBox();
-        assert(mobileList && mobileList.x >= 0 && mobileList.x + mobileList.width <= 390);
-        assert(mobileList.y + mobileList.height <= 844);
+        assert.deepEqual(await rewriteTexts(), ['2*3→6']);
+        assert.equal(await lane.evaluate(node => node.getAnimations().length), 0);
+        const mobileLane = await lane.boundingBox();
 
         const beforePinch = await cellBoxes();
         const touch = await page.context().newCDPSession(page);
@@ -409,21 +458,15 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(box.width > beforePinch[index].width * 1.5, 'Every cell scales with the same pinch gesture');
         });
 
+        assert.deepEqual(await lane.boundingBox(), mobileLane);
+
         const operand = '1' + '0'.repeat(32);
         const total = '2' + '0'.repeat(32);
         const sum = `((${operand})+(${operand}))`;
         await open({ s: sum, r: [[sum, `(${total})`]], g: `(${total})` });
-        const wideList = await rewrites.boundingBox();
-        assert(wideList.width > 390);
-        for (let x = wideList.x + wideList.width; x > 365; x -= 300) {
-            await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 330, y: 225 }] });
-            await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 30, y: 225 }] });
-            await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        }
-        const pannedList = await rewrites.boundingBox();
-        assert(pannedList.x + pannedList.width <= 390, 'Panning reaches the far end of a long substitution');
+        assert.equal((await rewriteTexts()).length, 1);
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
-        console.log('Browser playback: expression stack, ordered substitutions, mobile pan and pinch, toolbar, Undo, legacy recordings, distribution and factoring passed.');
+        console.log('Browser playback: playback timeline, stationary background under pan and pinch, unordered reusable substitutions, Undo, legacy recordings, distribution and factoring passed.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

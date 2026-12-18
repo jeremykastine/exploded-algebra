@@ -23,7 +23,7 @@ const builder = {
 };
 let renders = 0;
 const scope = {
-  numericalRewriteIndex: 0, resetGuidedCelebration() {},
+  usedNumericalRewrites: new Set(), resetGuidedCelebration() {},
   demoStepIndex: 0,
   ExprNode, expressionRoot: builder.root, currentExpressionRoot: builder.root,
   completedSteps: [], completionExportReadyForRun: false, completionExportCompletedAtDate: null,

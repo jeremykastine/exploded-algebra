@@ -1318,7 +1318,7 @@ Promise.resolve().then(() => {
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
                 if (isRecordedRewriteTool(toolName, selected)) {
-                    return !!getPlaybackRewriteForTool(toolName, selected);
+                    return getPlaybackRewriteChoices(toolName, selected).length > 0;
                 }
             }
             const applicable = getApplicableTools();
@@ -1366,7 +1366,8 @@ Promise.resolve().then(() => {
         const bottomControlsPanel = document.getElementById("bottomControlsPanel");
         const bottomPaletteContent = bottomControlsPanel && bottomControlsPanel.querySelector(".palette-content");
         const svgContainer = document.getElementById("svgContainer");
-        let workspaceRewriteList = null;
+        const workspaceRewriteBackground = document.getElementById("workspaceRewriteBackground");
+        let displayedPlayback = null;
         const targetExpressionSvg = document.getElementById("targetExpressionSvg");
         const targetExpressionCtx = targetExpressionSvg ? createSvgContext(targetExpressionSvg) : null;
         const currentExpressionSvg = document.getElementById("currentExpressionSvg");
@@ -1405,7 +1406,7 @@ Promise.resolve().then(() => {
         const creativeSessionActive = ["free", "creative"].includes(playerQuery.get("mode")) ||
             (!playerQuery.has("moves") && !requestedLevelFile && !exerciseSources.includes(navigationSource));
         let prescribedRewritesEnabled = false;
-        let numericalRewriteIndex = 0;
+        let usedNumericalRewrites = new Set();
         let prescribedGuide = null;
         let assistanceMode = ASSISTANCE_MODES.free;
         let buildFirstEnabled = false;
@@ -2694,7 +2695,7 @@ Promise.resolve().then(() => {
         function captureExpressionUndoState() {
             return {
                 root: cloneExpressionTree(expressionRoot),
-                numericalRewriteIndex,
+                usedNumericalRewrites: [...usedNumericalRewrites],
                 completedSteps: Array.isArray(completedSteps) ? completedSteps.slice() : [],
                 recorderActionCount: solutionRecorder && Array.isArray(solutionRecorder.actions)
                     ? solutionRecorder.actions.length
@@ -2794,7 +2795,7 @@ Promise.resolve().then(() => {
             const replayingGuidedUndo = isDemoModeActive();
             const guidedUndoStepIndex = demoStepIndex;
             const snapshot = expressionUndoHistory.pop();
-            numericalRewriteIndex = snapshot.numericalRewriteIndex || 0;
+            usedNumericalRewrites = new Set(snapshot.usedNumericalRewrites);
             resetGuidedCelebration();
             expressionRoot = cloneExpressionTree(snapshot.root);
             currentExpressionRoot = expressionRoot;
@@ -3538,7 +3539,8 @@ Promise.resolve().then(() => {
             workspaceSvg.replaceChildren();
             workspaceDisplayBounds = null;
             workspaceSceneBounds = null;
-            workspaceRewriteList = null;
+            workspaceHomeTop = null;
+            renderWorkspaceRewriteBackground(null);
             floatingToolMenu.classList.add("hidden");
         }
 
@@ -3716,7 +3718,18 @@ Promise.resolve().then(() => {
         }
 
         function makePrescribedNumericalGuide(level) {
-            return level.playbackData ? { rewrites: level.playbackData.r.map(([from, to]) => ({ from, to })) } : null;
+            return level.playbackData ? {
+                rewrites: level.playbackData.r.map(([from, to], index) => {
+                    const original = textToExpression(from);
+                    return {
+                        from,
+                        to,
+                        index,
+                        original: normalizeCloneForMatching(original),
+                        insertionTool: getRecordedInsertionTool(original, textToExpression(to))
+                    };
+                })
+            } : null;
         }
 
         function getCurrentDemoSteps() {
@@ -4788,7 +4801,7 @@ Promise.resolve().then(() => {
 
             currentLevelIndex = levelIndex;
             prescribedRewritesEnabled = !!level.playbackData && !level.creative;
-            numericalRewriteIndex = 0;
+            usedNumericalRewrites = new Set();
             prescribedGuide = prescribedRewritesEnabled ? makePrescribedNumericalGuide(level) : null;
             buildingStartingExpression = buildFirst || level.partialInitial === true;
             document.body.classList.toggle("creative-workspace", level.creative === true);
@@ -5297,6 +5310,7 @@ ctx.font = SETTINGS.textFont;
         let workspacePanY = 0;
         let workspaceDisplayBounds = null;
         let workspaceSceneBounds = null;
+        let workspaceHomeTop = null;
         let workspaceViewManuallyPanned = false;
         let responsiveLayoutFrame = null;
         let pendingResponsiveWorkspaceView = null;
@@ -5404,7 +5418,7 @@ ctx.font = SETTINGS.textFont;
             const viewportBounds = getFloatingPaletteViewportBounds();
             return clampWorkspacePan(
                 viewportBounds.left - containerBounds.left - contentBounds.left * workspaceZoom,
-                viewportBounds.top - containerBounds.top - contentBounds.top * workspaceZoom
+                viewportBounds.top - containerBounds.top - (workspaceHomeTop ?? contentBounds.top) * workspaceZoom
             );
         }
 
@@ -5426,12 +5440,15 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            // Anchor zoom to the exploded expression bounds.
             const { left, top } = expressionRoot ? getWorkspaceContentBounds() : { left: 0, top: 0 };
             const anchorPadding = 8;
+            const exploringPlayback = workspaceHomeTop !== null && workspaceViewManuallyPanned;
+            const anchorX = exploringPlayback ? (svgContainer.clientWidth / 2 - workspacePanX) / workspaceZoom : left - anchorPadding;
+            const anchorY = exploringPlayback ? (svgContainer.clientHeight / 2 - workspacePanY) / workspaceZoom
+                : (workspaceHomeTop ?? top) - anchorPadding;
             const zoomDelta = workspaceZoom - boundedZoom;
-            const panX = workspacePanX + (left - anchorPadding) * zoomDelta;
-            const panY = workspacePanY + (top - anchorPadding) * zoomDelta;
+            const panX = workspacePanX + anchorX * zoomDelta;
+            const panY = workspacePanY + anchorY * zoomDelta;
 
             workspaceZoom = boundedZoom;
             if (expressionRoot) {
@@ -6193,48 +6210,85 @@ ctx.font = SETTINGS.textFont;
             return { ...mountWorkspaceBox(box), text: notation.textContent };
         }
 
-        function mountWorkspaceRewrites(rewrites) {
-            if (!rewrites.length) {
-                workspaceRewriteList = null;
-                return null;
-            }
-            // Reuse the rendered math during animation frames and selection changes.
-            if (workspaceRewriteList?.rewrites !== rewrites) {
-                const list = document.createElement("ol");
-                list.id = "workspaceNumericalSubstitutions";
-                list.className = "workspace-numerical-substitutions";
-                list.setAttribute("role", "list");
-                const rows = rewrites.map(([from, to]) => {
-                    const row = document.createElement("li");
-                    renderRecordedRewrite(row, from, to);
-                    list.appendChild(row);
-                    return row;
+        function renderWorkspaceRewriteBackground(playback) {
+            if (displayedPlayback?.data !== playback) {
+                const rewrites = playback?.r || [];
+                const laneCount = Math.min(rewrites.length, 8);
+                const lanes = Array.from({ length: laneCount }, (_, index) => {
+                    const lane = document.createElement("div");
+                    lane.className = "workspace-rewrite-lane";
+                    lane.style.top = `${6 + (index + 0.5) / laneCount * 54}%`;
+                    return lane;
                 });
-                workspaceRewriteList = { rewrites, rows, box: createWorkspaceBox(list), nextIndex: -1 };
+                const items = rewrites.map(([from, to], index) => {
+                    const element = document.createElement("span");
+                    element.className = "workspace-floating-rewrite";
+                    element.dataset.rewriteIndex = index;
+                    renderRecordedRewrite(element, from, to);
+                    lanes[index % laneCount].appendChild(element);
+                    return { element, variation: Math.random() * 9 };
+                });
+                lanes.forEach((lane, index) => {
+                    const duration = 44 + 14 * (lane.children.length - 1) + Math.random() * 12;
+                    const phase = 0.32 + (index * 0.618 % 1) * 0.42;
+                    lane.style.animationDuration = `${duration}s`;
+                    lane.style.animationDelay = `${-phase * duration}s`;
+                });
+                workspaceRewriteBackground.replaceChildren(...lanes);
+                workspaceRewriteBackground.hidden = items.length === 0;
+                displayedPlayback = { data: playback, items, progress: null };
             }
-            const { box, rows, nextIndex } = workspaceRewriteList;
-            const currentIndex = buildingStartingExpression ? -1 : numericalRewriteIndex;
-            if (currentIndex !== nextIndex) {
-                rows[nextIndex]?.removeAttribute("aria-current");
-                rows[currentIndex]?.setAttribute("aria-current", "step");
-                workspaceRewriteList.nextIndex = currentIndex;
-            }
-            return mountWorkspaceBox(box);
+            if (displayedPlayback.progress === usedNumericalRewrites) return;
+            let unusedRank = 0;
+            displayedPlayback.items.forEach(({ element, variation }, index) => {
+                const used = usedNumericalRewrites.has(index);
+                const priority = used ? 0 : Math.exp(-unusedRank / 2);
+                if (!used) unusedRank++;
+                element.style.fontSize = `${(12 + variation + 17 * priority).toFixed(1)}px`;
+            });
+            displayedPlayback.progress = usedNumericalRewrites;
+        }
+
+        function drawWorkspaceExpressionBackdrop(root, drawingContext, outline) {
+            drawingContext.save();
+            drawingContext.fillStyle = "white";
+            drawingContext.fillRect(root.left() - outline, root.top() - outline,
+                root.layout.width + 2 * outline, root.layout.height + 2 * outline);
+            drawingContext.restore();
+        }
+
+        function drawWorkspaceReference(root, name, outline) {
+            const group = document.createElementNS(SVG_NS, "g");
+            group.dataset.workspaceExploded = name;
+            group.setAttribute("pointer-events", "none");
+            workspaceSvg.appendChild(group);
+            const drawingContext = createSvgContext(group);
+            drawWorkspaceExpressionBackdrop(root, drawingContext, outline);
+            const ink = document.createElementNS(SVG_NS, "g");
+            ink.setAttribute("opacity", "0.37");
+            group.appendChild(ink);
+            drawNodeRecursiveToContext(root, createSvgContext(ink),
+                { ...SETTINGS, expressionStrokeFill: "black" }, isCommuteSeparatorHidden);
+            drawExpressionOutlineToContext(root, drawingContext, { ...SETTINGS, expressionOutlineColor: "#bbbbbb" });
+        }
+
+        function drawWorkspaceDownArrow(x, start, end) {
+            const arrow = document.createElementNS(SVG_NS, "path");
+            arrow.setAttribute("d", `M ${x} ${start} V ${end} M ${x - 5} ${end - 7} L ${x} ${end} L ${x + 5} ${end - 7}`);
+            arrow.setAttribute("class", "workspace-playback-arrow");
+            workspaceSvg.appendChild(arrow);
         }
 
         function drawWorkspaceExpressions(current, notationRoot, builder) {
-            const playback = getCurrentLevel()?.playbackData;
+            const playback = getCurrentLevel()?.playbackData ?? null;
+            renderWorkspaceRewriteBackground(playback);
             workspaceSvg.classList.toggle("workspace-playback", !!playback);
-            const starting = builder?.tool === "studentInitial" && playback;
-            const original = playback ? createWorkspaceNotation("original", textToExpression(playback.s),
-                starting ? "Starting expression" : "") : null;
             const currentNotation = createWorkspaceNotation("current", notationRoot);
             const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             const left = current.left();
             const top = current.top();
             if (!playback) {
-                workspaceRewriteList = null;
-                workspaceSvg.removeAttribute("aria-describedby");
+                workspaceHomeTop = null;
                 workspaceSvg.setAttribute("aria-label", `Current expression: ${currentNotation.text}`);
                 const height = Math.max(current.layout.height, currentNotation.height);
                 const notationX = current.right() + outline + 88;
@@ -6243,39 +6297,40 @@ ctx.font = SETTINGS.textFont;
                 return { left, top, right: notationX + currentNotation.width, bottom: top + height };
             }
 
-            const goal = createWorkspaceNotation("goal", textToExpression(playback.g));
+            const originalRoot = textToExpression(playback.s);
+            const goalRoot = textToExpression(playback.g);
+            const original = createWorkspaceNotation("original", originalRoot,
+                builder?.tool === "studentInitial" ? "Starting expression" : "");
+            const goal = createWorkspaceNotation("goal", goalRoot);
             workspaceSvg.setAttribute("aria-label",
                 `Original expression: ${original.text}. Current expression: ${currentNotation.text}. Target expression: ${goal.text}`);
 
-            const rewrites = mountWorkspaceRewrites(playback.r);
-            const verticalGap = 44;
-            const columnLeft = left - outline;
-            const columnWidth = Math.max(original.width, currentNotation.width, goal.width, current.layout.width + 2 * outline);
-            const centerX = columnLeft + columnWidth / 2;
             const originalY = top - outline;
-            const currentY = originalY + original.height + verticalGap;
-            const explodedY = currentY + currentNotation.height + verticalGap;
-            placeNodeWithSettings(current, centerX - current.layout.width / 2, explodedY + outline, SETTINGS);
-            const goalY = current.bottom() + outline + verticalGap;
+            const notationGap = 12;
+            const referenceGap = Math.max(720, svgContainer.clientHeight);
+            layoutExpressionWithSettings(originalRoot, ctx, SETTINGS, left, originalY + original.height + notationGap + outline);
+            const currentY = originalRoot.bottom() + outline + referenceGap;
+            placeNodeWithSettings(current, left, currentY + currentNotation.height + notationGap + outline, SETTINGS);
+            const goalY = current.bottom() + outline + referenceGap;
+            layoutExpressionWithSettings(goalRoot, ctx, SETTINGS, left, goalY + goal.height + notationGap + outline);
             for (const [notation, y] of [[original, originalY], [currentNotation, currentY], [goal, goalY]]) {
-                notation.box.setAttribute("x", centerX - notation.width / 2);
+                notation.box.setAttribute("x", left - outline);
                 notation.box.setAttribute("y", y);
             }
 
-            let right = columnLeft + columnWidth;
-            let bottom = goalY + goal.height;
-            if (rewrites) {
-                const rewriteX = right + 52;
-                rewrites.box.setAttribute("x", rewriteX);
-                rewrites.box.setAttribute("y", explodedY);
-                right = rewriteX + rewrites.width;
-                bottom = Math.max(bottom, explodedY + rewrites.height);
-                workspaceSvg.setAttribute("aria-describedby", "workspaceNumericalSubstitutions");
-            } else {
-                workspaceSvg.removeAttribute("aria-describedby");
-            }
-            // The workspace pan bounds add the outline allowance.
-            return { left, top, right, bottom };
+            workspaceHomeTop = currentY - 42;
+            const arrowX = left - outline + 18;
+            drawWorkspaceDownArrow(arrowX, originalRoot.bottom() + outline + 16, currentY - 14);
+            drawWorkspaceDownArrow(arrowX, current.bottom() + outline + 16, goalY - 14);
+            drawWorkspaceReference(originalRoot, "original", outline);
+            drawWorkspaceReference(goalRoot, "goal", outline);
+            return {
+                left,
+                top,
+                right: Math.max(originalRoot.right(), current.right(), goalRoot.right(),
+                    left - outline + Math.max(original.width, currentNotation.width, goal.width)),
+                bottom: goalRoot.bottom()
+            };
         }
 
         function drawExpression() {
@@ -6285,6 +6340,8 @@ ctx.font = SETTINGS.textFont;
             if (!expressionRoot) {
                 workspaceDisplayBounds = null;
                 workspaceSceneBounds = null;
+                workspaceHomeTop = null;
+                renderWorkspaceRewriteBackground(null);
                 workspaceSvg.replaceChildren();
                 return;
             }
@@ -6315,6 +6372,10 @@ ctx.font = SETTINGS.textFont;
                 setSvgSize(workspaceSvg, neededWidth, neededHeight);
             }
 
+            if (workspaceHomeTop !== null) {
+                const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
+                drawWorkspaceExpressionBackdrop(explodedDisplayRoot, ctx, outline);
+            }
             if (contextualBuilder) {
                 drawNodeRecursiveToContext(explodedDisplayRoot, ctx,
                     { ...SETTINGS, expressionStrokeFill: "black", opaqueInverseDenominator: true }, isCommuteSeparatorHidden);
@@ -8220,13 +8281,16 @@ ctx.font = SETTINGS.textFont;
             return !!getRecordedInsertionTool(original, replacement) && !hasKnownZeroDivisor(replacement);
         }
 
-        function getPlaybackRewriteForTool(toolName, selected = cloneSelectedRangeNode()) {
-            const [replacement] = getPrescribedNumericalRewriteChoices(selected);
-            if (!replacement) return null;
-
+        function getMatchingPlaybackRewrites(selected, toolName = null) {
+            if (!selected || buildingStartingExpression) return [];
+            const original = normalizeCloneForMatching(selected);
             const insertion = recordedInsertionTool(toolName, selected);
-            if (insertion && insertion !== getRecordedInsertionTool(selected, textToExpression(replacement))) return null;
-            return replacement;
+            return (prescribedGuide?.rewrites || []).filter(rewrite =>
+                (!insertion || insertion === rewrite.insertionTool) && sameExpression(original, rewrite.original));
+        }
+
+        function getPlaybackRewriteChoices(toolName, selected = cloneSelectedRangeNode()) {
+            return [...new Set(getMatchingPlaybackRewrites(selected, toolName).map(rewrite => rewrite.to))];
         }
 
         function getPrescribedNumericalRewriteChoices(selectedNode = cloneSelectedRangeNode()) {
@@ -8234,9 +8298,7 @@ ctx.font = SETTINGS.textFont;
                 const guide = getCurrentDemoStep();
                 return guide?.action === "chooseNumericalRewrite" ? [guide.value] : [];
             }
-            const next = prescribedGuide?.rewrites[numericalRewriteIndex];
-            return next && selectedNode && numericalRewriteNodesHaveSameStructure(selectedNode, textToExpression(next.from))
-                ? [next.to] : [];
+            return getPlaybackRewriteChoices(uiState.stage === "numericalChoices" ? uiState.activeTool : null, selectedNode);
         }
 
         function exactRationalsAreEqual(first, second) {
@@ -11769,7 +11831,7 @@ ctx.font = SETTINGS.textFont;
                     return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
                 }
                 return canReplaceZeroWithOppositeSum() &&
-                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("cancelOpposites"))
+                    (!prescribedRewritesEnabled || getPlaybackRewriteChoices("cancelOpposites").length)
                     ? { toolName: "cancelOpposites", label: "Introduce additive inverses" }
                     : null;
             }
@@ -11779,7 +11841,7 @@ ctx.font = SETTINGS.textFont;
                     return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
                 }
                 return canReplaceOneWithInverseProduct() &&
-                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("replaceOneWithInverseProduct"))
+                    (!prescribedRewritesEnabled || getPlaybackRewriteChoices("replaceOneWithInverseProduct").length)
                     ? { toolName: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses" }
                     : null;
             }
@@ -11798,7 +11860,7 @@ ctx.font = SETTINGS.textFont;
                     return { toolName: "zeroProduct", label: "Cancel zero product" };
                 }
                 return canInsertZeroProduct() &&
-                    (!prescribedRewritesEnabled || getPlaybackRewriteForTool("insertZeroProductRight"))
+                    (!prescribedRewritesEnabled || getPlaybackRewriteChoices("insertZeroProductRight").length)
                     ? { toolName: "insertZeroProductRight", label: "Introduce zero product" }
                     : null;
             }
@@ -12417,8 +12479,15 @@ function renderToolArea() {
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
                 if (isRecordedRewriteTool(toolName, selected)) {
-                    const replacement = getPlaybackRewriteForTool(toolName, selected);
-                    if (replacement) commitRestrictedNumericalRewrite(replacement);
+                    const choices = getPlaybackRewriteChoices(toolName, selected);
+                    if (choices.length === 1) {
+                        commitRestrictedNumericalRewrite(choices[0], toolName);
+                    } else if (choices.length > 1) {
+                        uiState.activeTool = toolName;
+                        uiState.stage = "numericalChoices";
+                        renderToolArea();
+                        drawExpression();
+                    }
                     return;
                 }
             }
@@ -12630,22 +12699,29 @@ function renderToolArea() {
             renderToolArea();
         }
 
-        function commitRestrictedNumericalRewrite(value) {
-            if (!getPrescribedNumericalRewriteChoices().includes(value)) return false;
+        function commitRestrictedNumericalRewrite(value, toolName) {
+            const selected = cloneSelectedRangeNode();
+            const matching = getMatchingPlaybackRewrites(selected, toolName).filter(rewrite => rewrite.to === value);
+            if (!matching.length) return false;
             const beforeExpression = getExpressionTextForTrace();
-            const from = expressionToFullyParenthesizedText(cloneSelectedRangeNode());
+            const from = expressionToFullyParenthesizedText(selected);
             recordCurrentSelectionForSolution();
             recordToolForSolution("numericalRewrite", beforeExpression);
             recordActionForSolution("chooseNumericalRewrite", value, beforeExpression);
             const action = solutionRecorder?.actions.at(-1);
             if (action) action.numericalRewrite = { from, to: value };
-            numericalRewriteIndex++;
+            const unused = matching.find(rewrite => !usedNumericalRewrites.has(rewrite.index));
+            if (unused) usedNumericalRewrites = new Set([...usedNumericalRewrites, unused.index]);
             replaceSelectedRange(textToExpression(value));
             finishOperation();
             return true;
         }
 
         function applyPrescribedNumericalRewrite(value) {
+            if (prescribedRewritesEnabled) {
+                commitRestrictedNumericalRewrite(value, uiState.activeTool);
+                return;
+            }
             if (!isDemoActionAllowed("chooseNumericalRewrite", value) ||
                 !getPrescribedNumericalRewriteChoices().includes(value)) return;
             const undoPoint = captureGuidedUndoPoint();
@@ -12771,7 +12847,7 @@ function renderToolArea() {
         function isMinimalPlaybackComplete() {
             const level = getCurrentLevel();
             return !!level?.playbackData && !buildingStartingExpression &&
-                numericalRewriteIndex === level.playbackData.r.length &&
+                usedNumericalRewrites.size === level.playbackData.r.length &&
                 sameExpression(normalizeCloneForMatching(expressionRoot), normalizeCloneForMatching(textToExpression(level.playbackData.g)));
         }
 

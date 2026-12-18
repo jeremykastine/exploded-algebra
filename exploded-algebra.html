@@ -3968,6 +3968,10 @@
             z-index: 6;
         }
         #openExerciseError { color: #a00000; overflow-wrap: anywhere; }
+        #expressionWorkspaceSvg {
+            position: relative;
+            z-index: 1;
+        }
         .workspace-conventional-expression {
             width: max-content;
             color: #777;
@@ -3976,28 +3980,65 @@
         }
         .workspace-playback .workspace-conventional-expression {
             padding: 16px;
-            border: 1px solid #999;
+            border: 1px solid #bbb;
+            background: white;
+            color: #a0a0a0;
         }
-        .workspace-numerical-substitutions {
+        .workspace-playback [data-workspace-notation="current"] .workspace-conventional-expression {
+            border-color: #444;
+            color: #333;
+        }
+        .workspace-playback-arrow {
+            fill: none;
+            stroke: #b4b4b4;
+            stroke-width: 1.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+        .workspace-rewrite-background {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            color: #a0a0a0;
+        }
+        .workspace-rewrite-lane {
+            position: absolute;
+            left: 0;
+            display: flex;
+            align-items: center;
+            gap: clamp(5rem, 18vw, 14rem);
             width: max-content;
-            margin: 0;
-            padding: 8px;
-            border: 1px solid #999;
-            list-style: none;
+            animation: workspace-rewrite-drift linear infinite;
+        }
+        .workspace-floating-rewrite {
             white-space: pre;
-            color: #777;
-            font: 1rem/1.4 Verdana, Arial, Helvetica, sans-serif;
+            font-family: Verdana, Arial, Helvetica, sans-serif;
+            transition: font-size 0.8s ease;
         }
-        .workspace-numerical-substitutions > li {
-            padding: 4px 8px;
+        @keyframes workspace-rewrite-drift {
+            from { transform: translateX(calc(100vw + 1rem)); }
+            to { transform: translateX(calc(-100% - 1rem)); }
         }
-        .workspace-numerical-substitutions > li[aria-current="step"] {
-            color: #222;
-            background: #eee;
+        @media (prefers-reduced-motion: reduce) {
+            .workspace-rewrite-background:not([hidden]) {
+                display: grid;
+                align-content: space-evenly;
+                padding: 0 6vw;
+            }
+            .workspace-rewrite-lane {
+                position: static;
+                flex-wrap: wrap;
+                width: auto;
+                gap: 1rem 2rem;
+                animation: none;
+            }
+            .workspace-floating-rewrite { transition: none; }
         }
         .workspace-expression-label {
             margin-inline-end: 0.25em;
-            color: #444;
+            color: inherit;
             font: 600 0.8em Verdana, Arial, Helvetica, sans-serif;
         }
         .workspace-rewrite-preview {
@@ -4301,7 +4342,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T18:01:06-05:00">12/17/26, 6:01 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T19:51:35-05:00">12/17/26, 7:51 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4381,6 +4422,7 @@
                 </div>
             </div>
             <div id="svgContainer" class="right-svg-wrap">
+                <div id="workspaceRewriteBackground" class="workspace-rewrite-background" role="region" aria-label="Recorded numerical substitutions" hidden></div>
                 <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
@@ -4440,7 +4482,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-playback-stack"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-playback-drift"></script>
 
 </body>
 </html>
