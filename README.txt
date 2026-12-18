@@ -11,20 +11,18 @@ The Numerical Manipulation button is marked with bold 123. Free Play accepts a
 replacement only when its exact rational value matches the selected numerical
 expression; it also accepts expansions, not just evaluations.
 
-Playback opens on the editable exploded expression. The goal card sits at
-the far right and disappears when the exercise is complete. After the first
-completed move, the original expression appears at the far left. Used rewrite
-cards sit between the original and the working expression in recorded order.
-Pan left or right to explore the row. Reset View returns to the working expression.
+Playback keeps the original expression at the far left and the goal at the
+far right. Used rewrite cards sit between the original and the working
+expression. Remaining cards sit between the working expression and the goal.
+At completion, the final expression and the goal are side by side. Pan left
+or right to explore the row. Reset View returns to the working expression.
 
-Remaining rewrites sit between the working expression and the goal. Each card
-shows the exploded expression before the rewrite, a down arrow, and the
-exploded result. The highlighted card immediately right of the working
-expression shows the next rewrite. Select a matching part and
-press 123 to apply it. When the card calls for introducing A - A from 0,
-A * inverse(A) from 1, or a zero product from 0, the corresponding property
-button can also apply the rewrite. The optional starting-expression setup
-can still use the builder.
+Each rewrite card shows the exploded expression before the rewrite, a down
+arrow, and the exploded result. The card immediately right of the working
+expression shows the next rewrite. The icon at the tail of its arrow shows
+the matching toolbar button. Most show 123. A−A, A÷A, and A·0 identify the
+buttons that replace 0 or 1 using the corresponding property. Select a
+matching part and press the indicated button to apply the rewrite.
 
 Rewrites match ordered expression structure, not just numerical value: 2*3 is
 not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum

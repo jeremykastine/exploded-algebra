@@ -3972,32 +3972,29 @@
             position: relative;
             z-index: 1;
         }
+        #svgContainer {
+            background-color: #f7f5ee;
+        }
         .workspace-rewrite-arrow {
             fill: none;
-            stroke: #b4b4b4;
+            stroke: #7d8389;
             stroke-width: 1.5;
             stroke-linecap: round;
             stroke-linejoin: round;
             pointer-events: none;
         }
         .workspace-rewrite-card-face {
-            fill: #fafafa;
-            stroke: #b5bcc5;
+            fill: none;
+            stroke: #a1a6ab;
         }
-        [data-workspace-exploded="goal"] > .workspace-rewrite-card-face {
-            fill: #f1f7ef;
-            stroke: #86a17e;
+        .workspace-rewrite-tool-icon .workspace-rewrite-card-face {
+            stroke: #7d8389;
         }
-        .workspace-rewrite-card:not(.workspace-rewrite-next) > g {
-            opacity: 0.65;
-        }
-        .workspace-rewrite-next > .workspace-rewrite-card-face {
-            fill: #edf4ff;
-            stroke: #597ca9;
-            stroke-width: 1.5;
-        }
-        .workspace-rewrite-next > .workspace-rewrite-arrow {
-            stroke: #597ca9;
+        .workspace-rewrite-tool-icon text {
+            fill: #333;
+            font: 700 12px "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+            text-anchor: middle;
+            dominant-baseline: middle;
         }
         .workspace-rewrite-preview {
             display: inline-grid;
@@ -4318,7 +4315,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T23:42:59-05:00">12/17/26, 11:42 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-18T10:41:37-05:00">12/18/26, 10:41 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4457,7 +4454,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-horizontal-playback"></script>
+    <script src="exploded-algebra-tool.js?v=20261218-rewrite-icons"></script>
 
 </body>
 </html>

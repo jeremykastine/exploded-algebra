@@ -160,7 +160,7 @@ documentListeners.pointerup(touch(1, 140, 160));
 assert.equal(taps.length, 2, "A fresh single-finger tap still selects after a pinch");
 
 assert(
-    /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?\(workspaceHomeLeft \?\? contentBounds\.left\) \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
+    /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?viewLeft \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
         && /scheduleResponsiveLayoutRecalculation\(\)[\s\S]*?workspaceViewManuallyPanned[\s\S]*?resetWorkspacePanToDefault\(\)/.test(playerJs),
     "Responsive mode changes must keep the working expression anchored at the upper-left"
 );
@@ -187,9 +187,9 @@ const boundsScope = vm.createContext({
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
     workspaceSceneBounds: null, workspaceHomeLeft: null,
-    expressionRoot: {}, workspaceZoom: 1,
+    expressionRoot: {}, workspaceZoom: 1, numericalRewriteIndex: 0, WORKSPACE_PAN_MIN_VISIBLE: 32,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
-    getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10 }),
+    getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
     clampWorkspacePan: (x, y) => ({ x, y })
 });
 for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
@@ -206,5 +206,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
 assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
     "Reset aligns the expression layout with the top of the safe area");
 boundsScope.workspaceHomeLeft = 700;
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -10,
+    "Reset shows the original as well as the working expression at the start when there is room");
+boundsScope.numericalRewriteIndex = 1;
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
     "Playback reset brings the working expression back into view");
+boundsScope.numericalRewriteIndex = 0;
+boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
+    "A narrow workspace starts at the working expression");
