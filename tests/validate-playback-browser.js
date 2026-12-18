@@ -59,9 +59,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const rewrites = page.locator('#workspaceRewriteBackground');
         const rewriteCards = rewrites.locator('.workspace-rewrite-card');
         const rewriteWeights = () => page.evaluate(() => testEA.rewriteWeights);
-        const assertCardsFit = () => rewriteCards.evaluateAll(cards => cards.every(card => {
+        const cardsIntersectViewport = () => rewriteCards.evaluateAll(cards => cards.every(card => {
             const rect = card.getBoundingClientRect();
-            return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+            return rect.left < innerWidth && rect.top < innerHeight && rect.right > 0 && rect.bottom > 0;
         }));
         const originalNotation = workspace.locator('[data-workspace-notation="original"]');
         const currentNotation = workspace.locator('[data-workspace-notation="current"]');
@@ -113,17 +113,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 font: parseFloat(style.fontSize), duration: animation.effect.getTiming().duration };
         });
         const { background: cardColor, ...style } = cardStyle;
-        assert.deepEqual(style, { opacity: 1, text: 'rgb(255, 255, 255)',
-            font: baseFont, duration: 5000 });
+        assert.deepEqual(style, { opacity: 0, text: 'rgb(255, 255, 255)',
+            font: baseFont, duration: 6000 });
         const colorChannels = cardColor.match(/\d+/g).map(Number);
         assert(Math.min(...colorChannels) >= 128 && Math.max(...colorChannels) > Math.min(...colorChannels));
         const initialCardBox = await firstCard.boundingBox();
-        close(await firstCard.evaluate(card => {
-            card.getAnimations()[0].currentTime = 2500;
-            return Number(getComputedStyle(card).opacity);
-        }) * 100, 50);
+        const opacitySamples = await firstCard.evaluate(card => {
+            const animation = card.getAnimations()[0];
+            return [1500, 3000, 4500].map(time => {
+                animation.currentTime = time;
+                return Number(getComputedStyle(card).opacity);
+            });
+        });
+        assert.deepEqual(opacitySamples, [0.5, 1, 0.5]);
         assert.deepEqual(await firstCard.boundingBox(), initialCardBox);
-        assert(await assertCardsFit());
+        assert(await cardsIntersectViewport());
         const overlappingCards = await page.evaluate(() => {
             const background = document.querySelector('#workspaceRewriteBackground');
             const count = background.children.length;
@@ -145,7 +149,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(overlappingCards.length, 2);
         assert.deepEqual(overlappingCards[0].bounds, overlappingCards[1].bounds, 'Two cards can share the same position');
         assert.notEqual(overlappingCards[0].color, overlappingCards[1].color);
-        assert(await assertCardsFit());
+        assert(overlappingCards[0].bounds.right > 1100 && overlappingCards[0].bounds.bottom > 800,
+            'A card can extend past two screen edges');
+        assert(await cardsIntersectViewport());
 
         const drag = async (x, y, dx, dy) => {
             await page.mouse.move(x, y);
@@ -167,7 +173,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             .some(card => parseFloat(card.style.fontSize) > font), baseFont);
         await firstCard.evaluate(card => card.getAnimations()[0].finish());
         await page.waitForFunction(card => !card.isConnected, firstCard);
-        assert(await assertCardsFit());
+        assert(await cardsIntersectViewport());
         await resetView();
 
         const panVertically = async offset => {
@@ -504,29 +510,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.setViewportSize({ width: 300, height: 540 });
         await page.waitForFunction(() => [...document.querySelectorAll('.workspace-rewrite-card')].every(card => {
             const rect = card.getBoundingClientRect();
-            return rect.right <= innerWidth && rect.bottom <= innerHeight;
+            return rect.left < innerWidth && rect.top < innerHeight && rect.right > 0 && rect.bottom > 0;
         }));
-        assert(await assertCardsFit());
+        assert(await cardsIntersectViewport());
 
         const operand = '1' + '0'.repeat(32);
         const total = '2' + '0'.repeat(32);
         const sum = `((${operand})+(${operand}))`;
         await open({ s: sum, r: [[sum, `(${total})`]], g: `(${total})` });
-        await page.evaluate(() => testEA.fillCards());
-        assert.equal(await rewriteCards.count(), 0, 'A card wider than the screen waits for more space');
-        await open({ s: sum, r: [[sum, `(${total})`], ['((2)+(3))', '(5)']], g: `(${total})` });
-        const fittingIndex = await page.evaluate(() => {
-            const savedRandom = Math.random;
-            Math.random = () => 0;
-            try {
-                testEA.fillCards();
-                return document.querySelector('#workspaceRewriteBackground').lastElementChild?.dataset.rewriteIndex;
-            } finally {
-                Math.random = savedRandom;
-            }
-        });
-        assert.equal(fittingIndex, '1', 'The same tick can choose a substitute card that fits');
-        assert(await assertCardsFit());
+        await rewriteCards.first().waitFor({ state: 'attached' });
+        assert((await rewriteCards.first().boundingBox()).width > 300, 'Wide cards can appear on a narrow screen');
+        assert(await cardsIntersectViewport());
         assert.equal(await page.locator('#expressionWorkspaceSvg').evaluate(svg => [...svg.querySelectorAll('*')].some(el => [...el.attributes].some(a => /NaN|Infinity/.test(a.value)))), false);
         assert.deepEqual(errors, []);
         console.log('Browser playback: playback timeline, fading cards with fixed size and bounds, weighted reusable substitutions, Undo, legacy recordings, distribution and factoring passed.');

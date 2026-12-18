@@ -18,10 +18,11 @@ notations. Arrows connect the three positions. Reset View returns to the
 working expressions.
 
 Recorded numerical substitutions appear every 100 milliseconds on cards
-with random light colors and white text. Cards can overlap, and their random
-positions keep them fully within the screen. Each card stacks the original
-expression, a down arrow, and the replacement. It holds its position and
-initial font size as it fades over five seconds. Earlier unused substitutions
+with random light colors and white text. Each card has a random center within
+the visible workspace and can overlap other cards or extend past the screen
+edges. It stacks the original expression, a down arrow, and the replacement.
+Each card fades in for three seconds and then fades out for three seconds
+while holding its position and initial font size. Earlier unused substitutions
 are more likely to appear. Used substitutions can appear and be applied again.
 Play can use matching substitutions in any order.
 Select a part of the expression and press 123 to apply a saved replacement.

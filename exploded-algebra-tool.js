@@ -6218,30 +6218,16 @@ ctx.font = SETTINGS.textFont;
             return { ...mountWorkspaceBox(box), text: notation.textContent };
         }
 
-        function measureWorkspaceRewriteCard(item, fontSize) {
-            const fontStatus = document.fonts?.status;
-            if (item.measurement?.fontSize === fontSize && item.measurement.fontStatus === fontStatus) {
-                return item.measurement;
-            }
-            item.template ??= createWorkspaceRewriteCard(item);
-            const probe = item.template.cloneNode(true);
-            probe.style.fontSize = `${fontSize}px`;
-            probe.style.visibility = "hidden";
-            workspaceRewriteBackground.appendChild(probe);
-            const { width, height } = probe.getBoundingClientRect();
-            probe.remove();
-            item.measurement = { width, height, fontSize, fontStatus: document.fonts?.status };
-            return item.measurement;
-        }
-
         function getWorkspaceRewriteCardBounds() {
             const layer = workspaceRewriteBackground.getBoundingClientRect();
-            const viewport = getFloatingPaletteViewportBounds();
+            const viewport = window.visualViewport;
+            const left = viewport?.offsetLeft ?? 0;
+            const top = viewport?.offsetTop ?? 0;
             return {
-                left: Math.max(layer.left, viewport.left),
-                top: Math.max(layer.top, viewport.top),
-                right: Math.min(layer.right, viewport.right),
-                bottom: Math.min(layer.bottom, viewport.bottom),
+                left: Math.max(layer.left, left),
+                top: Math.max(layer.top, top),
+                right: Math.min(layer.right, left + (viewport?.width ?? window.innerWidth)),
+                bottom: Math.min(layer.bottom, top + (viewport?.height ?? window.innerHeight)),
                 originX: layer.left,
                 originY: layer.top
             };
@@ -6250,8 +6236,8 @@ ctx.font = SETTINGS.textFont;
         function removeOffscreenRewriteCards(bounds = getWorkspaceRewriteCardBounds()) {
             for (const card of [...workspaceRewriteBackground.children]) {
                 const rect = card.getBoundingClientRect();
-                if (rect.left < bounds.left - 0.5 || rect.top < bounds.top - 0.5 ||
-                    rect.right > bounds.right + 0.5 || rect.bottom > bounds.bottom + 0.5) {
+                if (rect.right <= bounds.left || rect.bottom <= bounds.top ||
+                    rect.left >= bounds.right || rect.top >= bounds.bottom) {
                     card.remove();
                 }
             }
@@ -6267,29 +6253,13 @@ ctx.font = SETTINGS.textFont;
 
             const fontSize = parseFontSize(SETTINGS.textFont) * workspaceZoom;
             const ticket = Math.random() * totalWeight;
-            let item = items.find(rewrite => rewrite.weightLimit > ticket);
-            let size = measureWorkspaceRewriteCard(item, fontSize);
-            if (size.width > spaceWidth || size.height > spaceHeight) {
-                // Keep the relative weights when the selected rewrite is too large.
-                let fittingWeight = 0;
-                const fitting = [];
-                for (const [index, candidate] of items.entries()) {
-                    if (candidate === item) continue;
-                    const candidateSize = measureWorkspaceRewriteCard(candidate, fontSize);
-                    if (candidateSize.width > spaceWidth || candidateSize.height > spaceHeight) continue;
-                    fittingWeight += candidate.weightLimit - (items[index - 1]?.weightLimit ?? 0);
-                    fitting.push({ item: candidate, size: candidateSize, weightLimit: fittingWeight });
-                }
-                if (!fitting.length) return;
-                const fittingTicket = Math.random() * fittingWeight;
-                ({ item, size } = fitting.find(candidate => candidate.weightLimit > fittingTicket));
-            }
-
-            const left = bounds.left + Math.random() * (spaceWidth - size.width);
-            const top = bounds.top + Math.random() * (spaceHeight - size.height);
+            const item = items.find(rewrite => rewrite.weightLimit > ticket);
+            item.template ??= createWorkspaceRewriteCard(item);
+            const centerX = bounds.left + Math.random() * spaceWidth;
+            const centerY = bounds.top + Math.random() * spaceHeight;
             const card = item.template.cloneNode(true);
-            card.style.left = `${left - bounds.originX}px`;
-            card.style.top = `${top - bounds.originY}px`;
+            card.style.left = `${centerX - bounds.originX}px`;
+            card.style.top = `${centerY - bounds.originY}px`;
             card.style.fontSize = `${fontSize}px`;
             card.style.backgroundColor = `hsl(${Math.floor(Math.random() * 360)} 25% 64%)`;
             card.classList.add("workspace-rewrite-card-fading");

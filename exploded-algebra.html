@@ -4004,6 +4004,7 @@
         }
         .workspace-rewrite-card {
             position: absolute;
+            transform: translate(-50%, -50%);
             display: grid;
             justify-items: center;
             gap: 4px;
@@ -4020,11 +4021,11 @@
         .workspace-rewrite-card-arrow { line-height: 1; }
         .workspace-rewrite-card .katex { font-size: 1em; }
         .workspace-rewrite-card-fading {
-            animation: workspace-rewrite-fade 5s linear forwards;
+            animation: workspace-rewrite-fade 6s linear forwards;
         }
         @keyframes workspace-rewrite-fade {
-            from { opacity: 1; }
-            to { opacity: 0; }
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
         }
         .workspace-expression-label {
             margin-inline-end: 0.25em;
@@ -4332,7 +4333,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T21:27:48-05:00">12/17/26, 9:27 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-17T21:54:38-05:00">12/17/26, 9:54 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4472,7 +4473,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261217-colored-cards"></script>
+    <script src="exploded-algebra-tool.js?v=20261217-card-fades"></script>
 
 </body>
 </html>
