@@ -668,7 +668,7 @@ Promise.resolve().then(() => {
             const orientation = addition ? "vertical" : "horizontal";
             const arrows = buildRuleActionIconHtml(COMMUTE_RULE_ICON_PATH, addition ? 90 : 0);
             return `<button class="intent-category-button contextual-commute-button contextual-rule-button-${orientation}" data-contextual-commute="${toolName}" aria-label="${label}" title="${label}">
-                ${buildRuleIconCells(addition ? "+" : "·", arrows)}
+                ${buildRuleIconCells(arrows, addition ? "+" : "·")}
             </button>`;
         }
 
@@ -705,8 +705,9 @@ Promise.resolve().then(() => {
             const path = vertical
                 ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"
                 : "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
-            const connector = `<svg class="branch-rule-connector" viewBox="${vertical ? "0 0 24 48" : "0 0 48 24"}" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
-            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, destination) + connector);
+            const reverse = pairName === "distribute-right";
+            const connector = `<svg class="branch-rule-connector" viewBox="${vertical ? "0 0 24 48" : "0 0 48 24"}" aria-hidden="true" focusable="false"><path d="${path}"${reverse ? ' transform="translate(48 0) scale(-1 1)"' : ""}/></svg>`;
+            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(reverse ? destination : operation, reverse ? operation : destination) + connector);
         }
 
         function buildIntentCategoryMenuHtml() {
