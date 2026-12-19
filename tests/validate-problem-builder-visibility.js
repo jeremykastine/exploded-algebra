@@ -76,7 +76,8 @@ console.log("Player compatibility checks for legacy step visibility passed.");
 
 
 function checkImportAndExport() {
-  const scope = vm.createContext({ window: {} });
+  const scope = vm.createContext({ window: {}, compilingMoves: false,
+    workspaceRewriteFlight: null, workspaceRewriteColumns: null });
   vm.runInContext(fs.readFileSync(path.join(root, "exploded-algebra-renderer.js"), "utf8"), scope);
   vm.runInContext("const ExplodedAlgebraRenderer = window.ExplodedAlgebraRenderer;", scope);
   vm.runInContext(fs.readFileSync(path.join(root, "conventional-notation.js"), "utf8"), scope);
@@ -93,7 +94,7 @@ function checkImportAndExport() {
     "isAlwaysZeroExpression", "hasKnownZeroDivisor", "isValidRecordedRewrite",
     "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrite",
     "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
-    "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed",
+    "commitRestrictedNumericalRewrite", "playNextWorkspaceRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed",
     "builderAllowsVariables", "builderValidationFailed", "fillBuilderPlaceholders",
     "submitExpressionBuilder", "replaceSelectedRange", "recordBuilderForSolution",
     "updateShareMovesPreview", "installCompactMoves", "makeMinimalPlaybackLevel", "clonePlainData"
@@ -261,7 +262,7 @@ function checkImportAndExport() {
   scope.expressionRoot = scope.textToExpression(start);
   scope.selection.node = scope.expressionRoot;
   scope.cloneSelectedRangeNode = () => scope.cloneNode(scope.expressionRoot);
-  // The playback pencil applies the replacement from the URL immediately.
+  // The playback action applies the replacement from the URL without a rendered card in this test.
   scope.activateTool("numericalRewrite");
   assert.equal(scope.numericalRewriteIndex, 1);
   assert.equal(scope.getExpressionTextForTrace(), goal);

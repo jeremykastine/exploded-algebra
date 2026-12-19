@@ -10,7 +10,7 @@ function extract(name) {
 }
 const scope = {
   numericalRewriteIndex: 0, resetGuidedCelebration() {},
-    window: {}, compilingMoves: false, restoringGuidedUndo: false,
+    window: {}, compilingMoves: false, restoringGuidedUndo: false, workspaceRewriteFlight: null,
     expressionUndoHistory: [], completedSteps: [], completionExportReadyForRun: false,
     completionExportCompletedAtDate: null, solutionRecorder: { actions: [], demoSteps: [] },
     selection: { status: 'no', node: null, firstPart: -1, lastPart: -1, clicks: [] },
