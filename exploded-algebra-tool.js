@@ -700,8 +700,13 @@ Promise.resolve().then(() => {
         }
 
         function buildDirectBranchRulePairHtml(pairName, orientation, label, operation, rotation) {
-            const branch = buildRuleActionIconHtml(BRANCH_RULE_ICON_PATH, rotation);
-            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, branch) + `<span class="direct-rule-icon rule-icon-cell" aria-hidden="true">${pairName === "inverse" ? "·" : "+"}</span>`);
+            const vertical = orientation === "vertical";
+            const destination = pairName === "inverse" ? "·" : "+";
+            const path = vertical
+                ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"
+                : "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
+            const connector = `<svg class="branch-rule-connector" viewBox="${vertical ? "0 0 24 48" : "0 0 48 24"}" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
+            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, destination) + connector);
         }
 
         function buildIntentCategoryMenuHtml() {
