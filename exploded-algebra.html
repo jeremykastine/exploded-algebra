@@ -2880,23 +2880,10 @@
             line-height: 1;
             white-space: nowrap;
         }
-        .main-action-panel .rule-icon-fraction {
-            display: inline-grid;
-            justify-items: center;
-            min-width: 1.35em;
-            gap: 0.08em;
-            text-align: center;
+        .main-action-panel [data-contextual-rule-pair="double-inverse"] .mini-oops-svg {
+            max-width: 100%;
+            max-height: 100%;
         }
-        .main-action-panel .rule-icon-fraction > :first-child {
-            width: 100%;
-            padding-bottom: 0.05em;
-            border-bottom: 0.08em solid currentColor;
-        }
-        .main-action-panel .rule-icon-fraction .rule-icon-fraction {
-            min-width: 0.95em;
-            font-size: 0.82em;
-        }
-        .main-action-panel .rule-icon-blank { height: 0.42em; }
         .main-action-panel .intent-category-actions > button.contextual-rule-button,
         .main-action-panel .intent-category-actions > button.contextual-commute-button {
             display: grid;
@@ -4137,6 +4124,7 @@
         .workspace-utility-menu-items button:not(:disabled):hover,
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
+        .workspace-zoom-menu-options:not([hidden]) ~ button { display: none; }
         .workspace-toolbar .workspace-zoom-menu-options button { padding-left: 1.7rem; }
         #workspaceZoomMenuToggle::after {
             content: "▸";
@@ -4212,8 +4200,6 @@
         .main-action-panel .intent-category-actions > button[data-contextual-rule-pair="inverse"] {
             grid-template-rows: repeat(2, minmax(0, 1fr));
         }
-        .main-action-panel .direct-rule-icon.rule-icon-fraction { width: 60%; min-width: 0; justify-self: center; }
-        .main-action-panel .rule-icon-fraction .rule-icon-fraction { min-width: 0.75em; width: 0.75em; }
         .palette-handle {
             position: absolute;
             z-index: 20;
@@ -4273,7 +4259,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T10:39:00-05:00">12/19/26, 10:39 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T12:11:40-05:00">12/19/26, 12:11 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4415,7 +4401,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-reverse-icons"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-exploded-double-inverse"></script>
 
 </body>
 </html>

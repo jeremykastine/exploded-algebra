@@ -145,7 +145,12 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
 const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const BRANCH_RULE_ICON_PATH"),
-    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", { escapeHtml: String });
+    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", {
+    escapeHtml: String,
+    miniValue: text => ({ type: "value", text }),
+    miniInv: arg => ({ type: "inv", arg }),
+    renderMiniOopsSvg: JSON.stringify
+});
 function ruleIcon(attribute, name) {
     return paletteMarkup.match(new RegExp(`${attribute}="${name}"[^>]*>([\\s\\S]*?)</button>`))[1]
         .replace(/>\s+</g, "><").trim();
@@ -154,21 +159,26 @@ const iconCell = '<span class="direct-rule-icon rule-icon-cell" aria-hidden="tru
 assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCell + '+</span>' + iconCell + '0</span>');
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 assert.equal(ruleIcon("data-contextual-rule-pair", "double-inverse"),
-    '<span class="direct-rule-icon rule-icon-fraction" aria-hidden="true"><span>1</span><span class="rule-icon-fraction"><span>1</span><span class="rule-icon-blank"></span></span></span>');
-const branch = "M3 12 H7 C12 12 12 6 17 6 H21 M7 12 C12 12 12 18 17 18 H21";
-const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
-for (const [attribute, name, operation, path, angle] of [
-    ["data-contextual-rule-pair", "distribute-left", "·", branch, 0],
-    ["data-contextual-rule-pair", "distribute-right", "·", branch, 180],
-    ["data-contextual-rule-pair", "inverse", "÷", branch, 90],
-    ["data-contextual-commute", "commuteTerms", "+", commute, 90],
-    ["data-contextual-commute", "commuteFactors", "·", commute, 0]
+    JSON.stringify({ type: "inv", arg: { type: "inv", arg: { type: "value", text: "" } } }));
+for (const [name, operation, destination, vertical, reverse] of [
+    ["distribute-left", "·", "+", false, false],
+    ["distribute-right", "+", "·", false, true],
+    ["inverse", "÷", "·", true, false]
 ]) {
-    const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}" transform="rotate(${angle} 12 12)"/></svg>`;
-    assert.equal(ruleIcon(attribute, name), `${iconCell}${operation}</span>${iconCell}${actionIcon}</span>${path === branch ? iconCell + (name === "inverse" ? "·" : "+") + "</span>" : ""}`);
+    const path = vertical
+        ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"
+        : "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
+    const dimensions = vertical ? "24 48" : "48 24";
+    const transform = reverse ? ' transform="translate(48 0) scale(-1 1)"' : "";
+    const connector = `<svg class="branch-rule-connector" viewBox="0 0 ${dimensions}" aria-hidden="true" focusable="false"><path d="${path}"${transform}/></svg>`;
+    assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
+}
+const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
+for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
+    const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;
+    assert.equal(ruleIcon("data-contextual-commute", name), `${iconCell}${actionIcon}</span>${iconCell}${operation}</span>`);
 }
 assert(/\.rule-icon-cell \{[^}]*place-items: center;/.test(playerHtml));
-assert(/\.rule-icon-fraction > :first-child \{[^}]*border-bottom:/.test(playerHtml));
 assert(!playerJs.includes('const categoryIds = ["numericalRewrite", "commute"];'));
 assert(playerJs.includes('function isDirectRuleButtonApplicable(button, toolName)'));
 assert(playerJs.includes('identityData.kind === "sum"') && playerJs.includes('identityData.kind === "prod"'));

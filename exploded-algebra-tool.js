@@ -654,12 +654,7 @@ Promise.resolve().then(() => {
         }
 
         function buildDoubleInverseRuleIconHtml() {
-            return `<span class="direct-rule-icon rule-icon-fraction" aria-hidden="true">
-                <span>1</span>
-                <span class="rule-icon-fraction">
-                    <span>1</span><span class="rule-icon-blank"></span>
-                </span>
-            </span>`;
+            return renderMiniOopsSvg(miniInv(miniInv(miniValue(""))));
         }
 
         function buildContextualCommuteButtonHtml(toolName) {
