@@ -173,27 +173,31 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.keyboard.press('Escape');
 
         const palette = page.locator('#bottomControlsPanel');
-        const content = await palette.locator('.palette-content').boundingBox();
-        const rowHeight = (content.height - 2) / 3;
-        const columnWidth = (content.width - 2) / 6;
+        const assertSquareCells = async (rows = 3) => {
+            const box = await palette.locator('.palette-content').boundingBox();
+            close(box.height / rows, box.width / 7);
+            return box;
+        };
+        const content = await assertSquareCells();
+        const cell = content.width / 7;
         const assertCells = async (selector, row, column, rows = 1, columns = 1) => {
             const box = await palette.locator(selector).boundingBox();
-            close(box.x, content.x + 1 + (column - 1) * columnWidth);
-            close(box.y, content.y + 1 + (row - 1) * rowHeight);
-            close(box.width, columns * columnWidth);
-            close(box.height, rows * rowHeight);
+            close(box.x, content.x + (column - 1) * cell);
+            close(box.y, content.y + (row - 1) * cell);
+            close(box.width, columns * cell);
+            close(box.height, rows * cell);
         };
-        await assertCells('[data-contextual-commute="commuteTerms"]', 1, 1);
-        await assertCells('[data-contextual-rule-pair="additive-identity"]', 1, 2);
-        await assertCells('[data-contextual-manual-rewrite]', 2, 1, 1, 2);
+        await assertCells('[data-contextual-commute="commuteTerms"]', 1, 1, 2);
+        await assertCells('[data-contextual-rule-pair="additive-identity"]', 1, 2, 2);
         await assertCells('[data-contextual-commute="commuteFactors"]', 1, 3, 1, 2);
         await assertCells('[data-contextual-rule-pair="multiplicative-identity"]', 2, 3, 1, 2);
         await assertCells('[data-contextual-rule-pair="inverse"]', 1, 5, 2);
         await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 6, 2);
         await assertCells('[data-contextual-rule-pair="distribute-left"]', 3, 1, 1, 2);
         await assertCells('[data-contextual-rule-pair="distribute-right"]', 3, 3, 1, 2);
-        await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 3, 5);
-        await assertCells('#workspaceUtilityMenu', 3, 6);
+        await assertCells('[data-contextual-manual-rewrite]', 3, 5, 1, 2);
+        await assertCells('#workspaceUtilityMenu', 1, 7);
+        await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 2, 7, 2);
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
         }
@@ -201,8 +205,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const paletteBox = await palette.boundingBox();
         assert(timestamp.x + timestamp.width > 1070 && timestamp.y + timestamp.height > 780);
         assert(timestamp.y >= paletteBox.y + paletteBox.height, 'The timestamp sits below the toolbar');
-        const dragCorner = async (corner, dx, dy) => {
-            const handle = await palette.locator(`[data-palette-resize="${corner}"]`).boundingBox();
+        const dragHandle = async (action, dx, dy = 0) => {
+            const handle = await palette.locator(`[data-palette-handle="${action}"]`).boundingBox();
+            const grid = await palette.locator('.palette-content').boundingBox();
+            assert(handle.y >= grid.y + grid.height - 1, 'All three handles sit below the cells');
             const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
             await page.mouse.move(x, y);
             await page.mouse.down();
@@ -211,26 +217,32 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return palette.boundingBox();
         };
         const originalPalette = await palette.boundingBox();
-        const fromLeft = await dragCorner('nw', -35, -25);
+        const fromLeft = await dragHandle('resize-left', -35);
         close(fromLeft.x, originalPalette.x - 35);
         close(fromLeft.x + fromLeft.width, originalPalette.x + originalPalette.width);
         close(fromLeft.y + fromLeft.height, originalPalette.y + originalPalette.height);
-        const fromRight = await dragCorner('ne', -45, -20);
-        close(fromRight.x, fromLeft.x);
-        close(fromRight.width, fromLeft.width - 45);
-        close(fromRight.y, fromLeft.y - 20);
-        close(fromRight.y + fromRight.height, fromLeft.y + fromLeft.height);
+        await assertSquareCells();
+        const moved = await dragHandle('move', -80, -20);
+        close(moved.x, fromLeft.x - 80);
+        close(moved.y, fromLeft.y);
+        close(moved.width, fromLeft.width);
+        close(moved.height, fromLeft.height);
+        const fromRight = await dragHandle('resize-right', 45);
+        close(fromRight.x, moved.x);
+        close(fromRight.width, moved.width + 45);
+        close(fromRight.y + fromRight.height, moved.y + moved.height);
+        await assertSquareCells();
         await page.reload();
         await page.waitForFunction(() => !!window.testEA?.state.data);
-        close((await palette.boundingBox()).x, fromRight.x);
-        const raisePalette = 20 - fromRight.y;
-        await dragCorner('ne', 0, raisePalette);
+        const restored = await palette.boundingBox();
+        close(restored.x, fromRight.x);
+        close(restored.width, fromRight.width);
+        await assertSquareCells();
         await menuToggle.click();
-        const loweredMenu = await menu.boundingBox();
-        const raisedToggle = await menuToggle.boundingBox();
-        assert(loweredMenu.y + loweredMenu.height < raisedToggle.y, 'The menu still opens above the workspace row after resizing');
+        const menuAfterResize = await menu.boundingBox();
+        assert(menuAfterResize.y + menuAfterResize.height < (await menuToggle.boundingBox()).y,
+            'The menu opens above the palette after moving and resizing');
         await page.keyboard.press('Escape');
-        await dragCorner('ne', 0, -raisePalette);
         await page.evaluate(() => {
             window.seenPhases = [];
             const svg = document.getElementById('expressionWorkspaceSvg');
@@ -494,6 +506,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Authoring a new exercise extracts only completed numerical replacements.
         await page.goto(url);
         await page.waitForFunction(() => window.testEA?.state.building);
+        await assertSquareCells(4);
         await page.evaluate(() => { testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('submit'); });
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['6']);
         assert.equal(await goalExploded.count(), 0);

@@ -705,7 +705,7 @@ Promise.resolve().then(() => {
 
         function buildPostSelectionGridOverlayHtml() {
             return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 0 V100 M200 0 V300 M400 0 V300 M500 0 V200 M0 100 H400 M0 200 H400"/>
+                <path class="post-selection-grid-lines" d="M100 0 V200 M200 0 V300 M400 0 V300 M500 0 V200 M200 100 H400 M0 200 H600"/>
             </svg>`;
         }
 
@@ -784,10 +784,10 @@ Promise.resolve().then(() => {
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
                         ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
                         ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
-                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity", "horizontal")}
                         ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
                         ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
+                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -1440,18 +1440,9 @@ Promise.resolve().then(() => {
             if (!panel || !content) {
                 return null;
             }
-            const columns = 6;
-            const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;
+            const columns = Number(window.getComputedStyle(panel).getPropertyValue("--palette-columns"));
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-            const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-            const handleAllowance = rootFontSize * (coarsePointer ? 1.5 : 1.05);
-            const plannedWidth = parseFloat(panel.style.width) || 1;
-            const plannedHeight = parseFloat(panel.style.height) || 1;
-            const availableWidth = Math.max(1, content.clientWidth || plannedWidth - handleAllowance);
-            const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);
-            const widthLimit = availableWidth / columns;
-            const heightLimit = availableHeight / rows;
-            const effectiveSize = Math.max(10, Math.min(widthLimit, heightLimit));
+            const effectiveSize = Math.max(10, content.clientWidth / columns);
             const comfortableCellSize = rootFontSize * 3.4;
             const contentScale = Math.max(
                 0.72,
@@ -2148,18 +2139,19 @@ Promise.resolve().then(() => {
         function getFloatingPaletteLimits(bounds = getFloatingPaletteViewportBounds()) {
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-            const handleAllowance = rootFontSize * (coarsePointer ? 1.5 : 1.05);
-            const comfortableMinimumCellWidth = rootFontSize * 2.5;
-            const comfortableMinimumCellHeight = rootFontSize * 2.75;
-            const maximumWidth = Math.max(1, bounds.right - bounds.left);
-            const maximumHeight = Math.max(1, bounds.bottom - bounds.top);
+            const style = window.getComputedStyle(bottomControlsPanel);
+            const columns = Number(style.getPropertyValue("--palette-columns"));
+            const rows = Number(style.getPropertyValue("--palette-rows"));
+            const handleHeight = parseFloat(style.paddingBottom);
+            const gridRatio = columns / rows;
+            const heightAvailable = bounds.bottom - bounds.top - handleHeight;
+            const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
             return {
-                minimumWidth: Math.min(maximumWidth, comfortableMinimumCellWidth * 6 + handleAllowance),
-                minimumHeight: Math.min(maximumHeight, comfortableMinimumCellHeight * 5 + handleAllowance),
+                gridRatio,
+                handleHeight,
+                minimumWidth: Math.min(maximumWidth, rootFontSize * 2.5 * columns),
                 maximumWidth,
-                maximumHeight,
-                defaultWidth: Math.min(maximumWidth, rootFontSize * (coarsePointer ? 19.5 : 22)),
-                defaultHeight: Math.min(maximumHeight, rootFontSize * (coarsePointer ? 16.25 : 18.333))
+                defaultWidth: Math.min(maximumWidth, rootFontSize * (coarsePointer ? 20 : 23))
             };
         }
 
@@ -2178,10 +2170,11 @@ Promise.resolve().then(() => {
             };
         }
 
-        function loadSizePreference(storageKey) {
+        function loadSizePreference(storageKey, requiresHeight = true) {
             try {
                 const parsed = JSON.parse(window.localStorage.getItem(storageKey));
-                if (!parsed || parsed.version !== 1 || !Number.isFinite(parsed.widthRem) || !Number.isFinite(parsed.heightRem)) {
+                if (!parsed || parsed.version !== 1 || !Number.isFinite(parsed.widthRem) ||
+                    (requiresHeight && !Number.isFinite(parsed.heightRem))) {
                     return null;
                 }
                 return {
@@ -2258,32 +2251,25 @@ Promise.resolve().then(() => {
         }
 
         function loadFloatingPalettePreference() {
-            return loadSizePreference(FLOATING_PALETTE_STORAGE_KEY);
+            return loadSizePreference(FLOATING_PALETTE_STORAGE_KEY, false);
         }
 
-        function setFloatingPaletteRect(rect, bounds = getFloatingPaletteViewportBounds()) {
+        function setFloatingPaletteRect(rect, bounds, limits) {
             if (!bottomControlsPanel) {
                 return;
             }
-            const limits = getFloatingPaletteLimits(bounds);
-            const requestedWidth = Number(rect.width);
-            const requestedHeight = Number(rect.height);
             const width = Math.max(limits.minimumWidth, Math.min(
-                Number.isFinite(requestedWidth) ? requestedWidth : limits.defaultWidth,
+                rect.width ?? limits.defaultWidth,
                 limits.maximumWidth
             ));
-            const height = Math.max(limits.minimumHeight, Math.min(
-                Number.isFinite(requestedHeight) ? requestedHeight : limits.defaultHeight,
-                limits.maximumHeight
-            ));
-            const left = Math.max(bounds.left, Math.min(rect.left ?? bounds.right - width, bounds.right - width));
-            const top = bounds.bottom - height;
+            const requestedLeft = rect.left ?? (rect.right ?? bounds.right) - width;
+            const left = Math.max(bounds.left, Math.min(requestedLeft, bounds.right - width));
+            const top = bounds.bottom - width / limits.gridRatio - limits.handleHeight;
             bottomControlsPanel.style.left = `${left}px`;
             bottomControlsPanel.style.top = `${top}px`;
             bottomControlsPanel.style.right = "auto";
             bottomControlsPanel.style.bottom = "auto";
             bottomControlsPanel.style.width = `${width}px`;
-            bottomControlsPanel.style.height = `${height}px`;
             applyResponsiveMainButtonSize();
             if (workspaceUtilityMenuToggle?.getAttribute("aria-expanded") === "true") {
                 positionWorkspaceUtilityMenu();
@@ -2298,7 +2284,6 @@ Promise.resolve().then(() => {
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             floatingPalettePreference = {
                 widthRem: rect.width / rootFontSize,
-                heightRem: rect.height / rootFontSize,
                 rightRem: Math.max(0, getFloatingPaletteViewportBounds().right - rect.right) / rootFontSize
             };
             saveSizePreference(FLOATING_PALETTE_STORAGE_KEY, floatingPalettePreference);
@@ -2318,16 +2303,10 @@ Promise.resolve().then(() => {
             const width = floatingPalettePreference
                 ? floatingPalettePreference.widthRem * rootFontSize
                 : limits.defaultWidth;
-            const height = floatingPalettePreference
-                ? floatingPalettePreference.heightRem * rootFontSize
-                : limits.defaultHeight;
-            const clampedWidth = Math.max(limits.minimumWidth, Math.min(width, limits.maximumWidth));
-            const clampedHeight = Math.max(limits.minimumHeight, Math.min(height, limits.maximumHeight));
             setFloatingPaletteRect({
-                left: bounds.right - clampedWidth - (floatingPalettePreference?.rightRem || 0) * rootFontSize,
-                width: clampedWidth,
-                height: clampedHeight
-            }, bounds);
+                right: bounds.right - (floatingPalettePreference?.rightRem || 0) * rootFontSize,
+                width
+            }, bounds, limits);
         }
 
 
@@ -2473,109 +2452,61 @@ Promise.resolve().then(() => {
             });
         }
 
-        function resizeFloatingPaletteFromPoint(direction, clientX, clientY, startRect, bounds) {
+        function adjustFloatingPalette(action, offsetX, startRect, bounds) {
             const limits = getFloatingPaletteLimits(bounds);
-            let left = startRect.left;
-            let top = startRect.top;
-            let right = startRect.right;
-            let bottom = startRect.bottom;
-            if (direction.includes("w")) {
-                left = Math.max(bounds.left, Math.min(clientX, right - limits.minimumWidth));
+            if (action === "move") {
+                setFloatingPaletteRect({ left: startRect.left + offsetX, width: startRect.width }, bounds, limits);
+                return;
             }
-            if (direction.includes("e")) {
-                right = Math.min(bounds.right, Math.max(clientX, left + limits.minimumWidth));
-            }
-            if (direction.includes("n")) {
-                top = Math.max(bounds.top, Math.min(clientY, bottom - limits.minimumHeight));
-            }
-            if (direction.includes("s")) {
-                bottom = Math.min(bounds.bottom, Math.max(clientY, top + limits.minimumHeight));
-            }
-            setFloatingPaletteRect({ left, top, width: right - left, height: bottom - top }, bounds);
+
+            const resizeLeft = action === "resize-left";
+            const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
+            const requestedWidth = startRect.width + (resizeLeft ? -offsetX : offsetX);
+            const width = Math.min(requestedWidth, availableWidth);
+            setFloatingPaletteRect(resizeLeft ? { right: startRect.right, width } : { left: startRect.left, width }, bounds, limits);
         }
 
         function installFloatingPaletteInteractions() {
-            if (!bottomControlsPanel) {
-                return;
-            }
+            if (!bottomControlsPanel) return;
+
             const finishInteraction = event => {
-                if (!floatingPaletteInteraction || (event && event.pointerId !== undefined && event.pointerId !== floatingPaletteInteraction.pointerId)) {
-                    return;
-                }
+                if (floatingPaletteInteraction?.pointerId !== event.pointerId) return;
                 floatingPaletteInteraction = null;
-                delete bottomControlsPanel.dataset.paletteResizing;
+                delete bottomControlsPanel.dataset.paletteInteraction;
                 rememberFloatingPalettePreference();
             };
 
-            bottomControlsPanel.querySelectorAll("[data-palette-resize]").forEach(handle => {
-                const direction = handle.dataset.paletteResize;
-                const horizontalEdge = direction === "nw" ? "left" : "right";
-
+            bottomControlsPanel.querySelectorAll("[data-palette-handle]").forEach(handle => {
+                const action = handle.dataset.paletteHandle;
                 handle.addEventListener("pointerdown", event => {
-                    if (floatingPaletteInteraction || (event.pointerType === "mouse" && event.button !== 0)) {
-                        return;
-                    }
-                    const rect = bottomControlsPanel.getBoundingClientRect();
+                    if (floatingPaletteInteraction || (event.pointerType === "mouse" && event.button !== 0)) return;
                     floatingPaletteInteraction = {
                         pointerId: event.pointerId,
                         startX: event.clientX,
-                        startY: event.clientY,
-                        startRect: {
-                            left: rect.left,
-                            top: rect.top,
-                            right: rect.right,
-                            bottom: rect.bottom,
-                            width: rect.width,
-                            height: rect.height
-                        },
+                        startRect: bottomControlsPanel.getBoundingClientRect(),
                         bounds: getFloatingPaletteViewportBounds()
                     };
-                    bottomControlsPanel.dataset.paletteResizing = direction;
-                    if (handle.setPointerCapture) {
-                        handle.setPointerCapture(event.pointerId);
-                    }
+                    bottomControlsPanel.dataset.paletteInteraction = action;
+                    handle.setPointerCapture(event.pointerId);
                     event.preventDefault();
                 });
 
                 handle.addEventListener("pointermove", event => {
                     const interaction = floatingPaletteInteraction;
-                    if (!interaction || interaction.pointerId !== event.pointerId) {
-                        return;
-                    }
-                    resizeFloatingPaletteFromPoint(
-                        direction,
-                        interaction.startRect[horizontalEdge] + event.clientX - interaction.startX,
-                        interaction.startRect.top + event.clientY - interaction.startY,
-                        interaction.startRect,
-                        interaction.bounds
-                    );
+                    if (interaction?.pointerId !== event.pointerId) return;
+                    adjustFloatingPalette(action, event.clientX - interaction.startX, interaction.startRect, interaction.bounds);
                     event.preventDefault();
                 });
 
                 handle.addEventListener("pointerup", finishInteraction);
                 handle.addEventListener("pointercancel", finishInteraction);
                 handle.addEventListener("lostpointercapture", finishInteraction);
-
                 handle.addEventListener("keydown", event => {
-                    const offsets = {
-                        ArrowLeft: [-1, 0],
-                        ArrowRight: [1, 0],
-                        ArrowUp: [0, -1],
-                        ArrowDown: [0, 1]
-                    };
-                    if (!offsets[event.key]) {
-                        return;
-                    }
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                     const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
                     const step = event.shiftKey ? rootFontSize : rootFontSize * 0.5;
-                    const rect = bottomControlsPanel.getBoundingClientRect();
-                    resizeFloatingPaletteFromPoint(
-                        direction,
-                        rect[horizontalEdge] + offsets[event.key][0] * step,
-                        rect.top + offsets[event.key][1] * step,
-                        rect,
-                        getFloatingPaletteViewportBounds()
-                    );
+                    adjustFloatingPalette(action, event.key === "ArrowLeft" ? -step : step,
+                        bottomControlsPanel.getBoundingClientRect(), getFloatingPaletteViewportBounds());
                     rememberFloatingPalettePreference();
                     event.preventDefault();
                 });
@@ -12343,6 +12274,7 @@ function renderToolArea() {
             const builderActive = uiState.mode === "edit" && uiState.stage === "builder" && !!uiState.expressionBuilder;
             const integratedBuilder = builderActive && isIntegratedExpressionBuilder(uiState.expressionBuilder);
             const selectionActive = uiState.mode === "edit" && !!selection.node && !builderActive;
+            const paletteModeChanged = document.body.classList.contains("expression-builder-active") !== builderActive;
             document.body.classList.toggle("expression-builder-active", builderActive);
             document.body.classList.toggle("builder-entry-mode", integratedBuilder);
             document.body.classList.toggle("replacement-builder-context", builderActive && isInContextReplacementBuilder());
@@ -12351,7 +12283,8 @@ function renderToolArea() {
             if (builderActive) {
                 renderLevelInfo(currentLevelIndex);
             }
-            applyResponsiveMainButtonSize();
+            if (paletteModeChanged) layoutFloatingPalette();
+            else applyResponsiveMainButtonSize();
             if (builderKeypadPanel) {
                 builderKeypadPanel.classList.toggle("hidden", !builderActive);
             }

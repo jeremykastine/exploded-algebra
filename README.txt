@@ -134,9 +134,11 @@ WORKSPACE AND EXPRESSION ENTRY
 Exploded expressions and rewrite cards pan and zoom together. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan. The palette starts at
-the lower right and can be resized from either top corner. Its bottom row
-contains the distributive rules, Undo, and the workspace menu. Before
-selection, the contextual actions remain visible but inactive.
+the lower right. Drag either bottom corner handle horizontally to resize its
+square cells, or drag the center handle to move the palette left or right.
+The bottom row holds the distributive rules and the Manual Rewrite pencil.
+The menu sits above Undo in the right column. Before selection, the
+contextual actions remain visible but inactive.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
 the selection. Tap inside the selection or outside the expression to clear it.
