@@ -58,7 +58,7 @@ assert(
 );
 assert(/\.main-action-panel \{[\s\S]*?overflow: visible;/.test(playerHtml), "The top Commute button must not be clipped by the action-panel boundary");
 assert(
-    /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;[\s\S]*?inset: auto max\(0\.65rem, env\(safe-area-inset-right\)\) max\(0\.65rem, env\(safe-area-inset-bottom\)\) auto;[\s\S]*?pointer-events: auto;/.test(playerHtml),
+    /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;[\s\S]*?inset: auto max\(0\.65rem, env\(safe-area-inset-right\)\) 0 auto;[\s\S]*?pointer-events: auto;/.test(playerHtml),
     "The controls palette must remain fixed and interactive at the lower-right"
 );
 assert(
@@ -255,11 +255,11 @@ assert(
     "Every orientation must retain a full-width workspace behind the fixed boxes"
 );
 assert(
-    /\.palette-handle \{[^}]*bottom: 0;/.test(playerHtml) &&
-    /\.palette-resize-handle-left \{[^}]*left: 0;[^}]*cursor: ew-resize;/.test(playerHtml) &&
-    /\.palette-resize-handle-right \{[^}]*right: 0;[^}]*cursor: ew-resize;/.test(playerHtml) &&
-    /\.palette-move-handle \{[^}]*left: 25%;[^}]*cursor: grab;/.test(playerHtml),
-    "The lower corners resize and the centered handle moves the palette"
+    /\.palette-handle-row \{[^}]*grid-template-columns: repeat\(var\(--palette-columns\), minmax\(0, 1fr\)\);[^}]*aspect-ratio: var\(--palette-columns\) \/ 1;/.test(playerHtml) &&
+    /\.palette-resize-handle-left \{[^}]*grid-column: 1;[^}]*cursor: ew-resize;/.test(playerHtml) &&
+    /\.palette-resize-handle-right \{[^}]*grid-column: -2 \/ -1;[^}]*cursor: ew-resize;/.test(playerHtml) &&
+    /\.palette-move-handle \{[^}]*grid-column: 2 \/ -2;[^}]*cursor: grab;/.test(playerHtml),
+    "The handle row has one resize cell on each side of the full-width move area"
 );
 assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Property buttons stay inactive before selecting an expression");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
@@ -291,20 +291,22 @@ const paletteContext = vm.createContext({
     bottomControlsPanel: palette,
     workspaceUtilityMenuToggle: null,
     applyResponsiveMainButtonSize() {},
-    document: { documentElement: {} },
+    document: { documentElement: {}, body: { style: { setProperty() {} } } },
     window: {
+        visualViewport: { offsetLeft: 0, offsetTop: 20, width: 1000, height: 660 },
         getComputedStyle: element => element === palette ? {
-            paddingBottom: "24px",
             getPropertyValue: key => key === "--palette-columns" ? "7" : String(paletteRows)
         } : { fontSize: "16px" }
-    }
+    },
+    floatingPaletteSafeArea: { left: 0, top: 0, right: 0 }
 });
-for (const name of ["getFloatingPaletteLimits", "setFloatingPaletteRect", "adjustFloatingPalette"]) {
+for (const name of ["getFloatingPaletteViewportBounds", "getFloatingPaletteLimits", "setFloatingPaletteRect", "adjustFloatingPalette"]) {
     const start = playerJs.indexOf(`        function ${name}(`);
     const end = playerJs.indexOf("\n        function ", start + 1);
     vm.runInContext(playerJs.slice(start, end), paletteContext);
 }
 const viewport = { left: 10, top: 10, right: 990, bottom: 680 };
+assert.equal(paletteContext.getFloatingPaletteViewportBounds().bottom, viewport.bottom, "The palette reaches the visual viewport edge");
 const paletteRect = () => {
     const left = parseFloat(palette.style.left);
     const top = parseFloat(palette.style.top);
@@ -312,18 +314,18 @@ const paletteRect = () => {
     return { left, right: left + width, top, width };
 };
 const assertSquarePalette = bounds => {
-    assert(Math.abs((bounds.bottom - paletteRect().top - 24) / paletteRows - paletteRect().width / 7) < 1e-8);
+    assert(Math.abs((bounds.bottom - paletteRect().top) / (paletteRows + 1) - paletteRect().width / 7) < 1e-8);
 };
 paletteContext.setFloatingPaletteRect({ width: 350 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
-assert.deepEqual(paletteRect(), { left: 640, right: 990, top: 506, width: 350 });
+assert.deepEqual(paletteRect(), { left: 640, right: 990, top: 480, width: 350 });
 assertSquarePalette(viewport);
 paletteContext.adjustFloatingPalette("resize-left", -70, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 570, right: 990, top: 476, width: 420 });
+assert.deepEqual(paletteRect(), { left: 570, right: 990, top: 440, width: 420 });
 assertSquarePalette(viewport);
 paletteContext.adjustFloatingPalette("move", -210, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 360, right: 780, top: 476, width: 420 });
+assert.deepEqual(paletteRect(), { left: 360, right: 780, top: 440, width: 420 });
 paletteContext.adjustFloatingPalette("resize-right", 70, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 360, right: 850, top: 446, width: 490 });
+assert.deepEqual(paletteRect(), { left: 360, right: 850, top: 400, width: 490 });
 assertSquarePalette(viewport);
 paletteContext.adjustFloatingPalette("move", -1000, paletteRect(), viewport);
 assert.equal(paletteRect().left, viewport.left);
@@ -331,7 +333,7 @@ assert.equal(paletteRect().width, 490);
 paletteRows = 4;
 const shortViewport = { ...viewport, bottom: 170 };
 paletteContext.setFloatingPaletteRect({ width: 490 }, shortViewport, paletteContext.getFloatingPaletteLimits(shortViewport));
-assert.equal(paletteRect().top, shortViewport.top, "The four-row Builder fits in a short viewport");
+assert.equal(paletteRect().top, shortViewport.top, "The Builder and handle row fit in a short viewport");
 assertSquarePalette(shortViewport);
 
 console.log("Control layout checks passed.");

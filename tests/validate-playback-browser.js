@@ -178,7 +178,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const palette = page.locator('#bottomControlsPanel');
         const assertSquareCells = async (rows = 3) => {
             const box = await palette.locator('.palette-content').boundingBox();
-            close(box.height / rows, box.width / 7);
+            const cell = box.width / 7;
+            close(box.height / rows, cell);
+            const handleRow = palette.locator('.palette-handle-row');
+            const row = await handleRow.boundingBox();
+            close(row.y, box.y + box.height);
+            close(row.height, cell);
+            close(row.y + row.height, page.viewportSize().height);
+            for (const [action, column, columns] of [['resize-left', 0, 1], ['move', 1, 5], ['resize-right', 6, 1]]) {
+                const handle = await handleRow.locator(`[data-palette-handle="${action}"]`).boundingBox();
+                close(handle.x, box.x + column * cell);
+                close(handle.width, columns * cell);
+                close(handle.y, row.y);
+                close(handle.height, row.height);
+            }
             return box;
         };
         const content = await assertSquareCells();
@@ -249,13 +262,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         }
         const timestamp = await page.locator('.page-last-updated').boundingBox();
         const paletteBox = await palette.boundingBox();
-        assert(timestamp.x + timestamp.width > 1070 && timestamp.y + timestamp.height > 780);
-        assert(timestamp.y >= paletteBox.y + paletteBox.height, 'The timestamp sits below the toolbar');
+        assert(timestamp.x + timestamp.width > 1070);
+        assert(timestamp.y + timestamp.height <= paletteBox.y, 'The timestamp sits above the toolbar');
         const dragHandle = async (action, dx, dy = 0) => {
             const handle = await palette.locator(`[data-palette-handle="${action}"]`).boundingBox();
-            const grid = await palette.locator('.palette-content').boundingBox();
-            assert(handle.y >= grid.y + grid.height - 1, 'All three handles sit below the cells');
-            const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+            const x = handle.x + handle.width / 2, y = handle.y + handle.height - 3;
+            assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.dataset.paletteHandle, [x, y]), action);
             await page.mouse.move(x, y);
             await page.mouse.down();
             await page.mouse.move(x + dx, y + dy, { steps: 5 });

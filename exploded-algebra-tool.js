@@ -2005,7 +2005,7 @@ Promise.resolve().then(() => {
         let conventionalPanelDefaultHeight = null;
         let floatingPalettePreference;
         let floatingPaletteInteraction = null;
-        let floatingPaletteSafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
+        let floatingPaletteSafeArea = { top: 0, right: 0, left: 0 };
 
         function getViewportHeight() {
             return window.visualViewport && window.visualViewport.height
@@ -2035,7 +2035,6 @@ Promise.resolve().then(() => {
                 "pointer-events:none",
                 "padding-top:env(safe-area-inset-top, 0px)",
                 "padding-right:env(safe-area-inset-right, 0px)",
-                "padding-bottom:env(safe-area-inset-bottom, 0px)",
                 "padding-left:env(safe-area-inset-left, 0px)"
             ].join(";");
             document.body.appendChild(probe);
@@ -2043,7 +2042,6 @@ Promise.resolve().then(() => {
             floatingPaletteSafeArea = {
                 top: parseFloat(style.paddingTop) || 0,
                 right: parseFloat(style.paddingRight) || 0,
-                bottom: parseFloat(style.paddingBottom) || 0,
                 left: parseFloat(style.paddingLeft) || 0
             };
             probe.remove();
@@ -2060,18 +2058,14 @@ Promise.resolve().then(() => {
             const safeLeft = Math.min(floatingPaletteSafeArea.left, Math.max(0, viewportWidth - 1));
             const safeRight = Math.min(floatingPaletteSafeArea.right, Math.max(0, viewportWidth - safeLeft - 1));
             const safeTop = Math.min(floatingPaletteSafeArea.top, Math.max(0, viewportHeight - 1));
-            const safeBottom = Math.min(floatingPaletteSafeArea.bottom, Math.max(0, viewportHeight - safeTop - 1));
             const horizontalMargin = Math.min(safetyMargin, Math.max(0, (viewportWidth - safeLeft - safeRight - 1) / 2));
-            const verticalMargin = Math.min(safetyMargin, Math.max(0, (viewportHeight - safeTop - safeBottom - 1) / 2));
+            const verticalMargin = Math.min(safetyMargin, Math.max(0, viewportHeight - safeTop - 1));
             const top = viewportTop + safeTop + verticalMargin;
-            const bottom = viewportTop + viewportHeight - safeBottom - verticalMargin;
-            const timestamp = document.querySelector("body > .page-last-updated");
-            const toolbarBottom = timestamp ? Math.min(bottom, timestamp.getBoundingClientRect().top - 4) : bottom;
             return {
                 left: viewportLeft + safeLeft + horizontalMargin,
                 top,
                 right: viewportLeft + viewportWidth - safeRight - horizontalMargin,
-                bottom: Math.max(top + 1, toolbarBottom)
+                bottom: viewportTop + viewportHeight
             };
         }
 
@@ -2081,13 +2075,11 @@ Promise.resolve().then(() => {
             const style = window.getComputedStyle(bottomControlsPanel);
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
-            const handleHeight = parseFloat(style.paddingBottom);
-            const gridRatio = columns / rows;
-            const heightAvailable = bounds.bottom - bounds.top - handleHeight;
+            const gridRatio = columns / (rows + 1);
+            const heightAvailable = bounds.bottom - bounds.top;
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
             return {
                 gridRatio,
-                handleHeight,
                 minimumWidth: Math.min(maximumWidth, rootFontSize * 2.5 * columns),
                 maximumWidth,
                 defaultWidth: Math.min(maximumWidth, rootFontSize * (coarsePointer ? 20 : 23))
@@ -2203,12 +2195,13 @@ Promise.resolve().then(() => {
             ));
             const requestedLeft = rect.left ?? (rect.right ?? bounds.right) - width;
             const left = Math.max(bounds.left, Math.min(requestedLeft, bounds.right - width));
-            const top = bounds.bottom - width / limits.gridRatio - limits.handleHeight;
+            const top = bounds.bottom - width / limits.gridRatio;
             bottomControlsPanel.style.left = `${left}px`;
             bottomControlsPanel.style.top = `${top}px`;
             bottomControlsPanel.style.right = "auto";
             bottomControlsPanel.style.bottom = "auto";
             bottomControlsPanel.style.width = `${width}px`;
+            document.body.style.setProperty("--palette-top", `${top}px`);
             applyResponsiveMainButtonSize();
             if (workspaceUtilityMenuToggle?.getAttribute("aria-expanded") === "true") {
                 positionWorkspaceUtilityMenu();
