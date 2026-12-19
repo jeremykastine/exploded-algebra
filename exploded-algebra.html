@@ -2880,10 +2880,6 @@
             line-height: 1;
             white-space: nowrap;
         }
-        .main-action-panel [data-contextual-rule-pair="double-inverse"] .mini-oops-svg {
-            max-width: 100%;
-            max-height: 100%;
-        }
         .main-action-panel .intent-category-actions > button.contextual-rule-button,
         .main-action-panel .intent-category-actions > button.contextual-commute-button {
             display: grid;
@@ -4255,7 +4251,7 @@
         #shareMovesStatus { overflow-wrap: anywhere; min-height: 1.5em; }
         .share-moves-dialog .workspace-dialog-actions { flex-wrap: wrap; }
         .share-moves-dialog .workspace-dialog-actions form { margin: 0; }
-        .main-action-panel .branch-rule-connector {
+        .main-action-panel :is(.branch-rule-connector, .double-inverse-icon) {
             position: absolute;
             inset: 0;
             width: 100%;
@@ -4267,20 +4263,20 @@
             stroke-linecap: round;
             stroke-linejoin: round;
         }
-        .main-action-panel .branch-rule-connector path { vector-effect: non-scaling-stroke; }
-        .main-action-panel .inverse-branch-icon text,
+        .main-action-panel :is(.branch-rule-connector, .double-inverse-icon) path { vector-effect: non-scaling-stroke; }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) text,
         .main-action-panel .inverse-branch-icon circle {
             fill: currentColor;
             stroke: none;
         }
-        .main-action-panel .inverse-branch-icon text { font-size: 10px; }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) text { font-size: 10px; }
     </style>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T13:07:43-05:00">12/19/26, 1:07 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T13:10:28-05:00">12/19/26, 1:10 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4422,7 +4418,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-inverse-icon-layout"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-double-inverse-fractions"></script>
 
 </body>
 </html>

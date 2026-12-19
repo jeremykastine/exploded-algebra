@@ -653,7 +653,12 @@ Promise.resolve().then(() => {
         }
 
         function buildDoubleInverseRuleIconHtml() {
-            return renderMiniOopsSvg(miniInv(miniInv(miniValue(""))));
+            return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <text class="direct-rule-icon" x="12" y="12" text-anchor="middle" dominant-baseline="central">1</text>
+                <path d="M6 24 H18"/>
+                <text class="direct-rule-icon" x="12" y="30" text-anchor="middle" dominant-baseline="central">1</text>
+                <path d="M8.4 36 H15.6"/>
+            </svg>`;
         }
 
         function buildContextualCommuteButtonHtml(toolName) {
