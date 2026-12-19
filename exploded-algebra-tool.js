@@ -6030,18 +6030,13 @@ ctx.font = SETTINGS.textFont;
             return copyContext(builder.mainRoot);
         }
 
-        function drawDistributionHull(drawingContext, settings, nodes, color, opacity, separators) {
-            const points = [];
-            const padding = 2;
+        function drawDistributionHighlight(drawingContext, settings, nodes, color, opacity, separators) {
+            const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
             const addBox = (left, top, right, bottom) => {
-                points.push({ x: left - padding, y: top - padding }, { x: right + padding, y: top - padding },
-                    { x: right + padding, y: bottom + padding }, { x: left - padding, y: bottom + padding });
-            };
-            const addEllipse = (x, y, rx, ry) => {
-                for (let i = 0; i < 16; i++) {
-                    const angle = i * Math.PI / 8;
-                    points.push({ x: x + (rx + padding) * Math.cos(angle), y: y + (ry + padding) * Math.sin(angle) });
-                }
+                bounds.left = Math.min(bounds.left, left);
+                bounds.top = Math.min(bounds.top, top);
+                bounds.right = Math.max(bounds.right, right);
+                bounds.bottom = Math.max(bounds.bottom, bottom);
             };
             const addSeparators = (node, first, last) => {
                 const horizontal = node.type === "sum";
@@ -6051,14 +6046,10 @@ ctx.font = SETTINGS.textFont;
                 const middle = (start + end) / 2;
                 const style = horizontal ? settings.sumBeamStyle : settings.productBeamStyle;
                 const beamHalf = style === "midline" ? getStructuralStrokeWidth(settings) / 2 : getOperatorHalfSize(settings);
-                const mark = getOperationMarkGeometry(settings, node.type);
+                const markHalf = getOperationMarkGeometry(settings, node.type).width / 2;
                 for (let i = Math.max(1, first); i <= Math.min(last, lines.length - 2); i++) {
                     const cross = horizontal ? relHLine(node, i) : relVLine(node, i);
-                    if (style === "ellipse") {
-                        const span = (end - start) / 2;
-                        if (horizontal) addEllipse(middle, cross, span, beamHalf);
-                        else addEllipse(cross, middle, beamHalf, span);
-                    } else if (horizontal) {
+                    if (horizontal) {
                         addBox(start, cross - beamHalf, end, cross + beamHalf);
                     } else {
                         addBox(cross - beamHalf, start, cross + beamHalf, end);
@@ -6067,29 +6058,16 @@ ctx.font = SETTINGS.textFont;
                     const centers = style === "endpoint-operators"
                         ? [middle, ...getEndpointOperatorCenters(start, end, beamHalf)] : [middle];
                     for (const center of centers) {
-                        const radius = mark.width / 2;
-                        if (horizontal && mark.style === "bare") {
-                            const halfStroke = mark.strokeWidth / 2;
-                            addBox(center - radius, cross - halfStroke, center + radius, cross + halfStroke);
-                            addBox(center - halfStroke, cross - radius, center + halfStroke, cross + radius);
-                        } else {
-                            addEllipse(horizontal ? center : cross, horizontal ? cross : center, radius, radius);
-                        }
+                        const x = horizontal ? center : cross;
+                        const y = horizontal ? cross : center;
+                        addBox(x - markHalf, y - markHalf, x + markHalf, y + markHalf);
                     }
                 }
             };
             const addNode = node => {
                 if (node.isBuilderPlaceholder) return;
-                if (node.type === "value") {
+                if (node.type === "value" || node.type === "inv") {
                     addBox(node.left(), node.top(), node.right(), node.bottom());
-                    return;
-                }
-                if (node.type === "inv") {
-                    const radius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
-                    const r = Math.min(radius, node.layout.width / 2, node.layout.height / 2);
-                    for (const x of [node.left() + r, node.right() - r]) {
-                        for (const y of [node.top() + r, node.bottom() - r]) addEllipse(x, y, r, r);
-                    }
                     return;
                 }
                 node.args.forEach(addNode);
@@ -6097,16 +6075,22 @@ ctx.font = SETTINGS.textFont;
             };
             nodes.forEach(addNode);
             if (separators) addSeparators(separators.node, separators.first, separators.last);
-            const hull = convexHull(points);
-            if (hull.length >= 3) {
-                drawShadingToContext({ rectangles: [], polygons: [{ points: hull, color, opacity }] }, drawingContext);
-            }
+            if (bounds.left === Infinity) return;
+            const padding = 2;
+            drawShadingToContext({ rectangles: [{
+                left: bounds.left - padding,
+                top: bounds.top - padding,
+                right: bounds.right + padding,
+                bottom: bounds.bottom + padding,
+                color,
+                opacity
+            }] }, drawingContext);
         }
 
-        function drawDistributionProductHull(node, first, last, color, direction) {
+        function drawDistributionProductHighlight(node, first, last, color, direction) {
             // The separator between the common factors and the term travels with the factors.
             const separators = { node, first: first + (direction === "right" ? 0 : 1), last: last + (direction === "left" ? 1 : 0) };
-            drawDistributionHull(ctx, SETTINGS, node.args.slice(first, last + 1), color, SETTINGS.overlayAlpha, separators);
+            drawDistributionHighlight(ctx, SETTINGS, node.args.slice(first, last + 1), color, SETTINGS.overlayAlpha, separators);
         }
 
         function makeDistributionAnimation(direction, reverse = false) {
@@ -6175,7 +6159,7 @@ ctx.font = SETTINGS.textFont;
                         drawNodeRecursiveToContext(term, drawingContext, settings);
                     }
                     if (highlight > 0) {
-                        drawDistributionHull(drawingContext, settings, [term],
+                        drawDistributionHighlight(drawingContext, settings, [term],
                             uiState.previewColors[i + 1], highlight * settings.overlayAlpha);
                     }
                     term.layout = originalLayout;
@@ -6216,7 +6200,7 @@ ctx.font = SETTINGS.textFont;
                     drawNodeToContext(beam, rowContext, settings);
                     if (copyGroup) drawingContext.appendSvgElement(copyGroup);
                     if (highlight > 0) {
-                        drawDistributionHull(highlightContext, settings, row.factors, uiState.previewColors[0], opacity,
+                        drawDistributionHighlight(highlightContext, settings, row.factors, uiState.previewColors[0], opacity,
                             { node: beam, first: 1, last: beam.layout.vLines.length - 2 });
                     }
                 });
@@ -6912,8 +6896,8 @@ ctx.font = SETTINGS.textFont;
             const colors = uiState.previewColors || getDistinctRandomColors(1 + terms.length);
             const first = selection.firstPart + (direction === "right" ? 1 : 0);
             const last = selection.lastPart - (direction === "left" ? 1 : 0);
-            drawDistributionProductHull(selection.node, first, last, colors[0], direction);
-            terms.forEach((term, i) => drawDistributionHull(ctx, SETTINGS, [term], colors[i + 1], SETTINGS.overlayAlpha));
+            drawDistributionProductHighlight(selection.node, first, last, colors[0], direction);
+            terms.forEach((term, i) => drawDistributionHighlight(ctx, SETTINGS, [term], colors[i + 1], SETTINGS.overlayAlpha));
         }
 
         function drawFactoringPreview(direction) {
@@ -6924,12 +6908,12 @@ ctx.font = SETTINGS.textFont;
             data.selectedTerms.forEach((term, i) => {
                 const last = term.args.length - 1;
                 if (direction === "left") {
-                    drawDistributionProductHull(term, 0, data.commonCount - 1, colors[0], direction);
-                    drawDistributionProductHull(term, data.commonCount, last, colors[i + 1]);
+                    drawDistributionProductHighlight(term, 0, data.commonCount - 1, colors[0], direction);
+                    drawDistributionProductHighlight(term, data.commonCount, last, colors[i + 1]);
                 } else {
                     const firstCommon = term.args.length - data.commonCount;
-                    drawDistributionProductHull(term, firstCommon, last, colors[0], direction);
-                    drawDistributionProductHull(term, 0, firstCommon - 1, colors[i + 1]);
+                    drawDistributionProductHighlight(term, firstCommon, last, colors[0], direction);
+                    drawDistributionProductHighlight(term, 0, firstCommon - 1, colors[i + 1]);
                 }
             });
         }
@@ -7077,13 +7061,13 @@ ctx.font = SETTINGS.textFont;
 
             if (data.type === "distribution") {
                 for (const { node, firstIndex, lastIndex } of data.factorRegions) {
-                    drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[0], data.direction);
+                    drawDistributionProductHighlight(node, firstIndex, lastIndex, data.colors[0], data.direction);
                 }
                 data.termRegions.forEach(({ node, firstIndex, lastIndex }, i) => {
                     if (node.type === "prod") {
-                        drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[i + 1]);
+                        drawDistributionProductHighlight(node, firstIndex, lastIndex, data.colors[i + 1]);
                     } else {
-                        drawDistributionHull(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha);
+                        drawDistributionHighlight(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha);
                     }
                 });
                 return;
@@ -7091,10 +7075,10 @@ ctx.font = SETTINGS.textFont;
 
             if (data.type === "factoring") {
                 for (const { node, firstIndex, lastIndex } of data.commonFactorRegions) {
-                    drawDistributionProductHull(node, firstIndex, lastIndex, data.colors[0], data.direction);
+                    drawDistributionProductHighlight(node, firstIndex, lastIndex, data.colors[0], data.direction);
                 }
                 data.remainderNodes.forEach((node, i) =>
-                    drawDistributionHull(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha));
+                    drawDistributionHighlight(ctx, SETTINGS, [node], data.colors[i + 1], SETTINGS.overlayAlpha));
             }
         }
 

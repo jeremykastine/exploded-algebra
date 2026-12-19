@@ -119,7 +119,7 @@ DISTRIBUTION ANIMATION
 Both left and right distribution use the same staged animation. Factor and
 term colors fade in first as the multiplication bars fit to the outside factors.
 If more vertical space is needed, the terms spread
-into their future product rows. Each highlight follows the convex hull of its
+into their future product rows. Each highlight is a rectangle fitted around its
 group's visible parts. The outside factors share a highlight that includes their
 multiplication signs and bars, including the separator next to the sum or term.
 The factors separate smoothly into copies, which pause and then slide into alignment with

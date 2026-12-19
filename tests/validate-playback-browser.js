@@ -21,6 +21,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             getChoices: getPrescribedNumericalRewriteChoices,
             performBuilderAction, activateTool, undoExpressionStep, getCurrentMoveHistory,
             getAnimation: () => uiState.distributionAnimation,
+            getHighlightColors: () => uiState.previewColors,
             restart: () => loadLevel(currentLevelIndex, buildFirstEnabled),
             getModel: direction => makeDistributionAnimation(direction)
         };
@@ -422,18 +423,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const originalBarHeight = await workspace.locator(':scope > path[stroke^="url"]').evaluateAll(paths =>
             Math.max(...paths.map(path => path.getBBox().height)));
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
-        const factorHighlights = workspace.locator('[data-distribution-factors] > path');
+        const factorHighlights = workspace.locator('[data-distribution-factors] > rect');
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
         assert.equal(await factorHighlights.count(), 1);
         const groupHighlight = await factorHighlights.boundingBox();
         const secondFactor = await workspace.locator(':scope > text').filter({ hasText: /^x$/ }).boundingBox();
         const firstFactor = await workspace.locator(':scope > text').filter({ hasText: /^2$/ }).boundingBox();
         assert(groupHighlight.x < firstFactor.x && groupHighlight.x + groupHighlight.width > secondFactor.x + secondFactor.width);
-        const separators = await factorHighlights.evaluate(hull => {
-            const svg = hull.ownerSVGElement;
+        const separators = await factorHighlights.evaluate(rect => {
+            const svg = rect.ownerSVGElement;
             const texts = [...svg.querySelectorAll(':scope > text')];
             const first = texts.find(text => text.textContent === '2').getBBox();
-            const factor = texts.find(text => text.textContent === 'x').getBBox();
             const term = texts.find(text => text.textContent === '3').getBBox();
             const bars = [...svg.querySelectorAll(':scope > path[stroke^="url"]')]
                 .map(bar => bar.getBBox())
@@ -441,15 +441,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return bars.map(bar => ({
                 height: bar.height,
                 covered: [0, 0.5, 1].every(fraction =>
-                    hull.isPointInFill(new DOMPoint(bar.x, bar.y + bar.height * fraction)))
+                    rect.isPointInFill(new DOMPoint(bar.x, bar.y + bar.height * fraction)))
             }));
         });
         assert.equal(separators.length, 2, 'The group includes its internal bar and its joining bar');
-        assert(separators.every(bar => bar.covered), 'The hull covers both multiplication signs and bars');
+        assert(separators.every(bar => bar.covered), 'The rectangle covers both multiplication signs and bars');
         assert(separators.every(bar => bar.height < originalBarHeight / 2), 'The bars fit the factor group before it separates');
         close(separators[0].height, separators[1].height);
-        assert((await factorHighlights.getAttribute('d')).match(/L/g).length > 4,
-            'The factor shading follows the visible parts instead of their bounding rectangle');
+        const [, ...termColors] = await page.evaluate(() => testEA.getHighlightColors());
+        for (const [i, color] of termColors.entries()) {
+            const highlight = workspace.locator(`:scope > rect[fill="${color}"]`);
+            assert.equal(await highlight.count(), 1, 'Each term has one rectangular highlight');
+            const box = await highlight.boundingBox();
+            const label = await workspace.locator(':scope > text').filter({ hasText: i === 0 ? /^3$/ : /^4$/ }).boundingBox();
+            assert(box.x < label.x && box.x + box.width > label.x + label.width);
+            assert(box.y < label.y && box.y + box.height > label.y + label.height);
+        }
         await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'separated');
         assert.equal(await factorHighlights.count(), 2);
         await settled();
