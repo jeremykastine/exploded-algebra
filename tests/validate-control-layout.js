@@ -158,18 +158,21 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), i
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
 assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
 assert.deepEqual([...doubleInverse.matchAll(/<path d="M([\d.]+) ([\d.]+) H([\d.]+)"\/>/g)]
-    .map(match => match.slice(1).map(Number)), [[6, 24, 18], [8.4, 36, 15.6]]);
+    .map(match => match.slice(1).map(Number)), [[4.8, 24, 19.2], [8.4, 36, 15.6]]);
 assert.deepEqual([...doubleInverse.matchAll(/<text[^>]* x="12" y="(\d+)" text-anchor="middle" dominant-baseline="central">1<\/text>/g)]
     .map(match => Number(match[1])), [12, 30]);
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
     ["distribute-right", "+", "·", true]
 ]) {
-    const path = "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
+    const path = "M17 12 H20 C24 12 24 5 30 5 H36 M20 12 C24 12 24 19 30 19 H36";
     const transform = reverse ? ' transform="translate(48 0) scale(-1 1)"' : "";
     const connector = `<svg class="branch-rule-connector" viewBox="0 0 48 24" aria-hidden="true" focusable="false"><path d="${path}"${transform}/></svg>`;
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
+const inverseBranch = ruleIcon("data-contextual-rule-pair", "inverse");
+assert.match(inverseBranch, /<text[^>]* x="12" y="10" text-anchor="middle" dominant-baseline="central">1<\/text>/);
+assert.match(inverseBranch, /<path d="M8 18 H16"\/>/);
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;

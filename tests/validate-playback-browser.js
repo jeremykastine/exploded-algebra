@@ -230,10 +230,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return Array.from(svg.children, toScreen);
         });
         close((numerator[0].x + numerator[1].x) / 2, inverseBox.x + inverseBox.width / 2);
-        close((numerator[0].y + numerator[1].y) / 2, inverseBox.y + inverseBox.height / 6);
+        close((numerator[0].y + numerator[1].y) / 2, inverseBox.y + inverseBox.height * 5 / 24);
         close(bar[0].x, inverseBox.x + inverseBox.width / 3);
         close(bar[1].x, inverseBox.x + inverseBox.width * 2 / 3);
-        close(bar[0].y, inverseBox.y + inverseBox.height / 3);
+        close(bar[0].y, inverseBox.y + inverseBox.height * 3 / 8);
         close(branch[0].y, inverseBox.y + inverseBox.height / 2);
         close(branch[1].y, inverseBox.y + inverseBox.height * 7 / 8);
         close((dot[0].y + dot[1].y) / 2, branch[1].y);

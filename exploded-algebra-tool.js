@@ -655,7 +655,7 @@ Promise.resolve().then(() => {
         function buildDoubleInverseRuleIconHtml() {
             return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 <text class="direct-rule-icon" x="12" y="12" text-anchor="middle" dominant-baseline="central">1</text>
-                <path d="M6 24 H18"/>
+                <path d="M4.8 24 H19.2"/>
                 <text class="direct-rule-icon" x="12" y="30" text-anchor="middle" dominant-baseline="central">1</text>
                 <path d="M8.4 36 H15.6"/>
             </svg>`;
@@ -700,15 +700,15 @@ Promise.resolve().then(() => {
 
         function buildInverseBranchRuleIconHtml() {
             return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="direct-rule-icon" x="12" y="8" text-anchor="middle" dominant-baseline="central">1</text>
-                <path d="M8 16 H16"/>
+                <text class="direct-rule-icon" x="12" y="10" text-anchor="middle" dominant-baseline="central">1</text>
+                <path d="M8 18 H16"/>
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
         }
 
         function buildDirectBranchRulePairHtml(pairName, label) {
-            const path = "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
+            const path = "M17 12 H20 C24 12 24 5 30 5 H36 M20 12 C24 12 24 19 30 19 H36";
             const reverse = pairName === "distribute-right";
             const connector = `<svg class="branch-rule-connector" viewBox="0 0 48 24" aria-hidden="true" focusable="false"><path d="${path}"${reverse ? ' transform="translate(48 0) scale(-1 1)"' : ""}/></svg>`;
             return buildContextualRuleButtonHtml(pairName, "horizontal", label, buildRuleIconCells(reverse ? "+" : "·", reverse ? "·" : "+") + connector);
