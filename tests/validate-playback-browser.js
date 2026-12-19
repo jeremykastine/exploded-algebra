@@ -49,11 +49,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const bounds = await card.boundingBox();
             await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
         };
-        const numerical = async () => {
+        const numerical = async (source = 'card') => {
             if ((await state()).mode === 'free') {
+                await page.locator('[data-contextual-manual-rewrite]').click();
+                return;
+            }
+            if (source === 'pencil') {
                 await page.locator('[data-contextual-manual-rewrite]').click();
             } else if (await nextCard.count()) {
                 await clickRewriteCard(nextCard);
+            }
+            if (await workspace.getAttribute('data-rewrite-phase')) {
                 await page.waitForFunction(() => !document.querySelector('#expressionWorkspaceSvg[data-rewrite-phase]'));
             }
         };
@@ -105,11 +111,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await goalExploded.locator('text').allTextContents(), ['2', 'x', '6']);
         await assertExplodedOnly();
         assert.equal(await page.locator('#workspaceRewriteBackground, #nextNumericalRewrite').count(), 0);
-        assert.equal(await workspace.locator('.workspace-playback-arrow').count(), 0);
+        const playbackArrows = workspace.locator('.workspace-playback-arrow');
+        assert.equal(await playbackArrows.count(), 2);
         assert.deepEqual(await cardIndices(), [0]);
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="before"] text').allTextContents(), ['2', '3']);
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="after"] text').allTextContents(), ['6']);
-        assert.equal(await page.locator('.manual-rewrite-icon').count(), 0);
+        assert.equal(await page.locator('.manual-rewrite-icon').count(), 1);
+        assert.equal(await workspace.locator('.manual-rewrite-icon, .manual-rewrite-pencil').count(), 0);
         const beforeCard = await nextCard.locator('[data-rewrite-side="before"]').boundingBox();
         const cardArrow = await nextCard.locator('.workspace-rewrite-arrow').boundingBox();
         const afterCard = await nextCard.locator('[data-rewrite-side="after"]').boundingBox();
@@ -118,13 +126,29 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const cells = [originalExploded, currentOutline, cards.first(), goalExploded];
         const cellBoxes = () => Promise.all(cells.map(cell => cell.boundingBox()));
         const initialBoxes = await cellBoxes();
-        const [original, exploded, card, goal] = initialBoxes;
+        const [original, exploded, card] = initialBoxes;
         const close = (a, b) => assert(Math.abs(a - b) < 2, `Expected ${a} to be close to ${b}`);
-        const assertHorizontalOrder = async (...items) => {
-            const boxes = await Promise.all(items.map(item => item.boundingBox()));
-            for (let i = 1; i < boxes.length; i++) {
-                close(boxes[i].y, boxes[0].y);
-                assert(boxes[i].x > boxes[i - 1].x + boxes[i - 1].width);
+        const assertPlaybackLayout = async () => {
+            const stack = await Promise.all([originalExploded, currentOutline, goalExploded].map(item => item.boundingBox()));
+            const center = stack[0].x + stack[0].width / 2;
+            for (let i = 0; i < stack.length; i++) {
+                close(stack[i].x + stack[i].width / 2, center);
+                if (i > 0) {
+                    const arrow = await playbackArrows.nth(i - 1).boundingBox();
+                    close(arrow.x + arrow.width / 2, center);
+                    assert(arrow.y > stack[i - 1].y + stack[i - 1].height);
+                    assert(arrow.y + arrow.height < stack[i].y);
+                }
+            }
+            if (await usedCards.count()) {
+                const used = await usedCards.first().boundingBox();
+                assert(used.x + used.width < Math.min(...stack.map(box => box.x)));
+                close(used.y, stack[0].y);
+            }
+            if (await nextCard.count()) {
+                const next = await nextCard.boundingBox();
+                assert(next.x > Math.max(...stack.map(box => box.x + box.width)));
+                close(next.y, stack[0].y);
             }
         };
         const assertVerticalOrder = async cards => {
@@ -133,11 +157,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 assert(boxes[i].y > boxes[i - 1].y + boxes[i - 1].height);
             }
         };
-        await assertHorizontalOrder(originalExploded, currentOutline, cards.first(), goalExploded);
-        assert(original.x + original.width < 0, 'The original is available by panning left');
-        close(exploded.x, 10);
-        close(exploded.y, 10);
-        assert(goal.y < 80);
+        await assertPlaybackLayout();
+        close(original.y, 10);
+        assert(original.x >= 0, 'The original is visible in the default view');
 
         const drag = async (x, y, dx, dy) => {
             await page.mouse.move(x, y);
@@ -162,8 +184,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(await page.evaluate(() => testEA.getZoom()), percentage / 100);
             const current = await currentOutline.boundingBox();
             close(current.width, exploded.width * percentage / 100);
-            close(current.x, exploded.x);
-            close(current.y, exploded.y);
+            const scaledOriginal = await originalExploded.boundingBox();
+            close(scaledOriginal.y, original.y);
+            close(current.y - scaledOriginal.y, (exploded.y - original.y) * percentage / 100);
         }
 
         close((await currentOutline.boundingBox()).x, exploded.x);
@@ -225,7 +248,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 6, 2);
         await assertCells('[data-contextual-rule-pair="distribute-left"]', 3, 1, 1, 2);
         await assertCells('[data-contextual-rule-pair="distribute-right"]', 3, 3, 1, 2);
-        assert.equal(await palette.locator('[data-contextual-manual-rewrite]').count(), 0);
+        await assertCells('[data-contextual-manual-rewrite]', 3, 5, 1, 2);
         await assertCells('#workspaceUtilityMenu', 1, 7);
         await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 2, 7, 2);
         for (const [selector, vertical] of [
@@ -353,7 +376,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
         assert.deepEqual(await cardIndices(usedCards), [0]);
         assert.equal(await remainingCards.count(), 0);
-        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
+        await assertPlaybackLayout();
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['6', '2', 'x']);
         assert.equal(await goalExploded.count(), 1);
         await select([], 0, 1);
@@ -361,7 +384,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await settled();
         assert.equal((await state()).complete, true);
         await page.waitForFunction(() => testEA.state.celebrated);
-        await assertHorizontalOrder(currentOutline, goalExploded);
+        await assertPlaybackLayout();
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(),
             await goalExploded.locator('text').allTextContents());
         await page.evaluate(() => testEA.undoExpressionStep());
@@ -380,7 +403,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await numerical();
         assert.equal((await state()).complete, true);
         assert((await usedCards.first().boundingBox()).x >= 0, 'The completed card is revealed when it fits');
-        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
+        await assertPlaybackLayout();
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
         await open(repeated);
@@ -404,19 +427,19 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).index, 0, 'A matching later card is unavailable');
         assert.equal((await state()).text, ordered.s);
         assert.equal(await originalExploded.count(), 1);
-        await page.mouse.click(30, 450);
+        await page.mouse.click(600, 450);
         await select([], 0, 1);
         await numerical();
         assert.deepEqual(await cardIndices(usedCards), [0]);
         assert.deepEqual(await cardIndices(remainingCards), [1, 2]);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '1');
-        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, nextCard, goalExploded);
+        await assertPlaybackLayout();
         await assertVerticalOrder(remainingCards);
         await drag(30, 90, 360, 0);
-        assert((await originalExploded.boundingBox()).x >= 0, 'Panning reaches the original expression');
+        assert((await originalExploded.boundingBox()).x >= 0, 'The original moves with the workspace');
         await resetView();
-        const resetCurrentX = (await currentOutline.boundingBox()).x;
-        assert(resetCurrentX >= 0 && resetCurrentX < 40, 'Reset returns to the working expression after a rewrite');
+        close((await originalExploded.boundingBox()).y, 10);
+        await assertPlaybackLayout();
         await page.evaluate(() => testEA.undoExpressionStep());
         assert.equal((await state()).index, 0);
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
@@ -424,14 +447,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await originalExploded.count(), 1);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '0');
         await numerical();
-        await select([], 1, 2); await numerical();
+        await select([], 1, 2); await numerical('pencil');
         assert.deepEqual(await cardIndices(usedCards), [0, 1]);
         assert.deepEqual(await cardIndices(remainingCards), [2]);
         await select([], 0, 1); await numerical();
         assert.equal((await state()).complete, true);
         assert.deepEqual(await cardIndices(usedCards), [0, 1, 2]);
         assert.equal(await remainingCards.count(), 0);
-        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
+        await assertPlaybackLayout();
         await assertVerticalOrder(usedCards);
         await page.evaluate(() => testEA.restart());
         assert.equal(await originalExploded.count(), 1);
@@ -459,7 +482,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('commuteTerms')); await settled();
         assert.equal((await state()).complete, true);
         assert.equal(await originalExploded.count(), 1);
-        await assertHorizontalOrder(originalExploded, currentOutline, goalExploded);
+        await assertPlaybackLayout();
         // Optional initial construction is free of guided clicks and matches the start.
         await open(repeated, true);
         assert.equal((await state()).building, true);
@@ -682,23 +705,19 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(box.width > beforePinch[index].width * 1.5, 'Every cell scales with the same pinch gesture');
         });
 
-        // A long row is part of the pannable workspace, including its last card.
+        // A long rewrite list pans vertically with the expression stack.
         const catalog = Array.from({ length: 12 }, (_, i) => [`((${i + 2})+(3))`, `(${i + 5})`]);
         await open({ s: '((0)+(1)+(x))', r: catalog, g: '((0)+(1)+(x))' });
         assert.deepEqual(await cardIndices(), catalog.map((_, index) => index));
-        assert((await cards.last().boundingBox()).x > 390);
-        const rowBoxes = await cards.evaluateAll(elements => elements.map(card => card.getBoundingClientRect().toJSON()));
-        for (let i = 1; i < rowBoxes.length; i++) {
-            close(rowBoxes[i].y, rowBoxes[0].y);
-            assert(rowBoxes[i].x > rowBoxes[i - 1].right);
+        await assertPlaybackLayout();
+        await assertVerticalOrder(remainingCards);
+        let lastCard = await cards.last().boundingBox();
+        assert(lastCard.y > 844);
+        for (let dragCount = 0; lastCard.y + lastCard.height > 600 && dragCount < 8; dragCount++) {
+            await drag(55, 590, 0, -Math.min(450, lastCard.y + lastCard.height - 590));
+            lastCard = await cards.last().boundingBox();
         }
-        await assertHorizontalOrder(cards.last(), goalExploded);
-        let goalCard = await goalExploded.boundingBox();
-        for (let dragCount = 0; goalCard.x + goalCard.width > 390 && dragCount < 8; dragCount++) {
-            await drag(340, 90, -Math.min(280, goalCard.x + goalCard.width - 380), 0);
-            goalCard = await goalExploded.boundingBox();
-        }
-        assert(goalCard.x >= 0 && goalCard.x + goalCard.width <= 390);
+        assert(lastCard.y >= 0 && lastCard.y + lastCard.height <= 600);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '0');
         await assertExplodedOnly();
         assert.deepEqual(errors, []);

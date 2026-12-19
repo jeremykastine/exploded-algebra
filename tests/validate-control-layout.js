@@ -145,7 +145,7 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
 const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const COMMUTE_RULE_ICON_PATH"),
-    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml(true);", {
+    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", {
     escapeHtml: String
 });
 function ruleIcon(attribute, name) {

@@ -714,7 +714,7 @@ Promise.resolve().then(() => {
             return buildContextualRuleButtonHtml(pairName, "horizontal", label, buildRuleIconCells(reverse ? "+" : "·", reverse ? "·" : "+") + connector);
         }
 
-        function buildIntentCategoryMenuHtml(includeManualRewrite = !prescribedRewritesEnabled) {
+        function buildIntentCategoryMenuHtml() {
             return `<div class="panel-menu-title">Choose an action</div>
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
@@ -726,7 +726,7 @@ Promise.resolve().then(() => {
                         ${buildContextualRuleButtonHtml("multiplicative-identity", "horizontal", "Introduce or remove a multiplicative identity", buildRuleIconCells("·", "1"))}
                         ${buildDirectBranchRulePairHtml("distribute-left", "Factor or distribute on the left")}
                         ${buildDirectBranchRulePairHtml("distribute-right", "Distribute or factor on the right")}
-                        ${includeManualRewrite ? buildContextualManualRewriteButtonHtml() : ""}
+                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -6110,20 +6110,26 @@ ctx.font = SETTINGS.textFont;
             return face;
         }
 
-        function drawWorkspaceEndpoint(text, name, x, y) {
-            const root = textToExpression(text);
-            const padding = 14;
-            layoutExpressionWithSettings(root, ctx, SETTINGS, padding, padding);
-            const width = root.right() + padding;
-            const height = root.bottom() + padding;
+        function drawWorkspaceEndpoint(root, name, centerX, y, padding) {
+            const { width, height } = root.layout;
+            placeNodeWithSettings(root, padding, padding, SETTINGS);
             const group = document.createElementNS(SVG_NS, "g");
             group.dataset.workspaceExploded = name;
             group.setAttribute("pointer-events", "none");
-            group.setAttribute("transform", `translate(${x} ${y})`);
-            group.appendChild(createWorkspaceCardFace(width, height));
+            group.setAttribute("transform", `translate(${centerX - width / 2 - padding} ${y})`);
+            group.appendChild(createWorkspaceCardFace(width + 2 * padding, height + 2 * padding));
             drawNodeRecursiveToContext(root, createSvgContext(group), SETTINGS, isCommuteSeparatorHidden);
             workspaceSvg.appendChild(group);
-            return { right: x + width, bottom: y + height };
+            return y + height + 2 * padding;
+        }
+
+        function drawWorkspacePlaybackArrow(x, top, bottom) {
+            const tip = bottom - 6;
+            const arrow = document.createElementNS(SVG_NS, "path");
+            arrow.setAttribute("class", "workspace-playback-arrow");
+            arrow.setAttribute("aria-hidden", "true");
+            arrow.setAttribute("d", `M${x} ${top + 6} V${tip} M${x - 5} ${tip - 6} L${x} ${tip} L${x + 5} ${tip - 6}`);
+            workspaceSvg.appendChild(arrow);
         }
 
         function createWorkspaceRewriteCard(from, to, index, offset) {
@@ -6210,14 +6216,31 @@ ctx.font = SETTINGS.textFont;
 
             const rowY = top - outline;
             const gap = 20;
+            const arrowGap = 36;
+            const endpointPadding = 8;
             const { used, remaining, cards, width } = getWorkspaceRewriteColumns(playback.r);
-            const original = drawWorkspaceEndpoint(playback.s, "original", left - outline, rowY);
-            const usedX = original.right + gap;
-            const currentX = cards.length ? usedX + width + gap : usedX;
-            placeNodeWithSettings(current, currentX + outline, top, SETTINGS);
-            workspaceHomeLeft = currentX;
+            const original = textToExpression(playback.s);
+            const goal = textToExpression(playback.g);
+            measureNodeWithContext(original, ctx, SETTINGS);
+            measureNodeWithContext(goal, ctx, SETTINGS);
+            const stackWidth = Math.max(current.layout.width + 2 * outline,
+                Math.max(original.layout.width, goal.layout.width) + 2 * endpointPadding);
+            const usedX = left - outline;
+            const stackLeft = usedX + (cards.length ? width + gap : 0);
+            const stackRight = stackLeft + stackWidth;
+            const centerX = stackLeft + stackWidth / 2;
+            workspaceHomeLeft = stackLeft;
 
-            const upcomingX = current.right() + outline + gap;
+            const originalBottom = drawWorkspaceEndpoint(original, "original", centerX, rowY, endpointPadding);
+            const currentTop = originalBottom + arrowGap;
+            drawWorkspacePlaybackArrow(centerX, originalBottom, currentTop);
+            placeNodeWithSettings(current, centerX - current.layout.width / 2, currentTop + outline, SETTINGS);
+            const currentBottom = current.bottom() + outline;
+            const goalTop = currentBottom + arrowGap;
+            drawWorkspacePlaybackArrow(centerX, currentBottom, goalTop);
+            const goalBottom = drawWorkspaceEndpoint(goal, "goal", centerX, goalTop, endpointPadding);
+
+            const upcomingX = stackRight + gap;
             const next = cards[numericalRewriteIndex];
             const canRewrite = next && !workspaceRewriteFlight && uiState.stage === "idle" &&
                 selection.node && getMatchingPlaybackRewrite(cloneSelectedRangeNode());
@@ -6246,7 +6269,6 @@ ctx.font = SETTINGS.textFont;
             if (numericalRewriteIndex > 0) workspaceSvg.appendChild(used);
             if (next) workspaceSvg.appendChild(remaining);
 
-            const goal = drawWorkspaceEndpoint(playback.g, "goal", upcomingX + (next ? width + gap : 0), rowY);
             let label = `Original expression: ${playback.s}. Current expression: ${currentText}. Target expression: ${playback.g}`;
             if (next) {
                 const [from, to] = playback.r[numericalRewriteIndex];
@@ -6255,8 +6277,8 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
             return {
-                left, top, right: goal.right,
-                bottom: Math.max(current.bottom(), columnBottom, original.bottom, goal.bottom)
+                left, top, right: next ? upcomingX + width : stackRight,
+                bottom: Math.max(columnBottom, goalBottom)
             };
         }
 
