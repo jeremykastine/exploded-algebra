@@ -4183,9 +4183,37 @@
             right: 0;
             height: var(--palette-handle-height);
             border-radius: 0 0 0.45rem 0.45rem;
-            background: #d4d9df;
+            background: #fff;
             pointer-events: none;
         }
+        .bottom-controls-panel {
+            border-radius: 0.45rem;
+            background: #fff;
+            box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
+        }
+        .bottom-controls-panel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 21;
+            border: 1px solid rgba(45, 55, 70, 0.5);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+        .bottom-controls-panel .palette-content {
+            border-radius: 0.45rem 0.45rem 0 0;
+            box-shadow: none;
+            border-bottom: 1px solid #d5d9de;
+            box-sizing: border-box;
+        }
+        .main-action-panel .intent-category-actions > button[data-contextual-rule-pair^="distribute-"] {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .main-action-panel .intent-category-actions > button[data-contextual-rule-pair="inverse"] {
+            grid-template-rows: repeat(3, minmax(0, 1fr));
+        }
+        .main-action-panel .direct-rule-icon.rule-icon-fraction { min-width: 2.1em; }
+        .main-action-panel .rule-icon-fraction .rule-icon-fraction { min-width: 0.75em; width: 0.75em; }
         .palette-handle {
             position: absolute;
             z-index: 20;
@@ -4370,7 +4398,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-operation-action-icons"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-integrated-strip"></script>
 
 </body>
 </html>
