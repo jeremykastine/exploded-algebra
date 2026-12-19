@@ -165,7 +165,7 @@ for (const [attribute, name, operation, path, angle] of [
     ["data-contextual-commute", "commuteFactors", "·", commute, 0]
 ]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}" transform="rotate(${angle} 12 12)"/></svg>`;
-    assert.equal(ruleIcon(attribute, name), `${iconCell}${operation}</span>${iconCell}${actionIcon}</span>`);
+    assert.equal(ruleIcon(attribute, name), `${iconCell}${operation}</span>${iconCell}${actionIcon}</span>${path === branch ? iconCell + (name === "inverse" ? "·" : "+") + "</span>" : ""}`);
 }
 assert(/\.rule-icon-cell \{[^}]*place-items: center;/.test(playerHtml));
 assert(/\.rule-icon-fraction > :first-child \{[^}]*border-bottom:/.test(playerHtml));
@@ -201,7 +201,7 @@ assert(!playerHtml.includes('button.intent-category-button::before'));
 assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-overlay"'), "The permanent workspace row must draw the same continuous grid treatment as the action rows");
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
 assert(playerHtml.includes('class="controls-grid-lines action-toolbar-divider" d="M0 100 H100"'));
-assert(playerHtml.includes('class="controls-grid-lines builder-toolbar-divider" d="M0 75 H100"'));
+assert(playerHtml.includes('class="controls-grid-lines builder-toolbar-divider" d="M0 150 H100"'));
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The workspace controls share the lower palette");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
 assert(/button\.contextual-rule-button,[\s\S]*?button\.contextual-commute-button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml));
@@ -248,7 +248,7 @@ assert(
     /\.palette-handle \{[^}]*bottom: 0;/.test(playerHtml) &&
     /\.palette-resize-handle-left \{[^}]*left: 0;[^}]*cursor: ew-resize;/.test(playerHtml) &&
     /\.palette-resize-handle-right \{[^}]*right: 0;[^}]*cursor: ew-resize;/.test(playerHtml) &&
-    /\.palette-move-handle \{[^}]*left: 50%;[^}]*cursor: grab;/.test(playerHtml),
+    /\.palette-move-handle \{[^}]*left: 25%;[^}]*cursor: grab;/.test(playerHtml),
     "The lower corners resize and the centered handle moves the palette"
 );
 assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Property buttons stay inactive before selecting an expression");
