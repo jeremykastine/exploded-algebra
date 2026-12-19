@@ -4175,41 +4175,47 @@
             overflow: auto;
         }
         body.settings-active .workspace-utility-menu { display: none !important; }
+        .bottom-controls-panel::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: var(--palette-handle-height);
+            border-radius: 0 0 0.45rem 0.45rem;
+            background: #d4d9df;
+            pointer-events: none;
+        }
         .palette-handle {
             position: absolute;
             z-index: 20;
             bottom: 0;
-            display: grid;
-            place-items: center;
-            width: min(2.75rem, 30%);
             height: var(--palette-handle-height);
             padding: 0;
             border: 0;
-            border-radius: 0.35rem;
             background: transparent;
             touch-action: none;
             user-select: none;
         }
-        .palette-resize-handle-left { left: 0; cursor: ew-resize; }
-        .palette-resize-handle-right { right: 0; cursor: ew-resize; }
-        .palette-move-handle { left: 50%; transform: translateX(-50%); cursor: grab; }
-        .palette-handle::after {
+        .palette-resize-handle-left { left: 0; width: 25%; cursor: ew-resize; }
+        .palette-resize-handle-right { right: 0; width: 25%; cursor: ew-resize; }
+        .palette-move-handle { left: 25%; width: 50%; cursor: grab; }
+        .palette-move-handle::after {
             content: "";
-            width: 0.65rem;
-            height: 0.35rem;
-            border-bottom: 2px solid #48515b;
+            display: block;
+            width: 1.5rem;
+            height: 3px;
+            margin: auto;
+            border-radius: 2px;
+            background: #68727e;
             pointer-events: none;
         }
-        .palette-resize-handle-left::after { border-left: 2px solid #48515b; }
-        .palette-resize-handle-right::after { border-right: 2px solid #48515b; }
-        .palette-move-handle::after { width: 1.1rem; border-top: 2px solid #48515b; }
         .palette-handle:hover,
-        .palette-handle:focus-visible {
-            background: rgba(32, 95, 168, 0.16);
-        }
-        .palette-handle:focus-visible {
-            outline: 2px solid #205fa8;
-        }
+        .palette-handle:focus-visible { background: rgba(32, 95, 168, 0.16); }
+        .palette-handle:focus-visible { outline: 2px solid #205fa8; }
+        body.expression-builder-active .bottom-controls-panel .workspace-utility-menu { grid-row: 1 / 3; }
+        body.expression-builder-active .bottom-controls-panel .workspace-utility-menu-toggle { width: 100%; height: 100%; }
+        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-row: 3 / 5 !important; }
         .workspace-dialog .moves-build-option { display: flex; align-items: flex-start; gap: 0.65rem; margin: 1rem 0; font-weight: bold; }
         .workspace-dialog .moves-build-option input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin: 0.15rem 0 0; }
         #shareMovesLink { display: block; box-sizing: border-box; width: 100%; font: 0.9rem/1.4 monospace; margin-top: 0.5rem; resize: vertical; }
@@ -4222,7 +4228,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T10:33:12-05:00">12/19/26, 10:33 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T10:39:00-05:00">12/19/26, 10:39 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4282,7 +4288,7 @@
                         <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                             <path class="controls-grid-lines" d="M0 0 V300"/>
                             <path class="controls-grid-lines action-toolbar-divider" d="M0 100 H100"/>
-                            <path class="controls-grid-lines builder-toolbar-divider" d="M0 75 H100"/>
+                            <path class="controls-grid-lines builder-toolbar-divider" d="M0 150 H100"/>
                         </svg>
                     </div>
                 </div>
