@@ -45,14 +45,25 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         const select = (p, first = 0, last = first) => page.evaluate(([p, f, l]) => testEA.select(p, f, l), [p, first, last]);
         const state = () => page.evaluate(() => testEA.state);
-        const numerical = () => page.locator('[data-contextual-manual-rewrite]').click();
+        const clickRewriteCard = async card => {
+            const bounds = await card.boundingBox();
+            await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        };
+        const numerical = async () => {
+            if ((await state()).mode === 'free') {
+                await page.locator('[data-contextual-manual-rewrite]').click();
+            } else if (await nextCard.count()) {
+                await clickRewriteCard(nextCard);
+                await page.waitForFunction(() => !document.querySelector('#expressionWorkspaceSvg[data-rewrite-phase]'));
+            }
+        };
         const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle');
         const distribution = { s: '((2)*((3)+(x)))', r: [['((2)*(3))', '(6)']], g: '(((2)*(x))+(6))' };
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
         assert.equal(await page.locator('.demo-selection-outline, .demo-highlight').count(), 0);
         const workspace = page.locator('#expressionWorkspaceSvg');
-        const cards = workspace.locator('.workspace-rewrite-card');
+        const cards = workspace.locator('[data-rewrite-index]');
         const usedCards = workspace.locator('[data-rewrite-group="used"] .workspace-rewrite-card');
         const remainingCards = workspace.locator('[data-rewrite-group="remaining"] .workspace-rewrite-card');
         const nextCard = remainingCards.first();
@@ -98,15 +109,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(), [0]);
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="before"] text').allTextContents(), ['2', '3']);
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="after"] text').allTextContents(), ['6']);
-        const badge = nextCard.locator('.workspace-rewrite-tool-icon');
-        assert.equal(await badge.locator('.manual-rewrite-pencil').count(), 1);
-        assert.equal(await badge.getAttribute('data-rewrite-tool'), 'numericalRewrite');
-        const badgeBox = await badge.boundingBox();
+        assert.equal(await page.locator('.manual-rewrite-icon').count(), 0);
         const beforeCard = await nextCard.locator('[data-rewrite-side="before"]').boundingBox();
         const cardArrow = await nextCard.locator('.workspace-rewrite-arrow').boundingBox();
         const afterCard = await nextCard.locator('[data-rewrite-side="after"]').boundingBox();
-        assert(beforeCard.y + beforeCard.height < badgeBox.y && badgeBox.y < cardArrow.y);
-        assert(cardArrow.y + cardArrow.height < afterCard.y);
+        assert(beforeCard.x + beforeCard.width < cardArrow.x);
+        assert(cardArrow.x + cardArrow.width < afterCard.x);
         const cells = [originalExploded, currentOutline, cards.first(), goalExploded];
         const cellBoxes = () => Promise.all(cells.map(cell => cell.boundingBox()));
         const initialBoxes = await cellBoxes();
@@ -117,6 +125,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             for (let i = 1; i < boxes.length; i++) {
                 close(boxes[i].y, boxes[0].y);
                 assert(boxes[i].x > boxes[i - 1].x + boxes[i - 1].width);
+            }
+        };
+        const assertVerticalOrder = async cards => {
+            const boxes = await Promise.all((await cards.all()).map(card => card.boundingBox()));
+            for (let i = 1; i < boxes.length; i++) {
+                assert(boxes[i].y > boxes[i - 1].y + boxes[i - 1].height);
             }
         };
         await assertHorizontalOrder(originalExploded, currentOutline, cards.first(), goalExploded);
@@ -211,7 +225,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 6, 2);
         await assertCells('[data-contextual-rule-pair="distribute-left"]', 3, 1, 1, 2);
         await assertCells('[data-contextual-rule-pair="distribute-right"]', 3, 3, 1, 2);
-        await assertCells('[data-contextual-manual-rewrite]', 3, 5, 1, 2);
+        assert.equal(await palette.locator('[data-contextual-manual-rewrite]').count(), 0);
         await assertCells('#workspaceUtilityMenu', 1, 7);
         await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 2, 7, 2);
         for (const [selector, vertical] of [
@@ -322,7 +336,19 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).index, 0);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
         assert.equal(await usedCards.count(), 0);
-        await select([0], 0, 1); await numerical();
+        await select([0], 0, 1);
+        assert.equal(await nextCard.getAttribute('aria-disabled'), 'false');
+        await page.evaluate(() => {
+            const svg = document.querySelector('#expressionWorkspaceSvg');
+            window.rewritePhases = [];
+            new MutationObserver(() => {
+                const phase = svg.dataset.rewritePhase;
+                if (phase && phase !== rewritePhases.at(-1)?.phase) rewritePhases.push({ phase, index: testEA.state.index });
+            }).observe(svg, { attributes: true, attributeFilter: ['data-rewrite-phase'] });
+        });
+        await numerical();
+        assert.deepEqual(await page.evaluate(() => rewritePhases),
+            [{ phase: 'approach', index: 0 }, { phase: 'replace', index: 0 }, { phase: 'archive', index: 1 }]);
         assert.equal((await state()).index, 1);
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
         assert.deepEqual(await cardIndices(usedCards), [0]);
@@ -353,7 +379,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
-        close((await currentOutline.boundingBox()).x, 10);
+        assert((await usedCards.first().boundingBox()).x >= 0, 'The completed card is revealed when it fits');
         await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
@@ -363,18 +389,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0]); await numerical();
         assert.equal((await state()).index, 2);
         assert.equal((await state()).complete, true);
-        // Only the leftmost card applies, and Undo restores it and the recorded order.
+        // Only the top upcoming card applies, and Undo restores its place in the list.
         const ordered = { s: '((2)+(3)+(4)+(5))',
             r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)'], ['((5)+(9))', '(14)']], g: '(14)' };
         await open(ordered);
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
+        await assertVerticalOrder(remainingCards);
         const cardStrokes = await remainingCards.locator(':scope > .workspace-rewrite-card-face')
             .evaluateAll(faces => faces.map(face => getComputedStyle(face).stroke));
         assert.deepEqual(cardStrokes, ['none', 'none', 'none'], 'No rewrite card has a border');
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '0');
-        const initialCurrentX = (await currentOutline.boundingBox()).x;
         await select([], 2, 3);
-        await numerical();
+        await clickRewriteCard(remainingCards.nth(1));
         assert.equal((await state()).index, 0, 'A matching later card is unavailable');
         assert.equal((await state()).text, ordered.s);
         assert.equal(await originalExploded.count(), 1);
@@ -384,8 +410,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(usedCards), [0]);
         assert.deepEqual(await cardIndices(remainingCards), [1, 2]);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '1');
-        close((await currentOutline.boundingBox()).x, initialCurrentX);
-        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, nextCard, remainingCards.last(), goalExploded);
+        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, nextCard, goalExploded);
+        await assertVerticalOrder(remainingCards);
         await drag(30, 90, 360, 0);
         assert((await originalExploded.boundingBox()).x >= 0, 'Panning reaches the original expression');
         await resetView();
@@ -405,7 +431,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, true);
         assert.deepEqual(await cardIndices(usedCards), [0, 1, 2]);
         assert.equal(await remainingCards.count(), 0);
-        await assertHorizontalOrder(originalExploded, usedCards.nth(0), usedCards.nth(1), usedCards.nth(2), currentOutline, goalExploded);
+        await assertHorizontalOrder(originalExploded, usedCards.first(), currentOutline, goalExploded);
+        await assertVerticalOrder(usedCards);
         await page.evaluate(() => testEA.restart());
         assert.equal(await originalExploded.count(), 1);
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
@@ -618,10 +645,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await numerical();
         assert.equal((await state()).complete, true);
 
-        // Each of the former constant-specific insertions now uses the same pencil in Playback.
+        // Each of the former constant-specific insertions can be applied from its card.
         for (const [from, to] of [['(0)', '((x)+((-1)*(x)))'], ['(1)', '((y)*((1)/(y)))'], ['(0)', '((z)*(0))']]) {
             await open({ s: from, r: [[from, to]], g: to });
-            assert.equal(await nextCard.locator('.manual-rewrite-pencil').count(), 1);
+            assert.equal(await nextCard.locator('.workspace-rewrite-arrow').count(), 1);
             await select([]);
             await numerical();
             assert.equal((await state()).complete, true);

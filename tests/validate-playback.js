@@ -63,4 +63,79 @@ for (const [from, to] of [
   assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: from, r: [[from, to]], g: to }));
 }
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
-console.log('Minimal playback: occurrence tracking, structural completion, initial build, reference availability, exact fraction validation and invalid replacements passed.');
+
+for (const name of ['clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite']) load(name);
+const frames = new Map();
+let frameId = 0;
+let time = 0;
+const tick = elapsed => {
+  time += elapsed;
+  const pending = [...frames.values()];
+  frames.clear();
+  pending.forEach(callback => callback(time));
+};
+let commits = 0;
+let reducedMotion = false;
+let spriteRemoved = false;
+const card = {
+  x: 400, y: 20, height: 40, beforeCenter: 20, afterCenter: 80,
+  element: {
+    classList: { remove() {} },
+    cloneNode() {
+      return { removeAttribute() {}, setAttribute() {}, remove() { spriteRemoved = true; },
+        classList: { add() {}, remove() {} } };
+    }
+  }
+};
+scope.window.matchMedia = () => ({ matches: reducedMotion });
+Object.assign(scope, {
+  workspaceRewriteFlight: null,
+  workspaceRewriteColumns: { cards: [card, { x: 500, width: 100 }] },
+  workspaceSvg: { dataset: {} },
+  workspacePanX: 0,
+  workspacePanY: 0,
+  workspaceZoom: 1,
+  workspaceViewManuallyPanned: true,
+  svgContainer: { clientWidth: 600 },
+  selection: { node: scope.textToExpression('(6)'), firstPart: 0, lastPart: 0 },
+  compilingMoves: false,
+  getSelectionRectangleForNodeRange: () => ({ x: 210, y: 20, width: 40, height: 40 }),
+  stopWorkspaceMomentum() {},
+  setWorkspacePan() {},
+  drawExpression() {},
+  refreshStatus() {},
+  requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
+  cancelAnimationFrame(id) { frames.delete(id); },
+  commitRestrictedNumericalRewrite(selected, options) {
+    assert(scope.getMatchingPlaybackRewrite(selected));
+    assert.equal(options?.preserveWorkspaceRewrite, reducedMotion ? undefined : true);
+    scope.numericalRewriteIndex++;
+    commits++;
+    return true;
+  }
+});
+const selectedSix = scope.textToExpression('(6)');
+assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), false, 'The same card cannot start twice');
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach');
+tick(0); tick(450);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'replace');
+assert.equal(commits, 0, 'The pre expression survives until the slide finishes');
+tick(0); tick(440);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive');
+assert.equal(commits, 1);
+tick(0); tick(520);
+assert.equal(scope.workspaceRewriteFlight, null);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
+assert.equal(spriteRemoved, true);
+scope.numericalRewriteIndex = 0;
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+scope.clearWorkspaceRewriteFlight();
+tick(2000);
+assert.equal(commits, 1, 'Cancelling during approach leaves the rewrite unused');
+reducedMotion = true;
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+assert.equal(scope.workspaceRewriteFlight, null);
+assert.equal(commits, 2, 'Reduced motion applies immediately');
+console.log('Minimal playback and rewrite animation checks passed.');

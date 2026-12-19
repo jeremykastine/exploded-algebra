@@ -2944,8 +2944,7 @@
             max-width: 80%;
             max-height: 80%;
         }
-        .manual-rewrite-icon path,
-        .manual-rewrite-pencil {
+        .manual-rewrite-icon path {
             fill: none;
             stroke: currentColor;
             stroke-width: 1.8;
@@ -3897,8 +3896,24 @@
             fill: none;
             stroke: none;
         }
-        .workspace-rewrite-tool-icon .workspace-rewrite-card-face {
-            stroke: #7d8389;
+        .workspace-rewrite-card {
+            pointer-events: none;
+        }
+        .workspace-rewrite-next[aria-disabled="false"] > .workspace-rewrite-card-face {
+            fill: #fff;
+            stroke: #637d9a;
+            pointer-events: all;
+            cursor: pointer;
+        }
+        .workspace-rewrite-next:focus-visible > .workspace-rewrite-card-face {
+            stroke-width: 2;
+        }
+        .workspace-rewrite-in-flight {
+            visibility: hidden;
+        }
+        .workspace-rewrite-flying > .workspace-rewrite-card-face {
+            fill: #fff;
+            stroke: #637d9a;
         }
         .workspace-rewrite-preview {
             display: inline-grid;
@@ -4279,7 +4294,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T14:33:40-05:00">12/19/26, 2:33 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T14:56:29-05:00">12/19/26, 2:56 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4429,7 +4444,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-full-height-palette-handles"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-playback-rewrite-lists"></script>
 
 </body>
 </html>

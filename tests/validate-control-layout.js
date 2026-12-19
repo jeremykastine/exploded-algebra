@@ -138,14 +138,14 @@ assert(!playerJs.includes('data-direct-inverse-number-slot'));
 assert(playerJs.includes('function buildContextualCommuteButtonHtml(toolName)'));
 assert(playerJs.includes('class="intent-category-button contextual-manual-rewrite-button" data-contextual-manual-rewrite'));
 assert(playerJs.includes('const MANUAL_REWRITE_LABEL = "Manual Rewrite";'));
-assert(playerJs.includes('class="manual-rewrite-icon"') && playerJs.includes('class", "manual-rewrite-pencil"'));
+assert(playerJs.includes('class="manual-rewrite-icon"') && !playerJs.includes("workspace-rewrite-tool-icon"));
 const actionPalette = playerJs.slice(playerJs.indexOf("function buildIntentCategoryMenuHtml"), playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry"));
 for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-product"]) {
     assert(!actionPalette.includes(removed), `The action palette omits ${removed}`);
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
 const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const COMMUTE_RULE_ICON_PATH"),
-    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", {
+    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml(true);", {
     escapeHtml: String
 });
 function ruleIcon(attribute, name) {
