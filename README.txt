@@ -6,10 +6,11 @@ hosted by a web server such as GitHub Pages.
 FREE PLAY AND PLAYBACK
 
 Use Exploded Algebra opens Free Play. Build a starting expression and transform
-it with the algebraic property tools or unrestricted numerical replacements.
-The Numerical Manipulation button is marked with bold 123. Free Play accepts a
-replacement only when its exact rational value matches the selected numerical
-expression; it also accepts expansions, not just evaluations.
+it with the property tools or the Manual Rewrite pencil. Select the part to
+rewrite and build its replacement. The player checks algebraic equivalence
+exactly, including expressions with variables and fractions. Expressions with
+variables in denominators are compared wherever both sides are defined. A
+denominator that is identically zero is rejected.
 
 Playback keeps the original expression at the far left and the goal at the
 far right. Used rewrite cards sit between the original and the working
@@ -22,18 +23,17 @@ the upper-left corner, and Reset View returns it there.
 Each rewrite card shows the exploded expression before the rewrite, a down
 arrow, and the exploded result. The card immediately right of the working
 expression shows the next rewrite. The icon at the tail of its arrow shows
-the matching toolbar button. Most show 123. A−A, A÷A, and A·0 identify the
-buttons that replace 0 or 1 using the corresponding property. Select a
-matching part and press the indicated button to apply the rewrite.
+the Manual Rewrite pencil. Select a matching part and press the pencil
+to apply the next recorded rewrite.
 
-Rewrites match ordered expression structure, not just numerical value: 2*3 is
-not 3*2 or 1+5. The expression engine's existing flattening of a sum within a sum
+A recorded rewrite for 2*3 requires that ordered expression structure.
+The equivalent forms 3*2 and 1+5 require their own pairs. The expression engine's existing flattening of a sum within a sum
 or a product within a product is retained. No commutation, numerical evaluation,
 or identity removal is done by the matching process. Each card is a separate
 step in the recorded sequence, including repeated rewrites. Any selection
 with the structure of the highlighted card can be used.
 
-Completion requires using each recorded numerical rewrite and matching the goal's
+Completion requires using each recorded manual rewrite and matching the goal's
 expression tree. A confetti
 celebration occurs once the final transformation settles; reduced-motion
 preferences use a quiet version. Undo restores the expression and the timeline
@@ -46,9 +46,9 @@ Share / Download Moves opens one dialog with Copy Link, Download Moves (.txt),
 and a checkbox to have the learner build the starting expression. Finish the
 initial entry and any active transformation before sharing from Free Play.
 The current completed expression becomes the goal. Only the surviving completed
-numerical rewrites are retained; abandoned entries and undone transformations
+manual rewrites are retained; abandoned entries and undone transformations
 are omitted. Sharing an exercise already in Playback preserves its authored
-start, numerical sequence, and goal.
+start, rewrite sequence, and goal.
 
 Links carry ?moves=<exercise>&build=1 or build=0. The text file contains precisely
 the moves parameter value, including its build preference. A separate build
@@ -62,9 +62,9 @@ recording. The file's build preference is shown and can be overridden. Every
 loaded recording opens the new Playback mode, including earlier guided links.
 Legacy version-1/version-2 action streams are reconstructed silently using the
 same builder and transformation engine, then reduced to their start, ordered
-numerical rewrites, and final expression. Completed legacy JSON histories are
+manual rewrites, and final expression. Completed legacy JSON histories are
 reduced in the same way. Old checkpoint-only files cannot establish their
-numerical rewrite sequence and must be re-recorded.
+manual rewrite sequence and must be re-recorded.
 
 A player URL without an exercise opens Free Play; mode=free and legacy
 mode=creative links also open Free Play. The former Problem Editor URL forwards
@@ -82,9 +82,8 @@ The payload is compact JSON with exactly three fields:
   g: final goal, in the same fully parenthesized expression text
 
 The empty rewrite array is valid for exercises using algebraic properties only.
-Arithmetic rewrites use exact rational validation. Recorded insertions of
-opposites, inverse products, and zero products can include variables. The
-serialized format preserves pair direction, order and duplicates.
+Manual rewrite pairs can contain numbers and variables. The serialized format
+preserves pair direction, order and duplicates.
 Neither display notation nor button presses, selections, intermediate states,
 animation settings or the learner's current progress enter this payload.
 
@@ -151,12 +150,12 @@ one and inverses never insert an operation implicitly. Regrouping flattens a
 sum into a surrounding sum, or a product into a surrounding product, while
 preserving grouping across unlike operations.
 
-Manual numerical replacement keeps surrounding content visible, with only the
+Manual Rewrite keeps surrounding content visible, with only the
 selected original gray. New entry overlays it in black with blue selection
 shading. Each surviving entered symbol halves the original's opacity from 28%.
 Undo restores fading. Empty or smaller replacements do not enlarge layout;
-width and height grow independently when necessary. Introducing A*inverse(A)
-in place of 1, A+(-A) in place of 0, or a zero product uses the same entry system.
+width and height grow independently when necessary. Use the pencil for
+opposite sums, inverse products, and zero products.
 Temporary drawing trees never enter the mathematical recording.
 
 There is no exponent node or exponent input in the exploded representation.

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const codec = require("../moves-codec");
 
 const root = path.resolve(__dirname, "..");
 const player = fs.readFileSync(path.join(root, "exploded-algebra-tool.js"), "utf8");
@@ -78,6 +79,7 @@ function checkImportAndExport() {
   const scope = vm.createContext({ window: {} });
   vm.runInContext(fs.readFileSync(path.join(root, "exploded-algebra-renderer.js"), "utf8"), scope);
   vm.runInContext("const ExplodedAlgebraRenderer = window.ExplodedAlgebraRenderer;", scope);
+  vm.runInContext(fs.readFileSync(path.join(root, "conventional-notation.js"), "utf8"), scope);
   const names = [
     "isDemoOnlyLevel", "textToExpression", "findMatchingCloseParen", "isWrappedBySingleOuterPair",
     "splitTopLevelByOperator", "findTopLevelOperatorIndex", "parseParenthesizedExpressionStrict",
@@ -88,10 +90,13 @@ function checkImportAndExport() {
     "inferRecordedNumericalReplacement", "inspectMoveHistory", "getPrescribedNumericalRewriteChoices",
     "canNumericalRewrite", "makePrescribedNumericalGuide", "numericalRewriteNodesHaveSameStructure",
     "normalizeCloneForMatching", "isValueNode", "isInvNode", "makeSumFromTerms", "makeProductFromFactors",
-    "isAlwaysZeroExpression", "hasKnownZeroDivisor", "getRecordedInsertionTool", "isValidRecordedRewrite",
+    "isAlwaysZeroExpression", "hasKnownZeroDivisor", "isValidRecordedRewrite",
     "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrite",
     "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
-    "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed"
+    "commitRestrictedNumericalRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed",
+    "builderAllowsVariables", "builderValidationFailed", "fillBuilderPlaceholders",
+    "submitExpressionBuilder", "replaceSelectedRange", "recordBuilderForSolution",
+    "updateShareMovesPreview", "installCompactMoves", "makeMinimalPlaybackLevel", "clonePlainData"
   ];
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);
   scope.captureGuidedUndoPoint = () => null;
@@ -164,6 +169,7 @@ function checkImportAndExport() {
   scope.recordToolForSolution = tool => events.push(tool);
   scope.solutionRecorder = { actions: [] };
   scope.recordActionForSolution = (action, value) => scope.solutionRecorder.actions.push({ action, value });
+  const replaceSelectedRange = scope.replaceSelectedRange;
   scope.replaceSelectedRange = replacement => events.push(scope.expressionToFullyParenthesizedText(replacement));
   scope.finishOperation = () => {
     scope.uiState.stage = "idle";
@@ -187,8 +193,78 @@ function checkImportAndExport() {
     "Identical rewrites must remain separate checkpoints");
   scope.cloneSelectedRangeNode = () => vm.runInContext("textToExpression('((1)/((2)+(3)))')", scope);
   scope.prescribedRewritesEnabled = false;
+  scope.selection = { node: scope.cloneSelectedRangeNode() };
   assert.equal(vm.runInContext("canNumericalRewrite()", scope), true, "Free mode allows nested exact numerical expressions");
 
+  const start = "((x)+(x))";
+  const goal = "((2)*(x))";
+  scope.replaceSelectedRange = replaceSelectedRange;
+  scope.expressionRoot = scope.textToExpression(start);
+  scope.selection = { node: scope.expressionRoot, firstPart: 0, lastPart: 1 };
+  const builder = {
+    tool: "numericalRewrite",
+    flowVersion: 5,
+    mainRoot: scope.expressionRoot,
+    originalSelection: { ...scope.selection },
+    originalSelectedNode: scope.textToExpression(start),
+    root: scope.textToExpression("((2)*(y))")
+  };
+  scope.uiState = { stage: "builder", expressionBuilder: builder };
+  scope.isIntegratedExpressionBuilder = entry => entry?.flowVersion === 5;
+  scope.getIntegratedBuilderCompletedRoot = entry => entry.root;
+  scope.isBuilderPlaceholder = () => false;
+  scope.syncCurrentExpressionRoot = () => {};
+  scope.finishOperation = () => {
+    scope.uiState.stage = "idle";
+    scope.expressionRoot = scope.normalizeExpressionTree(scope.expressionRoot);
+  };
+  assert.equal(scope.builderAllowsVariables(builder.tool), true);
+  assert.equal(scope.submitExpressionBuilder(), false, "2y is not equivalent to x + x");
+  assert.equal(scope.uiState.expressionBuilder, builder);
+  assert.equal(scope.expressionToFullyParenthesizedText(scope.expressionRoot), start);
+  builder.root = scope.textToExpression(goal);
+  assert.equal(scope.submitExpressionBuilder(), true, "The manual rewrite accepts 2x");
+  assert.equal(scope.expressionToFullyParenthesizedText(scope.expressionRoot), goal);
+
+  const recordedActions = [
+    { type: "select", path: [], firstPart: 0, lastPart: 1, expression: start, beforeExpression: start },
+    { type: "tool", tool: "numericalRewrite", beforeExpression: start, afterExpression: start }
+  ];
+  scope.solutionRecorder = { actions: recordedActions, demoSteps: recordedActions.slice() };
+  scope.recordSolutionAction = (action, step) => {
+    scope.solutionRecorder.actions.push(action);
+    scope.solutionRecorder.demoSteps.push(step);
+  };
+  scope.getExpressionTextForTrace = () => scope.expressionToFullyParenthesizedText(scope.expressionRoot);
+  scope.recordBuilderForSolution("submit", "", start, builder.flowVersion, builder.completedNumericalRewrite);
+  scope.LEVELS = [{ startExpression: start, creative: true }];
+  scope.getCurrentLevel = () => scope.LEVELS[0];
+  scope.shareBuildInput = { checked: false };
+  scope.shareMovesLink = {};
+  scope.shareMovesStatus = {};
+  scope.document = { getElementById: () => ({}) };
+  scope.window.location = { href: "https://example.com/exploded-algebra.html" };
+  scope.URL = URL;
+  scope.URLSearchParams = URLSearchParams;
+  scope.ExplodedAlgebraMoves = codec;
+  scope.updateShareMovesPreview();
+  const query = new URL(scope.shareMovesLink.value).searchParams;
+  assert.deepEqual(codec.decode(query.get("moves")).exercise, { s: start, r: [[start, goal]], g: goal });
+
+  scope.BUILDER_VARIABLES = ["x", "y", "z"];
+  scope.ASSISTANCE_MODES = { playback: "playback" };
+  scope.startLoadedLevel = () => {};
+  const reopened = scope.installCompactMoves(query.get("moves"), query.get("build"));
+  scope.prescribedGuide = scope.makePrescribedNumericalGuide(reopened);
+  scope.prescribedRewritesEnabled = true;
+  scope.numericalRewriteIndex = 0;
+  scope.expressionRoot = scope.textToExpression(start);
+  scope.selection.node = scope.expressionRoot;
+  scope.cloneSelectedRangeNode = () => scope.cloneNode(scope.expressionRoot);
+  // The playback pencil applies the replacement from the URL immediately.
+  scope.activateTool("numericalRewrite");
+  assert.equal(scope.numericalRewriteIndex, 1);
+  assert.equal(scope.getExpressionTextForTrace(), goal);
 }
 
 checkImportAndExport();

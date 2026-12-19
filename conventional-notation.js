@@ -77,6 +77,11 @@ const ExplodedAlgebraNotation = (() => {
     return { numerator, denominator };
   }
 
+  function decimalValue(text) {
+    const [whole, decimals = ""] = text.split(".");
+    return rational(polynomial(BigInt(whole + decimals)), polynomial(10n ** BigInt(decimals.length)));
+  }
+
   function add(left, right, sign = 1n) {
     return rational(
       addPolynomials(multiplyPolynomials(left.numerator, right.denominator),
@@ -175,11 +180,7 @@ const ExplodedAlgebraNotation = (() => {
         return { value: divideValues(top.value, bottom.value), tex: `${token}{${top.tex}}{${bottom.tex}}` };
       }
       if (isNumber(token)) {
-        const [whole, decimals = ""] = token.split(".");
-        return {
-          value: rational(polynomial(BigInt(whole + decimals)), polynomial(10n ** BigInt(decimals.length))),
-          tex: token
-        };
+        return { value: decimalValue(token), tex: token };
       }
       const variable = variableName(token);
       if (variable) {
@@ -248,14 +249,41 @@ const ExplodedAlgebraNotation = (() => {
     return expression;
   }
 
+  function areEqual(left, right) {
+    return addPolynomials(multiplyPolynomials(left.numerator, right.denominator),
+      multiplyPolynomials(right.numerator, left.denominator), -1n).size === 0;
+  }
+
+  function evaluateTree(node) {
+    if (node.type === "value") {
+      const value = String(node.value);
+      if (/^-?\d+(?:\.\d+)?$/.test(value)) {
+        return decimalValue(value);
+      }
+      if (/^[A-Za-z\u0370-\u03ff][A-Za-z0-9_\u0370-\u03ff]*$/u.test(value)) {
+        return rational(new Map([[`${value}:1`, 1n]]));
+      }
+    } else if (node.type === "inv" && node.args.length === 1) {
+      const inner = evaluateTree(node.args[0]);
+      return rational(inner.denominator, inner.numerator);
+    } else if ((node.type === "sum" || node.type === "prod") && node.args.length > 0) {
+      const [first, ...rest] = node.args;
+      const combine = node.type === "sum" ? add : multiplyValues;
+      return rest.reduce((result, child) => combine(result, evaluateTree(child)), evaluateTree(first));
+    }
+    throw new Error("Use numbers, variables, addition, multiplication, and inverses.");
+  }
+
+  function areEquivalentTrees(original, replacement) {
+    return areEqual(evaluateTree(original), evaluateTree(replacement));
+  }
+
   function verify(original, proposed) {
     const source = readExpression(original).value;
     const result = readExpression(proposed);
-    const difference = addPolynomials(multiplyPolynomials(source.numerator, result.value.denominator),
-      multiplyPolynomials(result.value.numerator, source.denominator), -1n);
-    if (difference.size) throw new Error("This expression is not equivalent to the recorded step.");
+    if (!areEqual(source, result.value)) throw new Error("This expression is not equivalent to the recorded step.");
     return result.tex;
   }
 
-  return { verify };
+  return { verify, areEquivalentTrees };
 })();

@@ -38,7 +38,7 @@ Promise.resolve().then(() => {
             evaluateSumContainingProducts: `<span class="rule-name">Evaluate Product-Sum</span><span class="rule-notation">ab + cd = e</span>`,
             evaluate: `<span class="rule-name">Evaluate</span>`,
             numericalEquivalence: `<span class="rule-name">Numerical equivalence</span>`,
-            numericalRewrite: `<span class="rule-name">Numerical Manipulation</span>`,
+            numericalRewrite: `<span class="rule-name">Manual Rewrite</span>`,
             arithmeticLevel0: `<span class="rule-name">Arithmetic level zero</span>`,
             arithmeticLevel1: `<span class="rule-name">Arithmetic level one</span>`,
             arithmeticLevel2: `<span class="rule-name">Arithmetic level two</span>`,
@@ -77,8 +77,6 @@ Promise.resolve().then(() => {
         };
 
         const AVAILABLE_BY_DEFAULT_TOOLS = [
-            "cancelOpposites",
-            "cancelProductWithInverse",
             "eliminateDoubleInverse",
             "insertDoubleInverse",
             "distributeInverseOverProduct",
@@ -114,10 +112,7 @@ Promise.resolve().then(() => {
             "insertIdentityAddZeroBottom",
             "insertIdentityMultiplyByOneLeft",
             "insertIdentityMultiplyByOneRight",
-            "insertZeroProduct",
-            "replaceOneWithInverseProduct",
-            "writeNumberAsSum",
-            "zeroProduct"
+            "writeNumberAsSum"
         ];
 
         const UNAVAILABLE_BY_DEFAULT_TOOLS = [
@@ -274,7 +269,7 @@ Promise.resolve().then(() => {
             { id: "delete", label: "Remove Element(s)" },
             { id: "separate", label: "Separate" },
             { id: "consolidate", label: "Combine" },
-            { id: "numericalRewrite", label: "Numerical Manipulation" }
+            { id: "numericalRewrite", label: "Manual Rewrite" }
         ];
 
         const INSERT_ELEMENT_CHOICES = {
@@ -425,7 +420,7 @@ Promise.resolve().then(() => {
 
         const TOOL_FORM_MENU_ROWS_BY_MODE = {
             plain: [
-                { full: { tool: "numericalRewrite", html: "Numerical Manipulation" } },
+                { full: { tool: "numericalRewrite", html: "Manual Rewrite" } },
                 {
                     commutePair: true,
                     left: { tool: "commuteFirstToLast", html: "Commute first to end" },
@@ -598,7 +593,7 @@ Promise.resolve().then(() => {
 
         function getIntentCategoryIconHtml(categoryId) {
             if (categoryId === "numericalRewrite") {
-                return `<span class="intent-category-number-icon" aria-hidden="true">123</span>`;
+                return buildManualRewriteIconHtml();
             }
             if (categoryId === "commute") {
                 return `<span class="intent-category-math intent-category-commute-icon" aria-hidden="true">⇄</span>`;
@@ -655,23 +650,17 @@ Promise.resolve().then(() => {
 
         const DIRECT_IDENTITY_RULE_BUTTONS = [
             { tool: "insertIdentityAddZeroBottom", label: "Add zero", icon: "A+0" },
-            { tool: "insertIdentityMultiplyByOneRight", label: "Multiply by one", icon: "A·1" },
-            { tool: "cancelOpposites", label: "Introduce additive inverses", icon: "A−A", variant: "insert" },
-            { tool: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses", icon: "A÷A" }
+            { tool: "insertIdentityMultiplyByOneRight", label: "Multiply by one", icon: "A·1" }
         ];
 
         const DIRECT_REVERSE_RULE_BUTTONS = [
             { tool: "eliminateIdentities", label: "Remove additive identity", icon: "A", variant: "additive" },
-            { tool: "eliminateIdentities", label: "Remove multiplicative identity", icon: "A", variant: "multiplicative" },
-            { tool: "cancelOpposites", label: "Cancel additive inverses", icon: "0", variant: "delete" },
-            { tool: "cancelProductWithInverse", label: "Cancel multiplicative inverses", icon: "1" }
+            { tool: "eliminateIdentities", label: "Remove multiplicative identity", icon: "A", variant: "multiplicative" }
         ];
 
         const DIRECT_EXTRA_RULE_BUTTONS = [
             { tool: "insertDoubleInverse", label: "Introduce double inverse", icon: "÷÷A", category: "insert", slot: "double-inverse-insert" },
-            { tool: "eliminateDoubleInverse", label: "Cancel double inverse", icon: "A", category: "delete", slot: "double-inverse-cancel" },
-            { tool: "insertZeroProductRight", label: "Introduce zero product", icon: "A·0", category: "insert", slot: "zero-product-insert" },
-            { tool: "zeroProduct", label: "Cancel zero product", icon: "0", category: "delete", slot: "zero-product-cancel" }
+            { tool: "eliminateDoubleInverse", label: "Cancel double inverse", icon: "A", category: "delete", slot: "double-inverse-cancel" }
         ];
 
         function buildBranchRuleSymbolHtml(symbol, count) {
@@ -699,15 +688,24 @@ Promise.resolve().then(() => {
             </button>`;
         }
 
-        function buildContextualNumericalRewriteButtonHtml() {
-            return `<button class="intent-category-button contextual-numerical-rewrite-button" data-contextual-numerical-rewrite aria-label="Numerical Manipulation" title="Numerical Manipulation">
-                <span class="contextual-numerical-rewrite-label">123</span>
+        const MANUAL_REWRITE_LABEL = "Manual Rewrite";
+        const MANUAL_REWRITE_PENCIL_PATH = "M4 16 L15 5 L19 9 L8 20 L3 21 Z M13 7 L17 11";
+
+        function buildManualRewriteIconHtml() {
+            return `<svg class="manual-rewrite-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="${MANUAL_REWRITE_PENCIL_PATH}"/>
+            </svg>`;
+        }
+
+        function buildContextualManualRewriteButtonHtml() {
+            return `<button class="intent-category-button contextual-manual-rewrite-button" data-contextual-manual-rewrite aria-label="${MANUAL_REWRITE_LABEL}" title="${MANUAL_REWRITE_LABEL}">
+                ${buildManualRewriteIconHtml()}
             </button>`;
         }
 
         function buildPostSelectionGridOverlayHtml() {
-            return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 0 V400 M200 200 V400 M300 0 V400 M400 200 V400 M500 0 V400 M100 100 H500 M0 200 H600"/>
+            return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path class="post-selection-grid-lines" d="M100 0 V100 M200 0 V200 M300 0 V200 M400 0 V200 M500 0 V200 M0 100 H400"/>
             </svg>`;
         }
 
@@ -778,24 +776,18 @@ Promise.resolve().then(() => {
         }
 
         function buildIntentCategoryMenuHtml() {
-            // CSS maps every direct control into the shared six-column keypad.
-            // Auto numerical manipulation is intentionally a visible placeholder
-            // until authoring controls define its exact permissions.
             return `<div class="panel-menu-title">Choose an action</div>
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
-                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
-                        ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildContextualNumericalRewriteButtonHtml()}
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
+                        ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
+                        ${buildContextualCommuteButtonHtml("commuteFactors")}
+                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity")}
+                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
+                        ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
+                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
                         ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
-                        ${buildDirectOptionRulePairHtml("multiplicative-inverse", DIRECT_IDENTITY_RULE_BUTTONS[3], "insert", DIRECT_REVERSE_RULE_BUTTONS[3], "delete", "Introduce or cancel multiplicative inverses")}
-                        ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
-                        ${buildDirectOptionRulePairHtml("zero-product", DIRECT_EXTRA_RULE_BUTTONS[2], "insert", DIRECT_EXTRA_RULE_BUTTONS[3], "delete", "Introduce or cancel a zero product")}
-                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity")}
-                        ${buildDirectOptionRulePairHtml("additive-inverse", DIRECT_IDENTITY_RULE_BUTTONS[2], "insert", DIRECT_REVERSE_RULE_BUTTONS[2], "delete", "Introduce or cancel additive inverses")}
-                        ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -975,7 +967,7 @@ Promise.resolve().then(() => {
 
             // Keep most rules visible even when not exactly applicable.
             // Legacy arithmetic-level buttons remain filtered for old files;
-            // current files expose only the profile-based Numerical Manipulation.
+            // The main palette exposes Manual Rewrite.
             if (isArithmeticEquivalenceTool(side.tool)) {
                 return !!TOOL_INFO[side.tool] && isToolAllowedInCurrentLevel(side.tool);
             }
@@ -1317,8 +1309,8 @@ Promise.resolve().then(() => {
         function isToolActuallyApplicable(toolName) {
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (isRecordedRewriteTool(toolName, selected)) {
-                    return !!getMatchingPlaybackRewrite(selected, toolName);
+                if (isRecordedRewriteTool(toolName)) {
+                    return !!getMatchingPlaybackRewrite(selected);
                 }
             }
             const applicable = getApplicableTools();
@@ -1447,7 +1439,7 @@ Promise.resolve().then(() => {
                 return null;
             }
             const columns = 6;
-            const rows = 5;
+            const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             const handleAllowance = rootFontSize * (coarsePointer ? 1.5 : 1.05);
@@ -3121,8 +3113,7 @@ Promise.resolve().then(() => {
                 const toolName = moveActions[toolIndex].tool;
                 let numericalRewrite = action.numericalRewrite || null;
                 const selected = actions[selectionIndex];
-                const original = typeof selected.expression === "string" ? textToExpression(selected.expression) : null;
-                const isRecordedNumerical = isRecordedRewriteTool(toolName, original);
+                const isRecordedNumerical = isRecordedRewriteTool(toolName);
                 if (isRecordedNumerical && !numericalRewrite) {
                     const to = inferRecordedNumericalReplacement(selected, expression);
                     if (to) numericalRewrite = { from: selected.expression, to };
@@ -3709,11 +3700,7 @@ Promise.resolve().then(() => {
             return level.playbackData ? {
                 rewrites: level.playbackData.r.map(([from, to]) => {
                     const original = textToExpression(from);
-                    return {
-                        to,
-                        original: normalizeCloneForMatching(original),
-                        insertionTool: getRecordedInsertionTool(original, textToExpression(to))
-                    };
+                    return { to, original: normalizeCloneForMatching(original) };
                 })
             } : null;
         }
@@ -4059,7 +4046,7 @@ Promise.resolve().then(() => {
                         targetButton = container.querySelector(`button[data-contextual-commute="${escapeCssSelectorValue(commuteTool)}"]`);
                     }
                     if (["automaticNumericalRewrite", "numericalRewrite", "doubleNegative", "rewriteInvOneToOne", "rewriteInvNegOneToNegOne"].includes(targetTool)) {
-                        targetButton = container.querySelector("button[data-contextual-numerical-rewrite]");
+                        targetButton = container.querySelector("button[data-contextual-manual-rewrite]");
                     }
                     if (targetTool === "cancelOpposites") {
                         const selectedExpression = cloneSelectedRangeNode();
@@ -4112,7 +4099,7 @@ Promise.resolve().then(() => {
                     : builderButtons.find(button => String(button.dataset.value || "") === String(step.value));
             }
 
-            container.querySelectorAll("button[data-tool], button[data-contextual-rule-pair], button[data-contextual-commute], button[data-contextual-numerical-rewrite], button[data-action], button[data-builder-action], button[data-tool-category], button[data-rule-category]").forEach(button => {
+            container.querySelectorAll("button[data-tool], button[data-contextual-rule-pair], button[data-contextual-commute], button[data-contextual-manual-rewrite], button[data-action], button[data-builder-action], button[data-tool-category], button[data-rule-category]").forEach(button => {
                 if (button === targetButton) {
                     button.classList.add("demo-target-button");
                 } else {
@@ -4352,7 +4339,7 @@ Promise.resolve().then(() => {
             if (command === "inv") return performBuilderAction("enterInverse");
             if (["negativeOne", "submit"].includes(command)) return performBuilderAction(command);
             if (uiState.stage !== "idle" || !selection.node) return false;
-            const resolved = command === "numericalRewrite" ? resolveContextualNumericalRewriteAction()
+            const resolved = command === "numericalRewrite" ? resolveContextualManualRewriteAction()
                 : command === "commuteTerms" || command === "commuteFactors" ? resolveContextualCommuteTool(command)
                 : resolveContextualRulePair(command);
             if (!resolved) return false;
@@ -4418,7 +4405,7 @@ Promise.resolve().then(() => {
             for (const [from, to] of data.r) {
                 const original = textToExpression(from), replacement = textToExpression(to);
                 if (!isValidRecordedRewrite(original, replacement)) {
-                    throw new Error("The exercise contains an invalid numerical rewrite.");
+                    throw new Error("The exercise contains an invalid manual rewrite.");
                 }
             }
             return {
@@ -6316,35 +6303,26 @@ ctx.font = SETTINGS.textFont;
             parent.appendChild(arrow);
         }
 
-        function getWorkspaceRewriteTool(before, after) {
-            const insertion = getRecordedInsertionTool(before, after);
-            if (insertion === "insertZeroProduct") {
-                return getDirectRuleByTool(DIRECT_EXTRA_RULE_BUTTONS, "insertZeroProductRight");
-            }
-            return getDirectRuleByTool(DIRECT_IDENTITY_RULE_BUTTONS, insertion) ||
-                { tool: "numericalRewrite", icon: "123", label: "Numerical Manipulation" };
-        }
-
-        function drawWorkspaceRewriteToolIcon(parent, tool, center, y) {
+        function drawWorkspaceRewriteToolIcon(parent, center, y) {
             const badge = document.createElementNS(SVG_NS, "g");
             badge.setAttribute("class", "workspace-rewrite-tool-icon");
-            badge.dataset.rewriteTool = tool.tool;
+            badge.dataset.rewriteTool = "numericalRewrite";
             badge.setAttribute("role", "img");
-            badge.setAttribute("aria-label", tool.label);
+            badge.setAttribute("aria-label", MANUAL_REWRITE_LABEL);
             badge.setAttribute("transform", `translate(${center - 18} ${y})`);
             badge.appendChild(createWorkspaceCardFace(36, 22));
-            const text = document.createElementNS(SVG_NS, "text");
-            text.setAttribute("x", "18");
-            text.setAttribute("y", "11");
-            text.textContent = tool.icon;
-            badge.appendChild(text);
+
+            const pencil = document.createElementNS(SVG_NS, "path");
+            pencil.setAttribute("class", "manual-rewrite-pencil");
+            pencil.setAttribute("d", MANUAL_REWRITE_PENCIL_PATH);
+            pencil.setAttribute("transform", "translate(9 2) scale(0.75)");
+            badge.appendChild(pencil);
             parent.appendChild(badge);
         }
 
         function createWorkspaceRewriteCard(from, to, index, x) {
             const before = textToExpression(from);
             const after = textToExpression(to);
-            const tool = getWorkspaceRewriteTool(before, after);
             measureNodeWithContext(before, ctx, SETTINGS);
             measureNodeWithContext(after, ctx, SETTINGS);
 
@@ -6371,10 +6349,10 @@ ctx.font = SETTINGS.textFont;
                 drawNodeRecursiveToContext(root, createSvgContext(group), SETTINGS, isCommuteSeparatorHidden);
             };
             drawSide(before, "before");
-            drawWorkspaceRewriteToolIcon(element, tool, center, iconTop);
+            drawWorkspaceRewriteToolIcon(element, center, iconTop);
             drawWorkspaceDownArrow(element, center, arrowTop, arrowBottom);
             drawSide(after, "after");
-            return { element, x, width, height, tool };
+            return { element, x, width, height };
         }
 
         function getWorkspaceRewriteRow(rewrites) {
@@ -6460,7 +6438,7 @@ ctx.font = SETTINGS.textFont;
             let label = `Original expression: ${playback.s}. Current expression: ${currentText}. Target expression: ${playback.g}`;
             if (next) {
                 const [from, to] = playback.r[numericalRewriteIndex];
-                label += `. Next rewrite: ${from} to ${to}. Button: ${next.tool.label}`;
+                label += `. Next rewrite: ${from} to ${to}. Button: ${MANUAL_REWRITE_LABEL}`;
             }
             workspaceSvg.setAttribute("aria-label", label);
             return {
@@ -8315,9 +8293,10 @@ ctx.font = SETTINGS.textFont;
             return null;
         }
 
-        function isRecordedRewriteTool(toolName, original) {
+        function isRecordedRewriteTool(toolName) {
             return isNumericalBuilderTool(toolName) || toolName === "automaticNumericalRewrite" ||
-                !!recordedInsertionTool(toolName, original);
+                ["cancelOpposites", "cancelProductWithInverse", "replaceOneWithInverseProduct", "zeroProduct",
+                    "insertZeroProduct", "insertZeroProductLeft", "insertZeroProductRight"].includes(toolName);
         }
 
         function hasKnownZeroDivisor(node) {
@@ -8329,44 +8308,21 @@ ctx.font = SETTINGS.textFont;
             return node.args.some(hasKnownZeroDivisor);
         }
 
-        function getRecordedInsertionTool(original, replacement) {
-            const zero = isValueNode(original, 0);
-            if (!zero && !isValueNode(original, 1)) return null;
-
-            // Flattening may place the terms or factors of A directly beside its
-            // negative, inverse, or the zero factor. Compare the full ordered A.
-            const node = normalizeCloneForMatching(replacement);
-            const last = node.args.at(-1);
-            if (zero && node.type === "prod" && (isValueNode(last, 0) || isValueNode(node.args[0], 0))) {
-                return "insertZeroProduct";
-            }
-            if (zero && node.type === "sum" && last.type === "prod" && isValueNode(last.args[0], -1)) {
-                const positive = makeSumFromTerms(node.args.slice(0, -1));
-                const negativeOperand = makeProductFromFactors(last.args.slice(1));
-                return sameExpression(positive, negativeOperand) ? "cancelOpposites" : null;
-            }
-            if (!zero && node.type === "prod" && isInvNode(last)) {
-                const operand = makeProductFromFactors(node.args.slice(0, -1));
-                return sameExpression(operand, last.args[0]) ? "replaceOneWithInverseProduct" : null;
-            }
-            return null;
-        }
-
         function isValidRecordedRewrite(original, replacement) {
             if (numericalRewriteNodesHaveSameStructure(original, replacement)) return false;
-            if (exactRationalsAreEqual(evaluateNumericalRewriteNodeExactly(original), evaluateNumericalRewriteNodeExactly(replacement))) {
-                return true;
+            try {
+                // Compare rational functions on the domain where both sides are defined.
+                return ExplodedAlgebraNotation.areEquivalentTrees(original, replacement);
+            } catch {
+                // Undefined or impractically large expressions cannot be verified.
+                return false;
             }
-            return !!getRecordedInsertionTool(original, replacement) && !hasKnownZeroDivisor(replacement);
         }
 
-        function getMatchingPlaybackRewrite(selected, toolName = null) {
+        function getMatchingPlaybackRewrite(selected) {
             const rewrite = prescribedGuide?.rewrites[numericalRewriteIndex];
             if (!rewrite || !selected || buildingStartingExpression) return null;
-            const original = normalizeCloneForMatching(selected);
-            const insertion = recordedInsertionTool(toolName, selected);
-            return (!insertion || insertion === rewrite.insertionTool) && sameExpression(original, rewrite.original)
-                ? rewrite : null;
+            return sameExpression(normalizeCloneForMatching(selected), rewrite.original) ? rewrite : null;
         }
 
         function getPrescribedNumericalRewriteChoices(selectedNode = cloneSelectedRangeNode()) {
@@ -9301,7 +9257,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function builderAllowsVariables(toolName) {
-            return !isNumericalBuilderTool(toolName);
+            return toolName === "numericalRewrite" || !isNumericalBuilderTool(toolName);
         }
 
         function builderAllowsNegativeOne(toolName) {
@@ -9321,8 +9277,7 @@ ctx.font = SETTINGS.textFont;
                 return [];
             }
             if (isNumericalRewriteTool(toolName)) {
-                // Numerical rewrites accept these operations; Submit silently
-                // rejects entries outside the exercise's restrictions.
+                // Both manual rewrites and older arithmetic tools use the same operations.
                 return ["sum", "prod", "inv"];
             }
             if (toolName === "factorNumber" || toolName === "numWritePositiveNumberAsProduct" || toolName === "numProductPositive" || toolName === "numProductWithNegatives") {
@@ -10350,8 +10305,10 @@ ctx.font = SETTINGS.textFont;
                 if (getCurrentLevel()?.creative === true) {
                     common.initialActions = [];
                 }
+            }
+            if (toolName === "studentInitial" || toolName === "numericalRewrite") {
                 const extraValues = new Set();
-                traversePreOrder(selectedNode, node => {
+                traversePreOrder(toolName === "studentInitial" ? selectedNode : mainRoot, node => {
                     if (node.type === "value" && !BUILDER_VARIABLES.includes(node.value) && !/^(?:[0-9]+|-1)$/.test(node.value)) {
                         extraValues.add(node.value);
                     }
@@ -10736,6 +10693,9 @@ ctx.font = SETTINGS.textFont;
                     : new ExprNode("prod", [valueNode("0"), cloneNode(completed)], null);
             } else if (builder.tool === "cancelOpposites") {
                 replacement = makeSumFromTerms([cloneNode(completed), makeProductFromFactors([valueNode("-1"), cloneNode(completed)])]);
+            } else if (builder.tool === "numericalRewrite") {
+                if (!isValidRecordedRewrite(builder.originalSelectedNode, completed)) return false;
+                replacement = completed;
             } else if (isNumericalRewriteTool(builder.tool)) {
                 const originalValue = evaluateNumericalRewriteNodeExactly(
                     normalizeExpressionTree(cloneNode(builder.originalSelectedNode))
@@ -10816,7 +10776,7 @@ ctx.font = SETTINGS.textFont;
             } else {
                 replacement = completed;
             }
-            if (isRecordedRewriteTool(builder.tool, builder.originalSelectedNode)) {
+            if (isRecordedRewriteTool(builder.tool)) {
                 if (recordedInsertionTool(builder.tool, builder.originalSelectedNode) && hasKnownZeroDivisor(replacement)) {
                     return builderValidationFailed("Choose an expression without division by zero.");
                 }
@@ -11000,10 +10960,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function canNumericalRewrite() {
-            const selectedNode = cloneSelectedRangeNode();
             return prescribedRewritesEnabled
-                ? !!getMatchingPlaybackRewrite(selectedNode)
-                : !!selectedNode && !!evaluateNumericalRewriteNodeExactly(selectedNode);
+                ? !!getMatchingPlaybackRewrite(cloneSelectedRangeNode())
+                : !!selection.node;
         }
 
         function applyFactorNumber() {
@@ -11920,26 +11879,6 @@ ctx.font = SETTINGS.textFont;
                     : null;
             }
 
-            if (pairName === "additive-inverse") {
-                if (getCancelOppositesData()) {
-                    return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
-                }
-                return canReplaceZeroWithOppositeSum() &&
-                    (!prescribedRewritesEnabled || getMatchingPlaybackRewrite(cloneSelectedRangeNode(), "cancelOpposites"))
-                    ? { toolName: "cancelOpposites", label: "Introduce additive inverses" }
-                    : null;
-            }
-
-            if (pairName === "multiplicative-inverse") {
-                if (canCancelProductWithInverse()) {
-                    return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
-                }
-                return canReplaceOneWithInverseProduct() &&
-                    (!prescribedRewritesEnabled || getMatchingPlaybackRewrite(cloneSelectedRangeNode(), "replaceOneWithInverseProduct"))
-                    ? { toolName: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses" }
-                    : null;
-            }
-
             if (pairName === "double-inverse") {
                 if (canEliminateDoubleInverse()) {
                     return { toolName: "eliminateDoubleInverse", label: "Cancel double inverse" };
@@ -11949,12 +11888,31 @@ ctx.font = SETTINGS.textFont;
                     : null;
             }
 
+            if (!compilingMoves) return null;
+
+            if (pairName === "additive-inverse") {
+                if (getCancelOppositesData()) {
+                    return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
+                }
+                return canReplaceZeroWithOppositeSum()
+                    ? { toolName: "cancelOpposites", label: "Introduce additive inverses" }
+                    : null;
+            }
+
+            if (pairName === "multiplicative-inverse") {
+                if (canCancelProductWithInverse()) {
+                    return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
+                }
+                return canReplaceOneWithInverseProduct()
+                    ? { toolName: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses" }
+                    : null;
+            }
+
             if (pairName === "zero-product") {
                 if (canZeroProduct()) {
                     return { toolName: "zeroProduct", label: "Cancel zero product" };
                 }
-                return canInsertZeroProduct() &&
-                    (!prescribedRewritesEnabled || getMatchingPlaybackRewrite(cloneSelectedRangeNode(), "insertZeroProductRight"))
+                return canInsertZeroProduct()
                     ? { toolName: "insertZeroProductRight", label: "Introduce zero product" }
                     : null;
             }
@@ -11975,9 +11933,9 @@ ctx.font = SETTINGS.textFont;
             return null;
         }
 
-        function resolveContextualNumericalRewriteAction() {
+        function resolveContextualManualRewriteAction() {
             return canNumericalRewrite()
-                ? { toolName: "numericalRewrite", label: "Numerical Manipulation" }
+                ? { toolName: "numericalRewrite", label: MANUAL_REWRITE_LABEL }
                 : null;
         }
 
@@ -12010,15 +11968,14 @@ ctx.font = SETTINGS.textFont;
                 }
             });
 
-            const numericalButton = container.querySelector("button[data-contextual-numerical-rewrite]");
-            if (numericalButton) {
-                const resolved = resolveContextualNumericalRewriteAction();
-                numericalButton.setAttribute("aria-label", resolved ? resolved.label : "Numerical Manipulation");
-                numericalButton.setAttribute("title", resolved ? resolved.label : "Numerical Manipulation — not applicable to this selection");
+            const manualRewriteButton = container.querySelector("button[data-contextual-manual-rewrite]");
+            if (manualRewriteButton) {
+                const resolved = resolveContextualManualRewriteAction();
+                manualRewriteButton.setAttribute("title", resolved ? resolved.label : `${MANUAL_REWRITE_LABEL} — not applicable to this selection`);
                 if (resolved) {
-                    numericalButton.dataset.resolvedTool = resolved.toolName;
+                    manualRewriteButton.dataset.resolvedTool = resolved.toolName;
                 } else {
-                    delete numericalButton.dataset.resolvedTool;
+                    delete manualRewriteButton.dataset.resolvedTool;
                 }
             }
         }
@@ -12218,13 +12175,13 @@ ctx.font = SETTINGS.textFont;
                 });
             });
 
-            const contextualNumericalButton = container.querySelector("button[data-contextual-numerical-rewrite]");
-            if (contextualNumericalButton) {
-                contextualNumericalButton.addEventListener("click", () => {
-                    const resolved = resolveContextualNumericalRewriteAction();
+            const manualRewriteButton = container.querySelector("button[data-contextual-manual-rewrite]");
+            if (manualRewriteButton) {
+                manualRewriteButton.addEventListener("click", () => {
+                    const resolved = resolveContextualManualRewriteAction();
                     if (!resolved || !isDemoToolAllowed(resolved.toolName)) {
                         if (!isDemoModeActive()) {
-                            markToolButtonNotApplicable(contextualNumericalButton);
+                            markToolButtonNotApplicable(manualRewriteButton);
                         }
                         return;
                     }
@@ -12572,8 +12529,8 @@ function renderToolArea() {
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (isRecordedRewriteTool(toolName, selected)) {
-                    commitRestrictedNumericalRewrite(toolName, selected);
+                if (isRecordedRewriteTool(toolName)) {
+                    commitRestrictedNumericalRewrite(selected);
                     return;
                 }
             }
@@ -12785,8 +12742,8 @@ function renderToolArea() {
             renderToolArea();
         }
 
-        function commitRestrictedNumericalRewrite(toolName, selected) {
-            const rewrite = getMatchingPlaybackRewrite(selected, toolName);
+        function commitRestrictedNumericalRewrite(selected) {
+            const rewrite = getMatchingPlaybackRewrite(selected);
             if (!rewrite) return false;
             const value = rewrite.to;
             const beforeExpression = getExpressionTextForTrace();

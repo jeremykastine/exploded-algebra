@@ -44,7 +44,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         const select = (p, first = 0, last = first) => page.evaluate(([p, f, l]) => testEA.select(p, f, l), [p, first, last]);
         const state = () => page.evaluate(() => testEA.state);
-        const numerical = () => page.locator('[data-contextual-numerical-rewrite]').click();
+        const numerical = () => page.locator('[data-contextual-manual-rewrite]').click();
         const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle');
         const distribution = { s: '((2)*((3)+(x)))', r: [['((2)*(3))', '(6)']], g: '(((2)*(x))+(6))' };
         await open(distribution);
@@ -88,7 +88,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="before"] text').allTextContents(), ['2', '3']);
         assert.deepEqual(await nextCard.locator('[data-rewrite-side="after"] text').allTextContents(), ['6']);
         const badge = nextCard.locator('.workspace-rewrite-tool-icon');
-        assert.equal(await badge.textContent(), '123');
+        assert.equal(await badge.locator('.manual-rewrite-pencil').count(), 1);
         assert.equal(await badge.getAttribute('data-rewrite-tool'), 'numericalRewrite');
         const badgeBox = await badge.boundingBox();
         const beforeCard = await nextCard.locator('[data-rewrite-side="before"]').boundingBox();
@@ -157,16 +157,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 
         const palette = page.locator('#bottomControlsPanel');
         const content = await palette.locator('.palette-content').boundingBox();
-        const rowHeight = (content.height - 2) / 5;
-        const actionNumerical = await palette.locator('[data-contextual-numerical-rewrite]').boundingBox();
+        const rowHeight = (content.height - 2) / 3;
+        const commuteAddition = await palette.locator('[data-contextual-commute="commuteTerms"]').boundingBox();
+        const commuteMultiplication = await palette.locator('[data-contextual-commute="commuteFactors"]').boundingBox();
+        const rewrite = await palette.locator('[data-contextual-manual-rewrite]').boundingBox();
         const distribute = await palette.locator('[data-contextual-rule-pair="distribute-left"]').boundingBox();
-        const identities = await palette.locator('[data-contextual-rule-pair="multiplicative-inverse"]').boundingBox();
+        const inverse = await palette.locator('[data-contextual-rule-pair="inverse"]').boundingBox();
         const workspaceTools = await palette.locator('#workspaceToolbar').boundingBox();
-        close(actionNumerical.y, content.y + 1);
-        close(distribute.y, content.y + 1 + rowHeight);
-        close(identities.y, content.y + 1 + 2 * rowHeight);
-        close(identities.height, 2 * rowHeight);
-        close(workspaceTools.y, content.y + 1 + 4 * rowHeight);
+        close(commuteAddition.y, content.y + 1);
+        close(rewrite.y, content.y + 1 + rowHeight);
+        close(distribute.y, rewrite.y);
+        close(inverse.height, 2 * rowHeight);
+        close(workspaceTools.y, content.y + 1 + 2 * rowHeight);
+        assert(commuteAddition.x < commuteMultiplication.x && commuteMultiplication.x < inverse.x);
+        for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
+            assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
+        }
         const timestamp = await page.locator('.page-last-updated').boundingBox();
         const paletteBox = await palette.boundingBox();
         assert(timestamp.x + timestamp.width > 1070 && timestamp.y + timestamp.height > 780);
@@ -488,67 +494,42 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#openExerciseSubmit').click();
         await page.waitForFunction(() => window.testEA.state.mode === 'playback');
         assert.deepEqual((await state()).data, authorData, 'Older JSON histories migrate without keeping the guide');
-        // Author the three insertions in Free Play and replay their saved operands.
+        // Author an algebraic rewrite through the pencil and replay the actual shared URL.
         await page.goto(url);
         await page.waitForFunction(() => window.testEA?.state.building);
-        await page.evaluate(() => {
-            testEA.performBuilderAction('digit', '0');
-            testEA.performBuilderAction('pendingOperation', 'sum');
-            testEA.performBuilderAction('digit', '1');
-            testEA.performBuilderAction('pendingOperation', 'sum');
-            testEA.performBuilderAction('digit', '0');
-            testEA.performBuilderAction('submit');
-        });
-        const insertions = [
-            { path: [0], tool: 'cancelOpposites', value: 'x', button: 'additive-inverse' },
-            { path: [2], tool: 'replaceOneWithInverseProduct', value: 'y', button: 'multiplicative-inverse' },
-            { path: [3], tool: 'insertZeroProductRight', value: 'z', button: 'zero-product' }
-        ];
-        for (const { path, tool, value } of insertions) {
-            await select(path);
-            await page.evaluate(tool => testEA.activateTool(tool), tool);
-            assert.equal((await state()).stage, 'builder');
-            await page.evaluate(value => {
-                testEA.performBuilderAction('value', value);
-                testEA.performBuilderAction('submit');
-            }, value);
-            assert.equal((await state()).stage, 'idle');
-        }
+        for (const key of ['x', '+', 'x', 'Enter']) await page.keyboard.press(key);
+        assert.equal((await state()).text, '((x)+(x))');
+        await select([], 0, 1);
+        await numerical();
+        assert.equal((await state()).stage, 'builder');
+        for (const key of ['2', '*', 'y', 'Enter']) await page.keyboard.press(key);
+        assert.equal((await state()).stage, 'builder', 'An inequivalent variable expression is rejected');
+        await page.keyboard.press('Backspace');
+        for (const key of ['x', 'Enter']) await page.keyboard.press(key);
+        assert.equal((await state()).stage, 'idle');
+        assert.equal((await state()).text, '((2)*(x))');
         await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
-        const insertionLink = new URL(await page.locator('#shareMovesLink').inputValue());
-        const insertionData = codec.decode(insertionLink.searchParams.get('moves')).exercise;
-        assert.deepEqual(insertionData.r, [
-            ['(0)', '((x)+((-1)*(x)))'],
-            ['(1)', '((y)*((1)/(y)))'],
-            ['(0)', '((z)*(0))']
-        ]);
-        const legacyInsertions = await page.evaluate(() => testEA.getCurrentMoveHistory());
-        for (const action of legacyInsertions.recordedActions) delete action.numericalRewrite;
-        await page.locator('#shareMovesDialog form button').click();
-        await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
-        await page.locator('#levelFileInput').setInputFiles({
-            name: 'legacy-insertions.json', mimeType: 'application/json',
-            buffer: Buffer.from(JSON.stringify(legacyInsertions))
-        });
-        await page.locator('#openExerciseSubmit').click();
-        await page.waitForFunction(() => window.testEA.state.mode === 'playback');
-        assert.deepEqual((await state()).data, insertionData, 'Legacy selections and expression states recover the insertion pairs');
-        await open(insertionData);
-        const pairButton = pair => page.locator(`[data-contextual-rule-pair="${pair}"]`);
+        const symbolicLink = new URL(await page.locator('#shareMovesLink').inputValue());
+        const symbolicData = { s: '((x)+(x))', r: [['((x)+(x))', '((2)*(x))']], g: '((2)*(x))' };
+        assert.deepEqual(codec.decode(symbolicLink.searchParams.get('moves')).exercise, symbolicData);
+        await page.goto(symbolicLink.href);
+        await page.waitForFunction(() => !!window.testEA?.state.data);
+        assert.deepEqual((await state()).data, symbolicData);
         await select([0]);
-        await pairButton('zero-product').click();
-        assert.equal((await state()).index, 0, 'A different insertion rule cannot skip the next card');
-        for (const [i, { path, button, tool }] of insertions.entries()) {
-            const badge = nextCard.locator('.workspace-rewrite-tool-icon');
-            assert.equal(await badge.getAttribute('data-rewrite-tool'), tool);
-            assert.equal(await badge.textContent(),
-                await pairButton(button).locator('[data-contextual-side-category="insert"]').textContent());
-            if (i > 0) await select(path);
-            await pairButton(button).click();
-            assert.equal((await state()).stage, 'idle');
-            assert.equal((await state()).index, i + 1);
-        }
+        await numerical();
+        assert.equal((await state()).index, 0, 'A different selection cannot apply the next rewrite');
+        await select([], 0, 1);
+        await numerical();
         assert.equal((await state()).complete, true);
+
+        // Each of the former constant-specific insertions now uses the same pencil in Playback.
+        for (const [from, to] of [['(0)', '((x)+((-1)*(x)))'], ['(1)', '((y)*((1)/(y)))'], ['(0)', '((z)*(0))']]) {
+            await open({ s: from, r: [[from, to]], g: to });
+            assert.equal(await nextCard.locator('.manual-rewrite-pencil').count(), 1);
+            await select([]);
+            await numerical();
+            assert.equal((await state()).complete, true);
+        }
         // Reset interrupts pending animation; later frames must not mutate the reset expression.
         await open(distribution); await select([], 0, 1);
         await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));

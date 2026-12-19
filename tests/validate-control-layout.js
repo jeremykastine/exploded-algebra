@@ -113,34 +113,32 @@ const workspaceToolbar = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)
 assert.deepEqual(Array.from(workspaceToolbar.matchAll(/<button[^>]*data-workspace-action="([^"]+)"/g), match => match[1]),
     ["zoomIn", "zoomOut", "resetZoom", "undoExpression"]);
 assert.equal((workspaceToolbar.match(/<button\b/g) || []).length, 4, "The toolbar must retain four view and editing controls before the menu");
-assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: 5 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar is the fifth row below action and builder controls");
+assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: -2 \/ -1 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar occupies the last row in both control layouts");
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
     "Every Expression Builder refresh must update the live conventional workspace line"
 );
 assert(!playerHtml.includes("cancel-selection-button") && !playerJs.includes("data-cancel-selection"), "The action grid must not include a Cancel Selection button");
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 1; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 1; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 1 / span 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1 / span 2; grid-row: 2; }'));
 const expectedContextualButtonPositions = [
-    ["multiplicative-inverse", "1", "3 / span 2"],
-    ["double-inverse", "2", "3 / span 2"],
-    ["zero-product", "3", "3 / span 2"],
-    ["multiplicative-identity", "4", "3 / span 2"],
-    ["additive-inverse", "5", "3 / span 2"],
-    ["additive-identity", "6", "3 / span 2"],
-    ["inverse", "1", "1 / span 2"],
-    ["distribute-left", "2 / span 2", "2"],
-    ["distribute-right", "4 / span 2", "2"]
+    ["additive-identity", "reverse-pair", "additive-identity", "2", "1"],
+    ["multiplicative-identity", "reverse-pair", "multiplicative-identity", "4", "1"],
+    ["distribute-left", "branch-pair", "left", "3", "2"],
+    ["distribute-right", "branch-pair", "right", "4", "2"],
+    ["inverse", "branch-pair", "inverse", "5", "1 / span 2"],
+    ["double-inverse", "reverse-pair", "double-inverse", "6", "1 / span 2"]
 ];
-expectedContextualButtonPositions.forEach(([pair, column, row]) => {
+expectedContextualButtonPositions.forEach(([pair, overlay, overlayName, column, row]) => {
     assert(
-        playerHtml.includes(`.main-action-panel .intent-category-actions > [data-contextual-rule-pair="${pair}"] { grid-column: ${column}; grid-row: ${row}; }`),
-        `Contextual control ${pair} must occupy column ${column}, row ${row}`
+        playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"],\n        .main-action-panel [data-${overlay}="${overlayName}"] { grid-column: ${column}; grid-row: ${row}; }`),
+        `Contextual control ${pair} and its overlay must occupy column ${column}, row ${row}`
     );
 });
 assert(/\.quadrant-tools \.workspace-toolbar,[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml));
-assert(/\.main-action-panel \.intent-category-actions \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(4, minmax\(0, 1fr\)\);/.test(playerHtml));
+assert(/\.palette-content \{[^}]*grid-template-rows: repeat\(3, minmax\(0, 1fr\)\);/.test(playerHtml));
+assert(/body\.expression-builder-active \.palette-content \{[^}]*grid-template-rows: repeat\(5, minmax\(0, 1fr\)\);/.test(playerHtml));
 
 assert(playerJs.includes("function isPointInsideCurrentSelection(x, y)"), "Selection presses must use the highlighted selection bounds");
 assert(playerJs.includes("function isPointInsideExpression(x, y)"), "Selection presses must distinguish the expression from surrounding workspace");
@@ -164,22 +162,20 @@ expectedDirectRules.forEach(([tool, label]) => {
 });
 assert(playerJs.includes('{ tool: "insertIdentityAddZeroBottom", label: "Add zero", icon: "A+0" }'));
 assert(playerJs.includes('{ tool: "insertIdentityMultiplyByOneRight", label: "Multiply by one", icon: "A·1" }'));
-assert(playerJs.includes('{ tool: "cancelOpposites", label: "Introduce additive inverses", icon: "A−A", variant: "insert" }'));
-assert(playerJs.includes('{ tool: "replaceOneWithInverseProduct", label: "Introduce multiplicative inverses", icon: "A÷A" }'));
 assert(playerJs.includes('{ tool: "eliminateIdentities", label: "Remove additive identity", icon: "A", variant: "additive" }'));
 assert(playerJs.includes('{ tool: "eliminateIdentities", label: "Remove multiplicative identity", icon: "A", variant: "multiplicative" }'));
-assert(playerJs.includes('{ tool: "cancelOpposites", label: "Cancel additive inverses", icon: "0", variant: "delete" }'));
-assert(playerJs.includes('{ tool: "cancelProductWithInverse", label: "Cancel multiplicative inverses", icon: "1" }'));
 assert(playerJs.includes('{ tool: "insertDoubleInverse", label: "Introduce double inverse", icon: "÷÷A", category: "insert", slot: "double-inverse-insert" }'));
 assert(playerJs.includes('{ tool: "eliminateDoubleInverse", label: "Cancel double inverse", icon: "A", category: "delete", slot: "double-inverse-cancel" }'));
-assert(playerJs.includes('{ tool: "insertZeroProductRight", label: "Introduce zero product", icon: "A·0", category: "insert", slot: "zero-product-insert" }'));
-assert(playerJs.includes('{ tool: "zeroProduct", label: "Cancel zero product", icon: "0", category: "delete", slot: "zero-product-cancel" }'));
 assert(!playerJs.includes('data-direct-inverse-number-slot'));
 assert(playerJs.includes('function buildContextualCommuteButtonHtml(toolName)'));
 assert(playerJs.includes('buildDirectCommuteIconHtml(addition ? "+" : "·")'));
-assert(playerJs.includes('class="intent-category-button contextual-numerical-rewrite-button" data-contextual-numerical-rewrite'));
-assert(playerJs.includes('aria-label="Numerical Manipulation" title="Numerical Manipulation"'));
-assert(playerJs.includes('<span class="contextual-numerical-rewrite-label">123</span>'));
+assert(playerJs.includes('class="intent-category-button contextual-manual-rewrite-button" data-contextual-manual-rewrite'));
+assert(playerJs.includes('const MANUAL_REWRITE_LABEL = "Manual Rewrite";'));
+assert(playerJs.includes('class="manual-rewrite-icon"') && playerJs.includes('class", "manual-rewrite-pencil"'));
+const actionPalette = playerJs.slice(playerJs.indexOf("function buildIntentCategoryMenuHtml"), playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry"));
+for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-product"]) {
+    assert(!actionPalette.includes(removed), `The action palette omits ${removed}`);
+}
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
 assert(playerJs.includes('function buildContextualRuleButtonHtml(pairName, orientation, label, firstVisualHtml, secondVisualHtml)'));
 assert(playerJs.includes('function buildDirectOptionRulePairHtml(pairName, firstRule, firstCategory, secondRule, secondCategory, label)'));
@@ -191,7 +187,7 @@ assert(!playerHtml.includes('direct-rule-icon.crossed-out'));
 assert(playerJs.includes('function buildDirectBranchRulePairHtml(pairName, orientation, firstTool, secondTool, options = {})'));
 assert(playerJs.includes('function buildBranchPairOverlayHtml(pairName)'));
 assert(playerJs.includes('function buildReversePairOverlayHtml(pairName, orientation)'));
-['double-inverse', 'zero-product', 'additive-identity', 'multiplicative-identity', 'additive-inverse', 'multiplicative-inverse'].forEach(pair => {
+['double-inverse', 'additive-identity', 'multiplicative-identity'].forEach(pair => {
     assert(playerJs.includes(`"${pair}"`), `${pair} must have a two-way relationship arrow`);
 });
 assert(playerJs.includes('M50 88 V118 M43 96 L50 88 L57 96 M43 110 L50 118 L57 110'));
@@ -228,15 +224,15 @@ assert(playerJs.includes('selection.node.type === "sum"') && playerJs.includes('
 assert(playerJs.includes('selection.node.type === "prod"') && playerJs.includes('toolName: "commuteFactors"'));
 assert(!playerJs.includes("getNumericalRewriteProfile") &&
     !playerJs.includes("getNumericalRestrictionsTreeHtml"), "The player must omit the former permission matrix");
-assert(playerJs.includes('function resolveContextualNumericalRewriteAction()') &&
+assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
     playerJs.includes("prescribedGuide?.rewrites[numericalRewriteIndex]"),
-    "Numerical Manipulation must follow the next recorded rewrite in playback");
+    "Manual Rewrite must follow the next recorded rewrite in playback");
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
 assert(playerHtml.includes('.main-action-panel .branch-rule-symbol-2') && playerHtml.includes('.main-action-panel .direct-commute-icon'));
-assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V400'));
-assert(playerJs.includes('M200 200 V400') && playerJs.includes('M400 200 V400') && playerJs.includes('M100 100 H500'));
+assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V100'));
+assert(playerJs.includes('M200 0 V200') && playerJs.includes('M0 100 H400'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
@@ -244,7 +240,7 @@ assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
 assert(playerHtml.includes('d="M0 0 H600 M100 0 V100') && playerHtml.includes('d="M100 0 V400 M200 0 V400'), "Only the toolbar draws the boundary between the two portions of the grid");
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The shared toolbar must fill the same six columns as the lower palette");
-assert(/\.palette-content \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(5, minmax\(0, 1fr\)\);[\s\S]*?gap: 0;/.test(playerHtml), "The unified palette must use five gapless shared grid tracks");
+assert(/\.palette-content \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*?gap: 0;/.test(playerHtml), "The tool palette must use three gapless shared grid tracks");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
 assert(/button\.contextual-rule-button,[\s\S]*?button\.contextual-commute-button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml));
 assert(/\.main-action-panel \.intent-category-actions > button\.contextual-rule-button \{[\s\S]*?display: grid;[\s\S]*?padding: 0;/.test(playerHtml));
@@ -270,7 +266,7 @@ assert(playerJs.includes('const availableWidth = Math.max(1, content.clientWidth
 assert(playerJs.includes('const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);'),
     'Button sizing uses the full palette height');
 assert(playerJs.includes("const columns = 6;"));
-assert(playerJs.includes("const rows = 5;"));
+assert(playerJs.includes('const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;'));
 assert(playerJs.includes("Math.min(widthLimit, heightLimit)"));
 assert(!playerJs.includes("mainButtonSize"));
 assert(!playerHtml.includes("Button size"));

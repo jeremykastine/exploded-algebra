@@ -2795,27 +2795,30 @@
         .main-action-panel .intent-category-actions {
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
-            grid-template-rows: repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
             grid-auto-flow: row;
         }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 2 / span 2; grid-row: 1; }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 6; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-numerical-rewrite] { grid-column: 4 / span 2; grid-row: 1; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="double-inverse"] { grid-column: 2; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="zero-product"] { grid-column: 3; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="multiplicative-identity"] { grid-column: 4; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-inverse"] { grid-column: 5; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="additive-identity"] { grid-column: 6; grid-row: 3 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="inverse"] { grid-column: 1; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-left"] { grid-column: 2 / span 2; grid-row: 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-rule-pair="distribute-right"] { grid-column: 4 / span 2; grid-row: 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1; }
+        .main-action-panel [data-contextual-rule-pair="additive-identity"],
+        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 2; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3; grid-row: 1; }
+        .main-action-panel [data-contextual-rule-pair="multiplicative-identity"],
+        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 4; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1 / span 2; grid-row: 2; }
+        .main-action-panel [data-contextual-rule-pair="distribute-left"],
+        .main-action-panel [data-branch-pair="left"] { grid-column: 3; grid-row: 2; }
+        .main-action-panel [data-contextual-rule-pair="distribute-right"],
+        .main-action-panel [data-branch-pair="right"] { grid-column: 4; grid-row: 2; }
+        .main-action-panel [data-contextual-rule-pair="inverse"],
+        .main-action-panel [data-branch-pair="inverse"] { grid-column: 5; grid-row: 1 / span 2; }
+        .main-action-panel [data-contextual-rule-pair="double-inverse"],
+        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 6; grid-row: 1 / span 2; }
         .main-action-panel .intent-category-actions > button {
             position: relative;
             z-index: 1;
         }
         .main-action-panel .intent-category-actions > button.contextual-rule-button,
-        .main-action-panel .intent-category-actions > button.contextual-numerical-rewrite-button,
+        .main-action-panel .intent-category-actions > button.contextual-manual-rewrite-button,
         .main-action-panel .intent-category-actions > button.contextual-commute-button {
             position: relative;
             z-index: 1;
@@ -2832,7 +2835,7 @@
             color: #9c0000;
         }
         .main-action-panel .intent-category-actions > button.contextual-rule-button:focus-visible,
-        .main-action-panel .intent-category-actions > button.contextual-numerical-rewrite-button:focus-visible,
+        .main-action-panel .intent-category-actions > button.contextual-manual-rewrite-button:focus-visible,
         .main-action-panel .intent-category-actions > button.contextual-commute-button:focus-visible {
             z-index: 4;
             outline: 2px solid #315f9f;
@@ -2854,9 +2857,6 @@
             stroke-width: 2.6;
             vector-effect: non-scaling-stroke;
         }
-        .main-action-panel [data-branch-pair="left"] { grid-column: 2 / span 2; grid-row: 2; }
-        .main-action-panel [data-branch-pair="right"] { grid-column: 4 / span 2; grid-row: 2; }
-        .main-action-panel [data-branch-pair="inverse"] { grid-column: 1; grid-row: 1 / span 2; }
         .main-action-panel .reverse-pair-overlay {
             z-index: 3;
             align-self: stretch;
@@ -2875,12 +2875,6 @@
             stroke-linejoin: round;
             vector-effect: non-scaling-stroke;
         }
-        .main-action-panel [data-reverse-pair="zero-product"] { grid-column: 3; grid-row: 3 / span 2; }
-        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 2; grid-row: 3 / span 2; }
-        .main-action-panel [data-reverse-pair="multiplicative-inverse"] { grid-column: 1; grid-row: 3 / span 2; }
-        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 4; grid-row: 3 / span 2; }
-        .main-action-panel [data-reverse-pair="additive-inverse"] { grid-column: 5; grid-row: 3 / span 2; }
-        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 6; grid-row: 3 / span 2; }
         .main-action-panel .post-selection-grid-overlay {
             z-index: 5;
             grid-column: 1 / -1;
@@ -3021,17 +3015,25 @@
             font-size: 34px;
             dominant-baseline: middle;
         }
-        .main-action-panel .contextual-numerical-rewrite-button {
+        .main-action-panel .contextual-manual-rewrite-button {
             display: flex;
             align-items: center;
             justify-content: center;
             color: #202020;
         }
-        .main-action-panel .contextual-numerical-rewrite-label {
-            font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
-            font-size: clamp(22px, calc(var(--main-key-size) * 0.48), 36px);
-            font-weight: 800;
-            line-height: 1;
+        .manual-rewrite-icon {
+            width: var(--main-icon-size);
+            height: var(--main-icon-size);
+            max-width: 80%;
+            max-height: 80%;
+        }
+        .manual-rewrite-icon path,
+        .manual-rewrite-pencil {
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
         .main-action-panel .tool-grid {
@@ -3680,11 +3682,6 @@
             align-items: stretch;
             justify-content: stretch;
         }
-        .main-action-panel .intent-category-actions {
-            grid-template-columns: repeat(6, minmax(0, 1fr));
-            grid-template-rows: repeat(4, minmax(0, 1fr));
-            gap: var(--main-key-gap);
-        }
         .main-action-panel button,
         .main-action-panel .intent-category-button,
         .main-action-panel .intent-category-actions .intent-category-button {
@@ -3990,12 +3987,6 @@
         .workspace-rewrite-tool-icon .workspace-rewrite-card-face {
             stroke: #7d8389;
         }
-        .workspace-rewrite-tool-icon text {
-            fill: #333;
-            font: 700 12px "Cambria Math", "STIX Two Math", "Times New Roman", serif;
-            text-anchor: middle;
-            dominant-baseline: middle;
-        }
         .workspace-rewrite-preview {
             display: inline-grid;
             grid-template-columns: max-content;
@@ -4050,7 +4041,7 @@
             inset: var(--palette-handle-rail);
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
-            grid-template-rows: repeat(5, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
             gap: 0;
             min-width: 0;
             min-height: 0;
@@ -4060,6 +4051,9 @@
             box-sizing: border-box;
             background: rgba(255, 255, 255, 0.96);
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
+        }
+        body.expression-builder-active .palette-content {
+            grid-template-rows: repeat(5, minmax(0, 1fr));
         }
         .palette-content:has(.workspace-utility-menu-toggle[aria-expanded="true"]) {
             overflow: visible;
@@ -4085,12 +4079,12 @@
             margin: 0;
         }
         .palette-content > .quadrant-tools {
-            grid-row: 5 !important;
+            grid-row: -2 / -1 !important;
             display: grid !important;
         }
         .palette-content > .main-action-panel,
         .palette-content > .builder-keypad-panel {
-            grid-row: 1 / 5 !important;
+            grid-row: 1 / -2 !important;
         }
         .palette-content > .quadrant-tools > .workspace-toolbar,
         .palette-content > .main-action-panel > .panel-tool-menu,
@@ -4150,7 +4144,6 @@
         .palette-content .workspace-setting-name,
         .palette-content .workspace-setting-value,
         .palette-content .workspace-finish-recording-label,
-        .palette-content .contextual-numerical-rewrite-label,
         .palette-content button {
             font-size: calc(1em * var(--palette-content-scale));
         }
@@ -4320,7 +4313,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T06:41:55-05:00">12/19/26, 6:41 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T07:44:11-05:00">12/19/26, 7:44 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4456,10 +4449,11 @@
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261218-transparent-operators"></script>
+    <script src="conventional-notation.js?v=20261219-manual-rewrite"></script>
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-rectangular-highlights"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-manual-rewrite"></script>
 
 </body>
 </html>
