@@ -215,13 +215,34 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 close(icon.y + icon.height / 2, box.y + box.height * (vertical ? fraction : 0.5));
             }
         }
-        for (const [selector, row, column, vertical] of [
-            ['[data-contextual-rule-pair="inverse"]', 1, 5, true],
-            ['[data-contextual-rule-pair="distribute-left"]', 3, 1, false],
-            ['[data-contextual-rule-pair="distribute-right"]', 3, 3, false]
+        const inverseButton = palette.locator('[data-contextual-rule-pair="inverse"]');
+        const inverseBox = await inverseButton.boundingBox();
+        const inverseIcon = inverseButton.locator('.inverse-branch-icon');
+        const [numerator, bar, branch, dot] = await inverseIcon.evaluate(svg => {
+            const toScreen = element => {
+                const bounds = element.getBBox();
+                const matrix = element.getScreenCTM();
+                return [
+                    new DOMPoint(bounds.x, bounds.y).matrixTransform(matrix),
+                    new DOMPoint(bounds.x + bounds.width, bounds.y + bounds.height).matrixTransform(matrix)
+                ].map(({ x, y }) => ({ x, y }));
+            };
+            return Array.from(svg.children, toScreen);
+        });
+        close((numerator[0].x + numerator[1].x) / 2, inverseBox.x + inverseBox.width / 2);
+        close((numerator[0].y + numerator[1].y) / 2, inverseBox.y + inverseBox.height / 6);
+        close(bar[0].x, inverseBox.x + inverseBox.width / 3);
+        close(bar[1].x, inverseBox.x + inverseBox.width * 2 / 3);
+        close(bar[0].y, inverseBox.y + inverseBox.height / 3);
+        close(branch[0].y, inverseBox.y + inverseBox.height / 2);
+        close(branch[1].y, inverseBox.y + inverseBox.height * 7 / 8);
+        close((dot[0].y + dot[1].y) / 2, branch[1].y);
+        for (const [selector, column] of [
+            ['[data-contextual-rule-pair="distribute-left"]', 1],
+            ['[data-contextual-rule-pair="distribute-right"]', 3]
         ]) {
-            await assertCells(`${selector} > .rule-icon-cell:first-child`, row, column);
-            await assertCells(`${selector} > .rule-icon-cell:nth-child(2)`, row + Number(vertical), column + Number(!vertical));
+            await assertCells(`${selector} > .rule-icon-cell:first-child`, 3, column);
+            await assertCells(`${selector} > .rule-icon-cell:nth-child(2)`, 3, column + 1);
         }
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);

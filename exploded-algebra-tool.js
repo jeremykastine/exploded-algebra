@@ -639,7 +639,6 @@ Promise.resolve().then(() => {
             </button>`;
         }
 
-        const BRANCH_RULE_ICON_PATH = "M3 12 H7 C12 12 12 6 17 6 H21 M7 12 C12 12 12 18 17 18 H21";
         const COMMUTE_RULE_ICON_PATH = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 
         function buildRuleIconCells(operation, actionHtml) {
@@ -694,15 +693,20 @@ Promise.resolve().then(() => {
             </button>`;
         }
 
-        function buildDirectBranchRulePairHtml(pairName, orientation, label, operation, rotation) {
-            const vertical = orientation === "vertical";
-            const destination = pairName === "inverse" ? "·" : "+";
-            const path = vertical
-                ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"
-                : "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
+        function buildInverseBranchRuleIconHtml() {
+            return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <text class="direct-rule-icon" x="12" y="8" text-anchor="middle" dominant-baseline="central">1</text>
+                <path d="M8 16 H16"/>
+                <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
+                <circle cx="12" cy="42" r="1.2"/>
+            </svg>`;
+        }
+
+        function buildDirectBranchRulePairHtml(pairName, label) {
+            const path = "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
             const reverse = pairName === "distribute-right";
-            const connector = `<svg class="branch-rule-connector" viewBox="${vertical ? "0 0 24 48" : "0 0 48 24"}" aria-hidden="true" focusable="false"><path d="${path}"${reverse ? ' transform="translate(48 0) scale(-1 1)"' : ""}/></svg>`;
-            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(reverse ? destination : operation, reverse ? operation : destination) + connector);
+            const connector = `<svg class="branch-rule-connector" viewBox="0 0 48 24" aria-hidden="true" focusable="false"><path d="${path}"${reverse ? ' transform="translate(48 0) scale(-1 1)"' : ""}/></svg>`;
+            return buildContextualRuleButtonHtml(pairName, "horizontal", label, buildRuleIconCells(reverse ? "+" : "·", reverse ? "·" : "+") + connector);
         }
 
         function buildIntentCategoryMenuHtml() {
@@ -712,11 +716,11 @@ Promise.resolve().then(() => {
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildContextualRuleButtonHtml("additive-identity", "vertical", "Introduce or remove an additive identity", buildRuleIconCells("+", "0"))}
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "Combine or separate inverses", '<span class="inverse-rule-fraction">1</span>', 90)}
+                        ${buildContextualRuleButtonHtml("inverse", "vertical", "Combine or separate inverses", buildInverseBranchRuleIconHtml())}
                         ${buildContextualRuleButtonHtml("double-inverse", "single", "Introduce or cancel a double inverse", buildDoubleInverseRuleIconHtml())}
                         ${buildContextualRuleButtonHtml("multiplicative-identity", "horizontal", "Introduce or remove a multiplicative identity", buildRuleIconCells("·", "1"))}
-                        ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "Factor or distribute on the left", "·", 0)}
-                        ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "Distribute or factor on the right", "·", 180)}
+                        ${buildDirectBranchRulePairHtml("distribute-left", "Factor or distribute on the left")}
+                        ${buildDirectBranchRulePairHtml("distribute-right", "Distribute or factor on the right")}
                         ${buildContextualManualRewriteButtonHtml()}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>

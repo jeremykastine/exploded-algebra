@@ -2927,14 +2927,6 @@
             min-height: 0;
             pointer-events: none;
         }
-        .main-action-panel .inverse-rule-fraction {
-            width: min(60%, 1.4em);
-            border-bottom: 0.08em solid currentColor;
-            padding-bottom: 0.04em;
-            font-size: 0.85em;
-            line-height: 0.95;
-            text-align: center;
-        }
         .main-action-panel .rule-action-icon {
             width: min(65%, 2.35rem);
             height: min(65%, 2.35rem);
@@ -4276,13 +4268,19 @@
             stroke-linejoin: round;
         }
         .main-action-panel .branch-rule-connector path { vector-effect: non-scaling-stroke; }
+        .main-action-panel .inverse-branch-icon text,
+        .main-action-panel .inverse-branch-icon circle {
+            fill: currentColor;
+            stroke: none;
+        }
+        .main-action-panel .inverse-branch-icon text { font-size: 10px; }
     </style>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T12:41:48-05:00">12/19/26, 12:41 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T13:07:43-05:00">12/19/26, 1:07 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4424,7 +4422,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-inverse-fraction-icon"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-inverse-icon-layout"></script>
 
 </body>
 </html>

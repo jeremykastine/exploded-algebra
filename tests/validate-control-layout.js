@@ -144,7 +144,7 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
     assert(!actionPalette.includes(removed), `The action palette omits ${removed}`);
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
-const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const BRANCH_RULE_ICON_PATH"),
+const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const COMMUTE_RULE_ICON_PATH"),
     playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", {
     escapeHtml: String,
     miniValue: text => ({ type: "value", text }),
@@ -160,17 +160,13 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCel
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 assert.equal(ruleIcon("data-contextual-rule-pair", "double-inverse"),
     JSON.stringify({ type: "inv", arg: { type: "inv", arg: { type: "value", text: "" } } }));
-for (const [name, operation, destination, vertical, reverse] of [
-    ["distribute-left", "·", "+", false, false],
-    ["distribute-right", "+", "·", false, true],
-    ["inverse", '<span class="inverse-rule-fraction">1</span>', "·", true, false]
+for (const [name, operation, destination, reverse] of [
+    ["distribute-left", "·", "+", false],
+    ["distribute-right", "+", "·", true]
 ]) {
-    const path = vertical
-        ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"
-        : "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
-    const dimensions = vertical ? "24 48" : "48 24";
+    const path = "M17 12 H20 C24 12 24 5 30 5 H39 M20 12 C24 12 24 19 30 19 H39";
     const transform = reverse ? ' transform="translate(48 0) scale(-1 1)"' : "";
-    const connector = `<svg class="branch-rule-connector" viewBox="0 0 ${dimensions}" aria-hidden="true" focusable="false"><path d="${path}"${transform}/></svg>`;
+    const connector = `<svg class="branch-rule-connector" viewBox="0 0 48 24" aria-hidden="true" focusable="false"><path d="${path}"${transform}/></svg>`;
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
