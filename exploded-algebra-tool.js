@@ -6217,10 +6217,9 @@ ctx.font = SETTINGS.textFont;
             return workspaceRewriteRow;
         }
 
-        function drawWorkspaceExpressions(current, accessibleRoot) {
+        function drawWorkspaceExpressions(current, accessibleRoot, outline) {
             const playback = getCurrentLevel()?.playbackData ?? null;
             const currentText = ExplodedAlgebraRenderer.expressionToCompactText(accessibleRoot, true).replace(/\s+/g, " ");
-            const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             const left = current.left();
             const top = current.top();
             if (!playback) {
@@ -6246,11 +6245,6 @@ ctx.font = SETTINGS.textFont;
             currentX += cardGap;
             placeNodeWithSettings(current, currentX + outline, top, SETTINGS);
             workspaceHomeLeft = currentX;
-            ctx.save();
-            ctx.fillStyle = "#ffffff";
-            ctx.globalAlpha = 1;
-            ctx.fillRect(currentX, rowY, current.layout.width + 2 * outline, current.layout.height + 2 * outline);
-            ctx.restore();
 
             const nextX = current.right() + outline + 2 * cardGap;
             const next = cards[numericalRewriteIndex];
@@ -6298,8 +6292,15 @@ ctx.font = SETTINGS.textFont;
             layoutExpression(explodedDisplayRoot);
             ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
             const previousHomeLeft = workspaceHomeLeft;
+            const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
-                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot);
+                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, outline);
+            ctx.save();
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 1;
+            ctx.fillRect(explodedDisplayRoot.left() - outline, explodedDisplayRoot.top() - outline,
+                explodedDisplayRoot.layout.width + 2 * outline, explodedDisplayRoot.layout.height + 2 * outline);
+            ctx.restore();
             if (previousHomeLeft !== null && workspaceHomeLeft !== null) {
                 workspacePanX += (previousHomeLeft - workspaceHomeLeft) * workspaceZoom;
             }
@@ -6344,10 +6345,7 @@ ctx.font = SETTINGS.textFont;
                 drawSelectionAndPreview();
             }
 
-            const outlineSettings = getCurrentLevel()?.playbackData
-                ? { ...SETTINGS, expressionOutlineColor: "#444444" }
-                : SETTINGS;
-            drawExpressionOutlineToContext(explodedDisplayRoot, ctx, outlineSettings);
+            drawExpressionOutlineToContext(explodedDisplayRoot, ctx, { ...SETTINGS, expressionOutlineColor: "#444444" });
             drawDemoSelectionPrompt();
             if (!workspaceViewManuallyPanned && (builder ||
                 (uiState.stage === "idle" && !uiState.distributionAnimation && isMinimalPlaybackComplete()))) {

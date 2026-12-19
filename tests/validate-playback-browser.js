@@ -77,11 +77,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const currentBackground = workspace.locator(':scope > rect[fill="#ffffff"]');
         const rectDimensions = rect => rect.evaluate(element =>
             ['x', 'y', 'width', 'height'].map(attribute => element.getAttribute(attribute)));
-        assert.deepEqual(await rectDimensions(currentBackground), await rectDimensions(currentOutline));
-        assert.equal(await currentBackground.evaluate(rect =>
-            rect.getAttribute('opacity') === null &&
-            !!(rect.compareDocumentPosition(rect.parentNode.querySelector(':scope > text')) & Node.DOCUMENT_POSITION_FOLLOWING)), true,
-            'The current expression has an opaque background behind its notation');
+        const assertOpaqueCurrentBox = async () => {
+            assert.deepEqual(await rectDimensions(currentBackground), await rectDimensions(currentOutline));
+            assert.equal(await currentBackground.evaluate(rect =>
+                rect.getAttribute('opacity') === null &&
+                !!(rect.compareDocumentPosition(rect.parentNode.querySelector(':scope > text')) & Node.DOCUMENT_POSITION_FOLLOWING)), true,
+                'The current expression has an opaque background behind its notation');
+        };
+        await assertOpaqueCurrentBox();
         assert.equal(await workspace.locator('rect[fill="white"]').count(), 0,
             'The operators have no white rectangular backings');
         assert((await workspace.locator('.workspace-rewrite-card-face').evaluateAll(faces =>
@@ -521,6 +524,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertSquareCells(4);
         await page.evaluate(() => { testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('submit'); });
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['6']);
+        await assertOpaqueCurrentBox();
         assert.equal(await goalExploded.count(), 0);
         await assertExplodedOnly();
         await select([]);
