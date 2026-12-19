@@ -113,17 +113,19 @@ assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-
 assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }'));
 assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 3; }'));
 const expectedContextualButtonPositions = [
-    ["additive-identity", "reverse-pair", "additive-identity", "2", "1 / span 2"],
-    ["multiplicative-identity", "reverse-pair", "multiplicative-identity", "3 / span 2", "2"],
-    ["distribute-left", "branch-pair", "left", "1 / span 2", "3"],
-    ["distribute-right", "branch-pair", "right", "3 / span 2", "3"],
-    ["inverse", "branch-pair", "inverse", "5", "1 / span 2"],
-    ["double-inverse", "reverse-pair", "double-inverse", "6", "1 / span 2"]
+    ["additive-identity", null, "2", "1 / span 2"],
+    ["multiplicative-identity", null, "3 / span 2", "2"],
+    ["distribute-left", "left", "1 / span 2", "3"],
+    ["distribute-right", "right", "3 / span 2", "3"],
+    ["inverse", "inverse", "5", "1 / span 2"],
+    ["double-inverse", null, "6", "1 / span 2"]
 ];
-expectedContextualButtonPositions.forEach(([pair, overlay, overlayName, column, row]) => {
+expectedContextualButtonPositions.forEach(([pair, overlay, column, row]) => {
+    const selector = `.main-action-panel [data-contextual-rule-pair="${pair}"]`;
+    const placement = `{ grid-column: ${column}; grid-row: ${row}; }`;
     assert(
-        playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"],\n        .main-action-panel [data-${overlay}="${overlayName}"] { grid-column: ${column}; grid-row: ${row}; }`),
-        `Contextual control ${pair} and its overlay must occupy column ${column}, row ${row}`
+        playerHtml.includes(overlay ? `${selector},\n        .main-action-panel [data-branch-pair="${overlay}"] ${placement}` : `${selector} ${placement}`),
+        `Contextual control ${pair} must occupy column ${column}, row ${row}`
     );
 });
 assert(/\.quadrant-tools \.workspace-toolbar,[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml));
@@ -150,12 +152,6 @@ expectedDirectRules.forEach(([tool, label]) => {
         `${label} must be rendered as a direct branching-rule button`
     );
 });
-assert(playerJs.includes('{ tool: "insertIdentityAddZeroBottom", label: "Add zero", icon: "A+0" }'));
-assert(playerJs.includes('{ tool: "insertIdentityMultiplyByOneRight", label: "Multiply by one", icon: "A·1" }'));
-assert(playerJs.includes('{ tool: "eliminateIdentities", label: "Remove additive identity", icon: "A", variant: "additive" }'));
-assert(playerJs.includes('{ tool: "eliminateIdentities", label: "Remove multiplicative identity", icon: "A", variant: "multiplicative" }'));
-assert(playerJs.includes('{ tool: "insertDoubleInverse", label: "Introduce double inverse", icon: "÷÷A", category: "insert", slot: "double-inverse-insert" }'));
-assert(playerJs.includes('{ tool: "eliminateDoubleInverse", label: "Cancel double inverse", icon: "A", category: "delete", slot: "double-inverse-cancel" }'));
 assert(!playerJs.includes('data-direct-inverse-number-slot'));
 assert(playerJs.includes('function buildContextualCommuteButtonHtml(toolName)'));
 assert(playerJs.includes('buildDirectCommuteIconHtml(addition ? "+" : "·")'));
@@ -167,8 +163,18 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
     assert(!actionPalette.includes(removed), `The action palette omits ${removed}`);
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
-assert(playerJs.includes('function buildContextualRuleButtonHtml(pairName, orientation, label, firstVisualHtml, secondVisualHtml)'));
-assert(playerJs.includes('function buildDirectOptionRulePairHtml(pairName, firstRule, firstCategory, secondRule, secondCategory, label, orientation = "vertical")'));
+const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const DIRECT_BRANCH_RULE_BUTTONS"),
+    playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", { escapeHtml: String });
+const ruleIcon = name => paletteMarkup.match(new RegExp(`data-contextual-rule-pair="${name}"[^>]*>([\\s\\S]*?)</button>`))[1]
+    .replace(/>\s+</g, "><").trim();
+assert.equal(ruleIcon("additive-identity"),
+    '<span class="direct-rule-icon identity-rule-icon-vertical" aria-hidden="true"><span>+</span><span>0</span></span>');
+assert.equal(ruleIcon("multiplicative-identity"),
+    '<span class="direct-rule-icon identity-rule-icon-horizontal" aria-hidden="true"><span>·</span><span>1</span></span>');
+assert.equal(ruleIcon("double-inverse"),
+    '<span class="direct-rule-icon rule-icon-fraction" aria-hidden="true"><span>1</span><span class="rule-icon-fraction"><span>1</span><span class="rule-icon-blank"></span></span></span>');
+assert(/\.identity-rule-icon-vertical \{ flex-direction: column; \}/.test(playerHtml));
+assert(/\.rule-icon-fraction > :first-child \{[^}]*border-bottom:/.test(playerHtml));
 assert(!playerJs.includes('const categoryIds = ["numericalRewrite", "commute"];'));
 assert(playerJs.includes('function isDirectRuleButtonApplicable(button, toolName)'));
 assert(playerJs.includes('identityData.kind === "sum"') && playerJs.includes('identityData.kind === "prod"'));
@@ -176,13 +182,6 @@ assert(!playerJs.includes('data-remaining-actions-menu') && !playerHtml.includes
 assert(!playerHtml.includes('direct-rule-icon.crossed-out'));
 assert(playerJs.includes('function buildDirectBranchRulePairHtml(pairName, orientation, firstTool, secondTool, options = {})'));
 assert(playerJs.includes('function buildBranchPairOverlayHtml(pairName)'));
-assert(playerJs.includes('function buildReversePairOverlayHtml(pairName, orientation)'));
-['double-inverse', 'additive-identity', 'multiplicative-identity'].forEach(pair => {
-    assert(playerJs.includes(`"${pair}"`), `${pair} must have a two-way relationship arrow`);
-});
-assert(playerJs.includes('M50 88 V118 M43 96 L50 88 L57 96 M43 110 L50 118 L57 110'));
-assert(playerJs.includes('M88 82 H118 M96 75 L88 82 L96 89 M110 75 L118 82 L110 89'));
-assert(/\.main-action-panel \.reverse-pair-overlay \{[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(!playerHtml.includes('.main-action-panel .split-rule-frame'));
 assert(playerJs.includes('data-contextual-rule-pair="${pairName}"'));
 assert(playerJs.includes('class="contextual-rule-side contextual-rule-side-first"'));
