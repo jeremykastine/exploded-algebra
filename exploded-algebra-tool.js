@@ -701,7 +701,7 @@ Promise.resolve().then(() => {
 
         function buildDirectBranchRulePairHtml(pairName, orientation, label, operation, rotation) {
             const branch = buildRuleActionIconHtml(BRANCH_RULE_ICON_PATH, rotation);
-            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, branch));
+            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, branch) + `<span class="direct-rule-icon rule-icon-cell" aria-hidden="true">${pairName === "inverse" ? "·" : "+"}</span>`);
         }
 
         function buildIntentCategoryMenuHtml() {
