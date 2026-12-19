@@ -113,21 +113,17 @@ assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-
 assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }'));
 assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 3; }'));
 const expectedContextualButtonPositions = [
-    ["additive-identity", null, "2", "1 / span 2"],
-    ["multiplicative-identity", null, "3 / span 2", "2"],
-    ["distribute-left", "left", "1 / span 2", "3"],
-    ["distribute-right", "right", "3 / span 2", "3"],
-    ["inverse", "inverse", "5", "1 / span 2"],
-    ["double-inverse", null, "6", "1 / span 2"]
+    ["additive-identity", "2", "1 / span 2"],
+    ["multiplicative-identity", "3 / span 2", "2"],
+    ["distribute-left", "1 / span 2", "3"],
+    ["distribute-right", "3 / span 2", "3"],
+    ["inverse", "5", "1 / span 2"],
+    ["double-inverse", "6", "1 / span 2"]
 ];
-expectedContextualButtonPositions.forEach(([pair, overlay, column, row]) => {
-    const selector = `.main-action-panel [data-contextual-rule-pair="${pair}"]`;
-    const placement = `{ grid-column: ${column}; grid-row: ${row}; }`;
-    assert(
-        playerHtml.includes(overlay ? `${selector},\n        .main-action-panel [data-branch-pair="${overlay}"] ${placement}` : `${selector} ${placement}`),
-        `Contextual control ${pair} must occupy column ${column}, row ${row}`
-    );
-});
+for (const [pair, column, row] of expectedContextualButtonPositions) {
+    assert(playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"] { grid-column: ${column}; grid-row: ${row}; }`),
+        `Contextual control ${pair} must occupy column ${column}, row ${row}`);
+}
 assert(/\.quadrant-tools \.workspace-toolbar,[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml));
 assert(/\.bottom-controls-panel \{\s*--palette-columns: 7;\s*--palette-rows: 3;/.test(playerHtml));
 assert(/body\.expression-builder-active \.bottom-controls-panel \{\s*--palette-rows: 4;/.test(playerHtml));
@@ -138,23 +134,8 @@ assert(/function handleWorkspaceTap\(event, start\) \{[\s\S]*?isPointInsideCurre
 assert(!playerHtml.includes("workspaceSelectionDragRect") && !playerJs.includes("findWorkspaceRectangleTarget"),
     "Expression selection must only use taps");
 assert(!playerJs.includes('action === "cancelSelection"'), "The old Cancel Selection action must be removed");
-const expectedDirectRules = [
-    ['distributeLeftToRight', 'Distribute left'],
-    ['factorLeft', 'Factor left'],
-    ['factorRight', 'Factor right'],
-    ['distributeRightToLeft', 'Distribute right'],
-    ['distributeInverseOverProduct', 'Separate inverse'],
-    ['factorProductOfInverses', 'Combine inverses']
-];
-expectedDirectRules.forEach(([tool, label]) => {
-    assert(
-        playerJs.includes(`{ tool: "${tool}", label: "${label}" }`),
-        `${label} must be rendered as a direct branching-rule button`
-    );
-});
 assert(!playerJs.includes('data-direct-inverse-number-slot'));
 assert(playerJs.includes('function buildContextualCommuteButtonHtml(toolName)'));
-assert(playerJs.includes('buildDirectCommuteIconHtml(addition ? "+" : "·")'));
 assert(playerJs.includes('class="intent-category-button contextual-manual-rewrite-button" data-contextual-manual-rewrite'));
 assert(playerJs.includes('const MANUAL_REWRITE_LABEL = "Manual Rewrite";'));
 assert(playerJs.includes('class="manual-rewrite-icon"') && playerJs.includes('class", "manual-rewrite-pencil"'));
@@ -163,43 +144,36 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
     assert(!actionPalette.includes(removed), `The action palette omits ${removed}`);
 }
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
-const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const DIRECT_BRANCH_RULE_BUTTONS"),
+const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const BRANCH_RULE_ICON_PATH"),
     playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", { escapeHtml: String });
-const ruleIcon = name => paletteMarkup.match(new RegExp(`data-contextual-rule-pair="${name}"[^>]*>([\\s\\S]*?)</button>`))[1]
-    .replace(/>\s+</g, "><").trim();
-assert.equal(ruleIcon("additive-identity"),
-    '<span class="direct-rule-icon identity-rule-icon-vertical" aria-hidden="true"><span>+</span><span>0</span></span>');
-assert.equal(ruleIcon("multiplicative-identity"),
-    '<span class="direct-rule-icon identity-rule-icon-horizontal" aria-hidden="true"><span>·</span><span>1</span></span>');
-assert.equal(ruleIcon("double-inverse"),
+function ruleIcon(attribute, name) {
+    return paletteMarkup.match(new RegExp(`${attribute}="${name}"[^>]*>([\\s\\S]*?)</button>`))[1]
+        .replace(/>\s+</g, "><").trim();
+}
+const iconCell = '<span class="direct-rule-icon rule-icon-cell" aria-hidden="true">';
+assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCell + '+</span>' + iconCell + '0</span>');
+assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
+assert.equal(ruleIcon("data-contextual-rule-pair", "double-inverse"),
     '<span class="direct-rule-icon rule-icon-fraction" aria-hidden="true"><span>1</span><span class="rule-icon-fraction"><span>1</span><span class="rule-icon-blank"></span></span></span>');
-assert(/\.identity-rule-icon-vertical \{ flex-direction: column; \}/.test(playerHtml));
+const branch = "M3 12 H7 C12 12 12 6 17 6 H21 M7 12 C12 12 12 18 17 18 H21";
+const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
+for (const [attribute, name, operation, path, angle] of [
+    ["data-contextual-rule-pair", "distribute-left", "·", branch, 0],
+    ["data-contextual-rule-pair", "distribute-right", "·", branch, 180],
+    ["data-contextual-rule-pair", "inverse", "÷", branch, 90],
+    ["data-contextual-commute", "commuteTerms", "+", commute, 90],
+    ["data-contextual-commute", "commuteFactors", "·", commute, 0]
+]) {
+    const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}" transform="rotate(${angle} 12 12)"/></svg>`;
+    assert.equal(ruleIcon(attribute, name), `${iconCell}${operation}</span>${iconCell}${actionIcon}</span>`);
+}
+assert(/\.rule-icon-cell \{[^}]*place-items: center;/.test(playerHtml));
 assert(/\.rule-icon-fraction > :first-child \{[^}]*border-bottom:/.test(playerHtml));
 assert(!playerJs.includes('const categoryIds = ["numericalRewrite", "commute"];'));
 assert(playerJs.includes('function isDirectRuleButtonApplicable(button, toolName)'));
 assert(playerJs.includes('identityData.kind === "sum"') && playerJs.includes('identityData.kind === "prod"'));
 assert(!playerJs.includes('data-remaining-actions-menu') && !playerHtml.includes('remaining-actions-menu-button'));
 assert(!playerHtml.includes('direct-rule-icon.crossed-out'));
-assert(playerJs.includes('function buildDirectBranchRulePairHtml(pairName, orientation, firstTool, secondTool, options = {})'));
-assert(playerJs.includes('function buildBranchPairOverlayHtml(pairName)'));
-assert(!playerHtml.includes('.main-action-panel .split-rule-frame'));
-assert(playerJs.includes('data-contextual-rule-pair="${pairName}"'));
-assert(playerJs.includes('class="contextual-rule-side contextual-rule-side-first"'));
-assert(playerJs.includes('class="contextual-rule-side contextual-rule-side-second"'));
-assert(!/\.main-action-panel \.intent-category-actions > button\.direct-branch-rule-button,[^}]*\bwidth:/.test(playerHtml));
-assert(!/\.main-action-panel \.intent-category-actions > button\.direct-branch-rule-button,[^}]*\bheight:/.test(playerHtml));
-assert(playerJs.includes('data-branch-pair="left"') && playerJs.includes('data-branch-pair="right"') && playerJs.includes('data-branch-pair="inverse"'));
-assert(playerJs.includes('M200 50 H250 C300 50 300 25 350 25 H400 M200 50 H250 C300 50 300 75 350 75 H400'));
-assert(playerJs.includes('M200 25 H250 C300 25 300 50 350 50 H400 M200 75 H250 C300 75 300 50 350 50 H400'));
-assert(playerJs.includes('M50 200 V250 C50 300 28 300 28 350 V400 M50 200 V250 C50 300 72 300 72 350 V400'));
-assert(!playerJs.includes('class="branch-arrowhead"'));
-assert(playerHtml.includes('transform: translateY(-16.6667%)') && playerHtml.includes('transform: translateY(16.6667%)'));
-assert(playerHtml.includes('transform: translateX(-16.6667%)') && playerHtml.includes('transform: translateX(16.6667%)'));
-assert(playerJs.includes('M22 29 H78 M68 19 L78 29 L68 39') && playerJs.includes('M78 71 H22 M32 61 L22 71 L32 81'));
-assert(playerJs.includes('M70 78 V22 M60 32 L70 22 L80 32') && playerJs.includes('M30 22 V78 M20 68 L30 78 L40 68'));
-assert(!playerJs.includes('buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, reverse: true'));
-assert(!playerJs.includes('buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, reverse: true'));
-assert(/\.main-action-panel \.branch-pair-overlay \{[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(playerJs.includes('function resolveContextualRulePair(pairName)'));
 assert(playerJs.includes('if (canFactorProductOfInverses())') && playerJs.includes('if (canDistributeInverseOverProduct())'));
 assert(playerJs.includes('if (canEliminateDoubleInverse())') && playerJs.includes('return canInsertDoubleInverse()'));
@@ -219,7 +193,6 @@ assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
-assert(playerHtml.includes('.main-action-panel .branch-rule-symbol-2') && playerHtml.includes('.main-action-panel .direct-commute-icon'));
 assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V200'));
 assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 200 H600'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
@@ -232,7 +205,7 @@ assert(playerHtml.includes('class="controls-grid-lines builder-toolbar-divider" 
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The workspace controls share the lower palette");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
 assert(/button\.contextual-rule-button,[\s\S]*?button\.contextual-commute-button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml));
-assert(/\.main-action-panel \.intent-category-actions > button\.contextual-rule-button \{[\s\S]*?display: grid;[\s\S]*?padding: 0;/.test(playerHtml));
+assert(/\.main-action-panel \.intent-category-actions > button\.contextual-rule-button,\s*\.main-action-panel \.intent-category-actions > button\.contextual-commute-button \{[\s\S]*?display: grid;[\s\S]*?padding: 0;/.test(playerHtml));
 assert(/src="exploded-algebra-tool\.js\?v=\d{8}-[a-z0-9-]+"/.test(playerHtml));
 assert(!playerJs.includes('function cycleQuickSetting(setting)'));
 assert(playerJs.includes('SETTINGS.operationStyle = "bare";') && playerJs.includes('SETTINGS.operationSize = "100";'), "The default appearance must be fixed");

@@ -639,19 +639,18 @@ Promise.resolve().then(() => {
             </button>`;
         }
 
-        const DIRECT_BRANCH_RULE_BUTTONS = [
-            { tool: "distributeLeftToRight", label: "Distribute left" },
-            { tool: "factorLeft", label: "Factor left" },
-            { tool: "factorRight", label: "Factor right" },
-            { tool: "distributeRightToLeft", label: "Distribute right" },
-            { tool: "distributeInverseOverProduct", label: "Separate inverse" },
-            { tool: "factorProductOfInverses", label: "Combine inverses" }
-        ];
+        const BRANCH_RULE_ICON_PATH = "M3 12 H7 C12 12 12 6 17 6 H21 M7 12 C12 12 12 18 17 18 H21";
+        const COMMUTE_RULE_ICON_PATH = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 
-        function buildIdentityRuleIconHtml(operator, identity, orientation) {
-            return `<span class="direct-rule-icon identity-rule-icon-${orientation}" aria-hidden="true">
-                <span>${operator}</span><span>${identity}</span>
-            </span>`;
+        function buildRuleIconCells(operation, actionHtml) {
+            return `<span class="direct-rule-icon rule-icon-cell" aria-hidden="true">${operation}</span>
+                <span class="direct-rule-icon rule-icon-cell" aria-hidden="true">${actionHtml}</span>`;
+        }
+
+        function buildRuleActionIconHtml(path, rotation) {
+            return `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="${path}" transform="rotate(${rotation} 12 12)"/>
+            </svg>`;
         }
 
         function buildDoubleInverseRuleIconHtml() {
@@ -663,28 +662,13 @@ Promise.resolve().then(() => {
             </span>`;
         }
 
-        function buildBranchRuleSymbolHtml(symbol, count) {
-            const symbols = Array.from({ length: count }, () => `<span>${symbol}</span>`).join("");
-            return `<span class="branch-rule-symbol branch-rule-symbol-${count}" aria-hidden="true">${symbols}</span>`;
-        }
-
-        function buildDirectCommuteIconHtml(operation) {
-            const arrows = operation === "·"
-                ? `<path d="M22 29 H78 M68 19 L78 29 L68 39"/>
-                    <path d="M78 71 H22 M32 61 L22 71 L32 81"/>`
-                : `<path d="M70 78 V22 M60 32 L70 22 L80 32"/>
-                    <path d="M30 22 V78 M20 68 L30 78 L40 68"/>`;
-            return `<svg class="direct-commute-icon" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-                    ${arrows}
-                    <text x="50" y="50">${operation}</text>
-                </svg>`;
-        }
-
         function buildContextualCommuteButtonHtml(toolName) {
             const addition = toolName === "commuteTerms";
             const label = addition ? "Commute addition" : "Commute multiplication";
-            return `<button class="intent-category-button contextual-commute-button" data-contextual-commute="${toolName}" aria-label="${label}" title="${label}">
-                ${buildDirectCommuteIconHtml(addition ? "+" : "·")}
+            const orientation = addition ? "vertical" : "horizontal";
+            const arrows = buildRuleActionIconHtml(COMMUTE_RULE_ICON_PATH, addition ? 90 : 0);
+            return `<button class="intent-category-button contextual-commute-button contextual-rule-button-${orientation}" data-contextual-commute="${toolName}" aria-label="${label}" title="${label}">
+                ${buildRuleIconCells(addition ? "+" : "·", arrows)}
             </button>`;
         }
 
@@ -715,38 +699,9 @@ Promise.resolve().then(() => {
             </button>`;
         }
 
-        function getDirectRuleByTool(rules, toolName, variant = "") {
-            return rules.find(rule => rule.tool === toolName && (!variant || rule.variant === variant));
-        }
-
-        function buildBranchPairOverlayHtml(pairName) {
-            if (pairName === "distribute-left") {
-                return `<svg class="branch-pair-overlay" data-branch-pair="left" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path d="M200 50 H250 C300 50 300 25 350 25 H400 M200 50 H250 C300 50 300 75 350 75 H400"/>
-                </svg>`;
-            }
-            if (pairName === "distribute-right") {
-                return `<svg class="branch-pair-overlay" data-branch-pair="right" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path d="M200 25 H250 C300 25 300 50 350 50 H400 M200 75 H250 C300 75 300 50 350 50 H400"/>
-                </svg>`;
-            }
-            return `<svg class="branch-pair-overlay" data-branch-pair="inverse" viewBox="0 0 100 600" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path d="M50 200 V250 C50 300 28 300 28 350 V400 M50 200 V250 C50 300 72 300 72 350 V400"/>
-            </svg>`;
-        }
-
-        function buildDirectBranchRulePairHtml(pairName, orientation, firstTool, secondTool, options = {}) {
-            const firstRule = getDirectRuleByTool(DIRECT_BRANCH_RULE_BUTTONS, firstTool);
-            const secondRule = getDirectRuleByTool(DIRECT_BRANCH_RULE_BUTTONS, secondTool);
-            const label = options.label || `${firstRule.label} or ${secondRule.label}`;
-            const first = buildBranchRuleSymbolHtml(options.symbol || "·", options.firstSymbolCount || 1);
-            const second = buildBranchRuleSymbolHtml(options.symbol || "·", options.secondSymbolCount || 2);
-            const buttonHtml = buildContextualRuleButtonHtml(pairName, orientation, label, `
-                <span class="contextual-rule-side contextual-rule-side-first">${first}</span>
-                <span class="contextual-rule-side contextual-rule-side-second">${second}</span>
-            `);
-            const branchOverlay = options.branch ? buildBranchPairOverlayHtml(pairName) : "";
-            return `${buttonHtml}${branchOverlay}`;
+        function buildDirectBranchRulePairHtml(pairName, orientation, label, operation, rotation) {
+            const branch = buildRuleActionIconHtml(BRANCH_RULE_ICON_PATH, rotation);
+            return buildContextualRuleButtonHtml(pairName, orientation, label, buildRuleIconCells(operation, branch));
         }
 
         function buildIntentCategoryMenuHtml() {
@@ -754,13 +709,13 @@ Promise.resolve().then(() => {
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
-                        ${buildContextualRuleButtonHtml("additive-identity", "single", "Introduce or remove an additive identity", buildIdentityRuleIconHtml("+", "0", "vertical"))}
+                        ${buildContextualRuleButtonHtml("additive-identity", "vertical", "Introduce or remove an additive identity", buildRuleIconCells("+", "0"))}
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
+                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "Combine or separate inverses", "÷", 90)}
                         ${buildContextualRuleButtonHtml("double-inverse", "single", "Introduce or cancel a double inverse", buildDoubleInverseRuleIconHtml())}
-                        ${buildContextualRuleButtonHtml("multiplicative-identity", "single", "Introduce or remove a multiplicative identity", buildIdentityRuleIconHtml("·", "1", "horizontal"))}
-                        ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
-                        ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
+                        ${buildContextualRuleButtonHtml("multiplicative-identity", "horizontal", "Introduce or remove a multiplicative identity", buildRuleIconCells("·", "1"))}
+                        ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "Factor or distribute on the left", "·", 0)}
+                        ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "Distribute or factor on the right", "·", 180)}
                         ${buildContextualManualRewriteButtonHtml()}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>

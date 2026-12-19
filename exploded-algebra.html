@@ -2800,13 +2800,10 @@
         .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 3; }
         .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }
         .main-action-panel [data-contextual-rule-pair="multiplicative-identity"] { grid-column: 3 / span 2; grid-row: 2; }
-        .main-action-panel [data-contextual-rule-pair="inverse"],
-        .main-action-panel [data-branch-pair="inverse"] { grid-column: 5; grid-row: 1 / span 2; }
+        .main-action-panel [data-contextual-rule-pair="inverse"] { grid-column: 5; grid-row: 1 / span 2; }
         .main-action-panel [data-contextual-rule-pair="double-inverse"] { grid-column: 6; grid-row: 1 / span 2; }
-        .main-action-panel [data-contextual-rule-pair="distribute-left"],
-        .main-action-panel [data-branch-pair="left"] { grid-column: 1 / span 2; grid-row: 3; }
-        .main-action-panel [data-contextual-rule-pair="distribute-right"],
-        .main-action-panel [data-branch-pair="right"] { grid-column: 3 / span 2; grid-row: 3; }
+        .main-action-panel [data-contextual-rule-pair="distribute-left"] { grid-column: 1 / span 2; grid-row: 3; }
+        .main-action-panel [data-contextual-rule-pair="distribute-right"] { grid-column: 3 / span 2; grid-row: 3; }
         .main-action-panel .intent-category-actions > button {
             position: relative;
             z-index: 1;
@@ -2834,22 +2831,6 @@
             z-index: 4;
             outline: 2px solid #315f9f;
             outline-offset: -3px;
-        }
-        .main-action-panel .branch-pair-overlay {
-            z-index: 2;
-            align-self: stretch;
-            justify-self: stretch;
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-            color: #252525;
-            pointer-events: none;
-        }
-        .main-action-panel .branch-pair-overlay path {
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 2.6;
-            vector-effect: non-scaling-stroke;
         }
         .main-action-panel .post-selection-grid-overlay {
             z-index: 5;
@@ -2893,17 +2874,12 @@
 
 
         .main-action-panel .direct-rule-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.12em;
             font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
             font-size: clamp(12px, calc(var(--main-key-size) * 0.48), 28px);
             font-weight: 700;
             line-height: 1;
             white-space: nowrap;
         }
-        .main-action-panel .identity-rule-icon-vertical { flex-direction: column; }
         .main-action-panel .rule-icon-fraction {
             display: inline-grid;
             justify-items: center;
@@ -2921,7 +2897,8 @@
             font-size: 0.82em;
         }
         .main-action-panel .rule-icon-blank { height: 0.42em; }
-        .main-action-panel .intent-category-actions > button.contextual-rule-button {
+        .main-action-panel .intent-category-actions > button.contextual-rule-button,
+        .main-action-panel .intent-category-actions > button.contextual-commute-button {
             display: grid;
             gap: 0;
             padding: 0;
@@ -2935,79 +2912,23 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
             grid-template-rows: minmax(0, 1fr);
         }
-        .main-action-panel [data-contextual-rule-pair="inverse"] .contextual-rule-side-first .branch-rule-symbol {
-            transform: translateY(-16.6667%);
-        }
-        .main-action-panel [data-contextual-rule-pair="inverse"] .contextual-rule-side-second .branch-rule-symbol {
-            transform: translateY(16.6667%);
-        }
-        .main-action-panel [data-contextual-rule-pair="distribute-left"] .contextual-rule-side-first .branch-rule-symbol,
-        .main-action-panel [data-contextual-rule-pair="distribute-right"] .contextual-rule-side-first .branch-rule-symbol {
-            transform: translateX(-16.6667%);
-        }
-        .main-action-panel [data-contextual-rule-pair="distribute-left"] .contextual-rule-side-second .branch-rule-symbol,
-        .main-action-panel [data-contextual-rule-pair="distribute-right"] .contextual-rule-side-second .branch-rule-symbol {
-            transform: translateX(16.6667%);
-        }
-        .main-action-panel .contextual-rule-side {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        .main-action-panel .rule-icon-cell {
+            display: grid;
+            place-items: center;
             width: 100%;
             height: 100%;
             min-width: 0;
             min-height: 0;
-            overflow: hidden;
             pointer-events: none;
         }
-        .main-action-panel .contextual-commute-button .direct-commute-icon {
-            position: absolute;
-            inset: 0;
-        }
-        .main-action-panel .branch-rule-symbol {
-            display: grid;
-            width: 100%;
-            height: 100%;
-            align-items: center;
-            justify-items: center;
-            color: currentColor;
-            font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
-            font-size: clamp(22px, calc(var(--main-key-size) * 0.58), 40px);
-            font-weight: 700;
-            line-height: 1;
-        }
-        .main-action-panel .branch-rule-symbol-2 {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            font-size: clamp(18px, calc(var(--main-key-size) * 0.42), 30px);
-        }
-        .main-action-panel [data-contextual-rule-pair="distribute-left"] .branch-rule-symbol-2,
-        .main-action-panel [data-contextual-rule-pair="distribute-right"] .branch-rule-symbol-2 {
-            grid-template-columns: minmax(0, 1fr);
-            grid-template-rows: repeat(2, minmax(0, 1fr));
-        }
-        .main-action-panel .direct-commute-icon {
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-        }
-        .main-action-panel .direct-commute-icon text {
-            fill: currentColor;
-            font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
-            font-size: 25px;
-            font-weight: 700;
-            text-anchor: middle;
-        }
-        .main-action-panel .direct-commute-icon > path {
+        .main-action-panel .rule-action-icon {
+            width: min(65%, 2.35rem);
+            height: min(65%, 2.35rem);
             fill: none;
             stroke: currentColor;
-            stroke-width: 4;
+            stroke-width: 1.9;
             stroke-linecap: round;
             stroke-linejoin: round;
-        }
-        .main-action-panel .direct-commute-icon text {
-            font-size: 34px;
-            dominant-baseline: middle;
         }
         .main-action-panel .contextual-manual-rewrite-button {
             display: flex;
@@ -4301,7 +4222,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T10:24:18-05:00">12/19/26, 10:24 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T10:33:12-05:00">12/19/26, 10:33 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4443,7 +4364,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-simple-rule-icons"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-operation-action-icons"></script>
 
 </body>
 </html>

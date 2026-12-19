@@ -198,6 +198,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertCells('[data-contextual-manual-rewrite]', 3, 5, 1, 2);
         await assertCells('#workspaceUtilityMenu', 1, 7);
         await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 2, 7, 2);
+        for (const [selector, row, column, vertical] of [
+            ['[data-contextual-commute="commuteTerms"]', 1, 1, true],
+            ['[data-contextual-rule-pair="additive-identity"]', 1, 2, true],
+            ['[data-contextual-commute="commuteFactors"]', 1, 3, false],
+            ['[data-contextual-rule-pair="multiplicative-identity"]', 2, 3, false],
+            ['[data-contextual-rule-pair="inverse"]', 1, 5, true],
+            ['[data-contextual-rule-pair="distribute-left"]', 3, 1, false],
+            ['[data-contextual-rule-pair="distribute-right"]', 3, 3, false]
+        ]) {
+            await assertCells(`${selector} > .rule-icon-cell:first-child`, row, column);
+            await assertCells(`${selector} > .rule-icon-cell:last-child`, row + Number(vertical), column + Number(!vertical));
+        }
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
         }
