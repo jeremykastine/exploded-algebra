@@ -18,7 +18,8 @@ expression. Remaining cards sit between the working expression and the goal.
 At completion, the final expression and the goal are side by side. Pan left
 or right to explore the row. A quick swipe coasts to a stop. Touch or click
 the workspace to interrupt it. Playback opens with the working expression in
-the upper-left corner, and Reset View returns it there.
+the upper-left corner. Choosing any preset under Zoom returns it there at
+the selected scale.
 
 Each rewrite card shows the exploded expression before the rewrite, a down
 arrow, and the exploded result. The card immediately right of the working
@@ -130,12 +131,12 @@ Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 
-Exploded expressions and rewrite cards pan and zoom together. The palette
-starts at the lower right and can be resized from either
-top corner. Its bottom row contains Zoom In, Zoom Out, Reset View, Undo,
-and the menu for run and file actions. The rows above contain contextual
-actions or the Expression Builder. Before selection,
-actions remain visible but inactive.
+Exploded expressions and rewrite cards pan and zoom together. Pinch on a
+touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
+menu's Zoom presets set the scale and reset the pan. The palette starts at
+the lower right and can be resized from either top corner. Its bottom row
+contains the distributive rules, Undo, and the workspace menu. Before
+selection, the contextual actions remain visible but inactive.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
 the selection. Tap inside the selection or outside the expression to clear it.

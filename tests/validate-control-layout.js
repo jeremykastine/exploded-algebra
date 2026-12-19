@@ -36,11 +36,13 @@ assert(!playerJs.includes("ASSISTANCE_MODES.unguided"), "The player must offer o
 assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MODES.low"), "The removed low/final-only behavior must not remain");
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
-const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<\/div>/)[1];
-for (const label of ["Reset", "Free Play / New Expression", "Playback…", "Share / Download Moves…", "Exploded Operation Spacing…"]) {
+const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
+for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Playback…", "Share / Download Moves…", "Exploded Operation Spacing…"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
-assert.equal((workspaceMenu.match(/role="menuitem"/g) || []).length, 5);
+assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomPreset" data-zoom="([^"]+)" role="menuitem">(\d+)%/g),
+    match => [Number(match[1]), Number(match[2])]), [[0.5, 50], [0.75, 75], [1, 100], [1.5, 150], [2, 200]]);
+assert(!/data-workspace-action="(?:zoomIn|zoomOut|resetZoom)"/.test(playerHtml));
 assert(!playerHtml.includes('id="restartProblemDialog"') && !playerHtml.includes('id="settingsPanel"'));
 assert(!playerHtml.includes('id="exerciseCompletionPanel"') && !playerHtml.includes('id="modeChoiceBackdrop"'));
 assert(playerJs.includes('startLoadedLevel(assistanceModeFromQueryString());'));
@@ -106,29 +108,25 @@ assert(!playerJs.includes('CHILD_ALIGNMENT_STORAGE_KEY'));
 assert(!/data-workspace-setting="bar-(shape|shading)"/.test(playerHtml), "Bar appearance must use the renderer defaults");
 assert(!/left-handed|handedness-toggle|handedness-choice/i.test(playerHtml) && !playerJs.includes("setLeftHandedLayout"), "The obsolete left-handed layout must be fully removed");
 assert(!playerJs.includes("function openSettingsPanel()"), "The removed Settings screen must not have an opener");
-for (const [selector, column] of [["zoomIn", "1 / span 2"], ["zoomOut", "3 / span 2"], ["resetZoom", "5 / span 2"], ["undoExpression", "7 / span 2"]]) {
-    assert(playerHtml.includes(`.bottom-controls-panel .workspace-toolbar [data-workspace-action="${selector}"] { grid-column: ${column}; grid-row: 1 !important; }`));
-}
+assert(playerHtml.includes('.bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 1; grid-row: 1 !important; }'));
 const workspaceToolbar = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)<div id="workspaceUtilityMenu"/)[1];
-assert.deepEqual(Array.from(workspaceToolbar.matchAll(/<button[^>]*data-workspace-action="([^"]+)"/g), match => match[1]),
-    ["zoomIn", "zoomOut", "resetZoom", "undoExpression"]);
-assert.equal((workspaceToolbar.match(/<button\b/g) || []).length, 4, "The toolbar must retain four view and editing controls before the menu");
-assert(/\.palette-content > \.quadrant-tools \{[\s\S]*?grid-row: -2 \/ -1 !important;[\s\S]*?display: grid !important;/.test(playerHtml), "The workspace toolbar occupies the last row in both control layouts");
+assert.deepEqual(Array.from(workspaceToolbar.matchAll(/<button[^>]*data-workspace-action="([^"]+)"/g), match => match[1]), ["undoExpression"]);
+assert(/\.palette-content > \.quadrant-tools \{\s*grid-column: 5 \/ -1 !important;\s*grid-row: -2 \/ -1 !important;/.test(playerHtml), "Undo and the menu occupy the last two cells");
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
     "Every Expression Builder refresh must update the live conventional workspace line"
 );
 assert(!playerHtml.includes("cancel-selection-button") && !playerJs.includes("data-cancel-selection"), "The action grid must not include a Cancel Selection button");
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 2; grid-row: 1 / span 2; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 4 / span 2; grid-row: 2; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1; grid-row: 1 / span 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1 / span 2; grid-row: 2; }'));
 const expectedContextualButtonPositions = [
-    ["additive-identity", "reverse-pair", "additive-identity", "3", "1 / span 2"],
-    ["multiplicative-identity", "reverse-pair", "multiplicative-identity", "6 / span 2", "2"],
-    ["distribute-left", "branch-pair", "left", "4 / span 2", "1"],
-    ["distribute-right", "branch-pair", "right", "6 / span 2", "1"],
-    ["inverse", "branch-pair", "inverse", "8", "1 / span 2"],
-    ["double-inverse", "reverse-pair", "double-inverse", "9", "1 / span 2"]
+    ["additive-identity", "reverse-pair", "additive-identity", "2", "1"],
+    ["multiplicative-identity", "reverse-pair", "multiplicative-identity", "3 / span 2", "2"],
+    ["distribute-left", "branch-pair", "left", "1 / span 2", "3"],
+    ["distribute-right", "branch-pair", "right", "3 / span 2", "3"],
+    ["inverse", "branch-pair", "inverse", "5", "1 / span 2"],
+    ["double-inverse", "reverse-pair", "double-inverse", "6", "1 / span 2"]
 ];
 expectedContextualButtonPositions.forEach(([pair, overlay, overlayName, column, row]) => {
     assert(
@@ -231,16 +229,16 @@ assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes(
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
 assert(playerHtml.includes('.main-action-panel .branch-rule-symbol-2') && playerHtml.includes('.main-action-panel .direct-commute-icon'));
-assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V200'));
-assert(playerJs.includes('M200 0 V200') && playerJs.includes('M300 100 H700'));
+assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V100'));
+assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 200 H400'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
 assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-overlay"'), "The permanent workspace row must draw the same continuous grid treatment as the action rows");
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
-assert(playerHtml.includes('d="M0 0 H900"') && playerHtml.includes('d="M100 0 V400 M200 0 V400'), "Only the toolbar draws the boundary between the two portions of the grid");
-assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The shared toolbar must fill the same six columns as the lower palette");
-assert(/\.palette-content \{[\s\S]*?grid-template-columns: repeat\(9, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*?gap: 0;/.test(playerHtml), "The tool palette must use three gapless shared grid tracks");
+assert(playerHtml.includes('d="M0 0 H200 M100 0 V100"') && playerHtml.includes('M0 400 H400'), "The workspace and keypad dividers share the bottom row boundary");
+assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The workspace controls share the lower palette");
+assert(/\.palette-content \{[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*?gap: 0;/.test(playerHtml), "The tool palette must use three gapless shared grid tracks");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
 assert(/button\.contextual-rule-button,[\s\S]*?button\.contextual-commute-button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml));
 assert(/\.main-action-panel \.intent-category-actions > button\.contextual-rule-button \{[\s\S]*?display: grid;[\s\S]*?padding: 0;/.test(playerHtml));
@@ -265,8 +263,8 @@ assert(playerJs.includes("function applyResponsivePaletteSize(panel, content)"))
 assert(playerJs.includes('const availableWidth = Math.max(1, content.clientWidth || plannedWidth - handleAllowance);'));
 assert(playerJs.includes('const availableHeight = Math.max(1, content.clientHeight || plannedHeight - handleAllowance);'),
     'Button sizing uses the full palette height');
-assert(playerJs.includes("const columns = builderActive ? 6 : 9;"));
-assert(playerJs.includes("const rows = builderActive ? 5 : 3;"));
+assert(playerJs.includes("const columns = 6;"));
+assert(playerJs.includes('const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;'));
 assert(playerJs.includes("Math.min(widthLimit, heightLimit)"));
 assert(!playerJs.includes("mainButtonSize"));
 assert(!playerHtml.includes("Button size"));

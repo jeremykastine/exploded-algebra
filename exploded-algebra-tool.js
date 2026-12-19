@@ -704,8 +704,8 @@ Promise.resolve().then(() => {
         }
 
         function buildPostSelectionGridOverlayHtml() {
-            return `<svg class="post-selection-grid-overlay" viewBox="0 0 900 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 0 V200 M200 0 V200 M300 0 V200 M500 0 V200 M700 0 V200 M800 0 V200 M300 100 H700"/>
+            return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path class="post-selection-grid-lines" d="M100 0 V100 M200 0 V300 M400 0 V300 M500 0 V200 M0 100 H400 M0 200 H400"/>
             </svg>`;
         }
 
@@ -779,15 +779,15 @@ Promise.resolve().then(() => {
             return `<div class="panel-menu-title">Choose an action</div>
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
-                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
-                        ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
-                        ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
+                        ${buildContextualCommuteButtonHtml("commuteFactors")}
                         ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
                         ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
-                        ${buildContextualCommuteButtonHtml("commuteFactors")}
+                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity", "horizontal")}
+                        ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
+                        ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -1333,6 +1333,8 @@ Promise.resolve().then(() => {
         const workspaceUtilityMenu = document.getElementById("workspaceUtilityMenu");
         const workspaceUtilityMenuToggle = document.getElementById("workspaceUtilityMenuToggle");
         const workspaceUtilityMenuItems = document.getElementById("workspaceUtilityMenuItems");
+        const workspaceZoomMenuToggle = document.getElementById("workspaceZoomMenuToggle");
+        const workspaceZoomMenuOptions = document.getElementById("workspaceZoomMenuOptions");
         const notationSpacingDialog = document.getElementById("notationSpacingDialog");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
         const openExerciseDialog = document.getElementById("openExerciseDialog");
@@ -1438,9 +1440,8 @@ Promise.resolve().then(() => {
             if (!panel || !content) {
                 return null;
             }
-            const builderActive = document.body.classList.contains("expression-builder-active");
-            const columns = builderActive ? 6 : 9;
-            const rows = builderActive ? 5 : 3;
+            const columns = 6;
+            const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             const handleAllowance = rootFontSize * (coarsePointer ? 1.5 : 1.05);
@@ -4906,7 +4907,17 @@ Promise.resolve().then(() => {
             workspaceUtilityMenuItems.classList.toggle("hidden", !shouldOpen);
             workspaceUtilityMenuToggle.setAttribute("aria-expanded", String(shouldOpen));
             workspaceUtilityMenuToggle.setAttribute("aria-label", shouldOpen ? "Close workspace menu" : "Open workspace menu");
-            if (shouldOpen) positionWorkspaceUtilityMenu();
+            if (shouldOpen) {
+                positionWorkspaceUtilityMenu();
+            } else {
+                setWorkspaceZoomMenuOpen(false);
+            }
+        }
+
+        function setWorkspaceZoomMenuOpen(open) {
+            workspaceZoomMenuToggle.setAttribute("aria-expanded", String(open));
+            workspaceZoomMenuOptions.hidden = !open;
+            if (!workspaceUtilityMenuItems.classList.contains("hidden")) positionWorkspaceUtilityMenu();
         }
 
         function positionWorkspaceUtilityMenu() {
@@ -4968,18 +4979,6 @@ Promise.resolve().then(() => {
                     if (!button || button.disabled) {
                         return;
                     }
-                    if (button.dataset.workspaceAction === "zoomIn") {
-                        zoomWorkspaceIn();
-                        return;
-                    }
-                    if (button.dataset.workspaceAction === "zoomOut") {
-                        zoomWorkspaceOut();
-                        return;
-                    }
-                    if (button.dataset.workspaceAction === "resetZoom") {
-                        resetWorkspaceZoom();
-                        return;
-                    }
                     if (button.dataset.workspaceAction === "undoExpression") {
                         const builder = uiState.expressionBuilder;
                         if (uiState.stage === "builder" && builder) {
@@ -4997,7 +4996,7 @@ Promise.resolve().then(() => {
                         const open = workspaceUtilityMenuToggle.getAttribute("aria-expanded") !== "true";
                         setWorkspaceUtilityMenuOpen(open);
                         if (open) {
-                            const firstItem = workspaceUtilityMenuItems.querySelector('button:not([hidden]):not([disabled])');
+                            const firstItem = workspaceUtilityMenuItems.querySelector(':scope > button:not([hidden]):not([disabled])');
                             if (firstItem) firstItem.focus();
                         }
                         event.stopPropagation();
@@ -5007,8 +5006,16 @@ Promise.resolve().then(() => {
                     if (!button || button.disabled) {
                         return;
                     }
+                    if (button === workspaceZoomMenuToggle) {
+                        setWorkspaceZoomMenuOpen(workspaceZoomMenuOptions.hidden);
+                        event.stopPropagation();
+                        return;
+                    }
                     setWorkspaceUtilityMenuOpen(false);
-                    if (button.dataset.workspaceAction === "resetRun") {
+                    if (button.dataset.workspaceAction === "zoomPreset") {
+                        setWorkspaceZoomPreset(Number(button.dataset.zoom));
+                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
+                    } else if (button.dataset.workspaceAction === "resetRun") {
                         resetCurrentRun();
                         workspaceUtilityMenuToggle.focus();
                     } else if (button.dataset.workspaceAction === "newExpression") {
@@ -5039,8 +5046,13 @@ Promise.resolve().then(() => {
                 });
                 document.addEventListener("keydown", event => {
                     if (event.key === "Escape" && workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") {
-                        setWorkspaceUtilityMenuOpen(false);
-                        workspaceUtilityMenuToggle.focus();
+                        if (workspaceZoomMenuOptions.hidden) {
+                            setWorkspaceUtilityMenuOpen(false);
+                            workspaceUtilityMenuToggle.focus();
+                        } else {
+                            setWorkspaceZoomMenuOpen(false);
+                            workspaceZoomMenuToggle.focus();
+                        }
                         event.preventDefault();
                     }
                 });
@@ -5419,59 +5431,11 @@ ctx.font = SETTINGS.textFont;
             applyWorkspaceContentTransform();
         }
 
-        function setWorkspaceZoom(nextZoom) {
-            stopWorkspaceMomentum();
-            const boundedZoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX, nextZoom));
-            if (Math.abs(boundedZoom - workspaceZoom) < 0.001) {
-                return false;
-            }
-
-            const { left, top } = expressionRoot ? getWorkspaceContentBounds() : { left: 0, top: 0 };
-            const anchorPadding = 8;
-            const exploringPlayback = workspaceHomeLeft !== null && workspaceViewManuallyPanned;
-            const anchorX = exploringPlayback ? (svgContainer.clientWidth / 2 - workspacePanX) / workspaceZoom
-                : (workspaceHomeLeft ?? left) - anchorPadding;
-            const anchorY = exploringPlayback ? (svgContainer.clientHeight / 2 - workspacePanY) / workspaceZoom : top - anchorPadding;
-            const zoomDelta = workspaceZoom - boundedZoom;
-            const panX = workspacePanX + anchorX * zoomDelta;
-            const panY = workspacePanY + anchorY * zoomDelta;
-
-            workspaceZoom = boundedZoom;
-            if (expressionRoot) {
-                drawExpression();
-            } else {
-                applyWorkspaceZoomSizing();
-            }
-            setWorkspacePan(panX, panY);
-            return true;
-        }
-
-        function zoomWorkspaceIn() {
-            return setWorkspaceZoom(workspaceZoom * WORKSPACE_ZOOM_STEP);
-        }
-
-        function zoomWorkspaceOut() {
-            return setWorkspaceZoom(workspaceZoom / WORKSPACE_ZOOM_STEP);
-        }
-
-        function resetWorkspaceZoom() {
-            stopWorkspaceMomentum();
-            const defaultPan = getDefaultWorkspacePan();
-            const viewChanged = Math.abs(workspaceZoom - 1) >= 0.001
-                || Math.abs(workspacePanX - defaultPan.x) >= 0.5
-                || Math.abs(workspacePanY - defaultPan.y) >= 0.5;
+        function setWorkspaceZoomPreset(zoom) {
+            workspaceZoom = zoom;
             workspaceViewManuallyPanned = false;
-            if (!viewChanged) {
-                return false;
-            }
-            workspaceZoom = 1;
-            if (expressionRoot) {
-                drawExpression();
-            } else {
-                applyWorkspaceZoomSizing();
-            }
+            applyWorkspaceZoomSizing();
             resetWorkspacePanToDefault();
-            return true;
         }
 
         function captureWorkspaceView() {
@@ -13354,6 +13318,30 @@ function renderToolArea() {
         function cancelWorkspacePointer(event) {
             if (workspacePointers.has(event.pointerId)) removeWorkspacePointer(event);
         }
+
+        function handleWorkspaceWheel(event) {
+            if (!currentExpressionRoot || !event.deltaY) return;
+            event.preventDefault();
+            if (workspacePointers.size > 0) return;
+            stopWorkspaceMomentum();
+
+            const pixelsPerUnit = event.deltaMode === 1 ? 16
+                : event.deltaMode === 2 ? svgContainer.clientHeight : 1;
+            const requestedZoom = workspaceZoom * WORKSPACE_ZOOM_STEP ** (-event.deltaY * pixelsPerUnit / 100);
+            const zoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX, requestedZoom));
+            if (zoom === workspaceZoom) return;
+
+            const bounds = svgContainer.getBoundingClientRect();
+            const x = event.clientX - bounds.left;
+            const y = event.clientY - bounds.top;
+            const ratio = zoom / workspaceZoom;
+            workspaceZoom = zoom;
+            workspaceViewManuallyPanned = true;
+            applyWorkspaceZoomSizing();
+            setWorkspacePan(x - (x - workspacePanX) * ratio, y - (y - workspacePanY) * ratio);
+        }
+
+        svgContainer.addEventListener("wheel", handleWorkspaceWheel, { passive: false });
 
         svgContainer.addEventListener("pointerdown", event => {
             if (!currentExpressionRoot || (event.target !== svgContainer && !workspaceSvg.contains(event.target))) {

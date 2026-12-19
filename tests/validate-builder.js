@@ -38,7 +38,7 @@ assert(playerHtml.includes('[data-builder-action="digit"][data-value="0"] { grid
 assert(playerHtml.includes('[data-builder-action="digit"][data-value="7"] { grid-column: 3; grid-row: 1; }') && playerHtml.includes('[data-builder-action="digit"][data-value="9"] { grid-column: 5; grid-row: 1; }'), "The number pad must occupy columns three through five");
 assert(playerHtml.includes('M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500'), "The Builder grid overlay must leave the tall controls and the wide zero key undivided");
 assert(/button\.builder-submit-button,\s*\.builder-keypad-panel \.builder-action-row button\.builder-next-submit-button \{\s*grid-column: 1;\s*grid-row: 1 \/ span 4;/.test(playerHtml), "Enter must occupy all four Builder rows on the left");
-assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('data-workspace-action="resetZoom"'), "The Builder must use the permanent workspace view controls");
+assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('id="workspaceZoomMenuToggle"'), "The Builder must use the permanent workspace Zoom menu");
 assert(playerHtml.includes('grid-template-rows: repeat(4, var(--main-key-size));'), "The Builder keypad must contain exactly four button rows without empty rows above");
 assert(/\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml), "The Builder keypad must inherit the floating palette's entire six-by-four grid");
 assert(!playerHtml.includes('left-handed') && !playerHtml.includes('handedness'), "Expression Builder must not retain an obsolete left-handed variant");

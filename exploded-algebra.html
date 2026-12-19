@@ -2630,9 +2630,6 @@
             background: #fff;
             pointer-events: auto;
         }
-        .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 2; grid-row: 3; }
-        .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 3; grid-row: 3; }
-        .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 4; grid-row: 3; }
         .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5; grid-row: 2; }
 
 
@@ -2794,25 +2791,25 @@
         }
         .main-action-panel .intent-category-actions {
             display: grid;
-            grid-template-columns: repeat(9, minmax(0, 1fr));
-            grid-template-rows: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
             grid-auto-flow: row;
         }
-        .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 2; grid-row: 1 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1; }
         .main-action-panel [data-contextual-rule-pair="additive-identity"],
-        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 3; grid-row: 1 / span 2; }
-        .main-action-panel [data-contextual-rule-pair="distribute-left"],
-        .main-action-panel [data-branch-pair="left"] { grid-column: 4 / span 2; grid-row: 1; }
-        .main-action-panel [data-contextual-rule-pair="distribute-right"],
-        .main-action-panel [data-branch-pair="right"] { grid-column: 6 / span 2; grid-row: 1; }
-        .main-action-panel [data-contextual-rule-pair="inverse"],
-        .main-action-panel [data-branch-pair="inverse"] { grid-column: 8; grid-row: 1 / span 2; }
-        .main-action-panel [data-contextual-rule-pair="double-inverse"],
-        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 9; grid-row: 1 / span 2; }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 4 / span 2; grid-row: 2; }
+        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 2; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1 / span 2; grid-row: 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }
         .main-action-panel [data-contextual-rule-pair="multiplicative-identity"],
-        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 6 / span 2; grid-row: 2; }
+        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 3 / span 2; grid-row: 2; }
+        .main-action-panel [data-contextual-rule-pair="inverse"],
+        .main-action-panel [data-branch-pair="inverse"] { grid-column: 5; grid-row: 1 / span 2; }
+        .main-action-panel [data-contextual-rule-pair="double-inverse"],
+        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 6; grid-row: 1 / span 2; }
+        .main-action-panel [data-contextual-rule-pair="distribute-left"],
+        .main-action-panel [data-branch-pair="left"] { grid-column: 1 / span 2; grid-row: 3; }
+        .main-action-panel [data-contextual-rule-pair="distribute-right"],
+        .main-action-panel [data-branch-pair="right"] { grid-column: 3 / span 2; grid-row: 3; }
         .main-action-panel .intent-category-actions > button {
             position: relative;
             z-index: 1;
@@ -3632,10 +3629,6 @@
             min-width: 0;
             min-height: 0;
         }
-        .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1; grid-row: 1; }
-        .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 2; grid-row: 1; }
-        .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 3; grid-row: 1; }
-        .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 6; grid-row: 1; }
         .quadrant-menu .settings-button { grid-column: 6; grid-row: 4; }
         body.selection-active:not(.expression-builder-active) .quadrant-menu .settings-button { grid-column: 6; grid-row: 4; }
 
@@ -4040,7 +4033,7 @@
             z-index: 1;
             inset: var(--palette-handle-rail);
             display: grid;
-            grid-template-columns: repeat(9, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             grid-template-rows: repeat(3, minmax(0, 1fr));
             gap: 0;
             min-width: 0;
@@ -4053,7 +4046,6 @@
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
         }
         body.expression-builder-active .palette-content {
-            grid-template-columns: repeat(6, minmax(0, 1fr));
             grid-template-rows: repeat(5, minmax(0, 1fr));
         }
         .palette-content:has(.workspace-utility-menu-toggle[aria-expanded="true"]) {
@@ -4080,10 +4072,13 @@
             margin: 0;
         }
         .palette-content > .quadrant-tools {
+            grid-column: 5 / -1 !important;
             grid-row: -2 / -1 !important;
             display: grid !important;
         }
-        .palette-content > .main-action-panel,
+        .palette-content > .main-action-panel {
+            grid-row: 1 / -1 !important;
+        }
         .palette-content > .builder-keypad-panel {
             grid-row: 1 / -2 !important;
         }
@@ -4161,16 +4156,7 @@
             max-width: 82%;
             max-height: 82%;
         }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1 / span 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 3 / span 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 5 / span 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 7 / span 2; grid-row: 1 !important; }
-        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1; }
-        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 2; }
-        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 3 / span 2; }
-        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5; }
-        body:not(.expression-builder-active) .builder-toolbar-dividers,
-        body.expression-builder-active .action-toolbar-dividers { display: none; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 1; grid-row: 1 !important; }
         .main-action-panel.preselection-action-preview {
             opacity: 0.46;
             filter: grayscale(0.25);
@@ -4185,6 +4171,7 @@
         .workspace-utility-menu {
             position: relative;
             z-index: 10;
+            align-self: stretch;
             grid-column: -2 / -1;
             grid-row: 1;
         }
@@ -4221,7 +4208,7 @@
             top: calc(100% + 8px);
         }
         .workspace-utility-menu-items.hidden,
-        .workspace-utility-menu-items button[hidden] { display: none; }
+        .workspace-utility-menu-items [hidden] { display: none; }
         .workspace-toolbar .workspace-utility-menu-items button {
             height: auto;
             min-height: 2.75rem;
@@ -4238,6 +4225,12 @@
         .workspace-utility-menu-items button:not(:disabled):hover,
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
+        .workspace-toolbar .workspace-zoom-menu-options button { padding-left: 1.7rem; }
+        #workspaceZoomMenuToggle::after {
+            content: "▸";
+            float: right;
+        }
+        #workspaceZoomMenuToggle[aria-expanded="true"]::after { transform: rotate(90deg); }
         .workspace-dialog {
             width: min(23rem, calc(100% - 2rem));
             box-sizing: border-box;
@@ -4320,7 +4313,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T08:13:53-05:00">12/19/26, 8:13 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T09:53:17-05:00">12/19/26, 9:53 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4349,20 +4342,11 @@
                 </div>
                 <div id="builderCommandPanel" class="builder-command-panel"></div>
                 <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500"/>
+                    <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500 M0 400 H400"/>
                 </svg>
             </div>
                 <div class="quadrant-tools">
                     <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Expression workspace tools">
-                        <button type="button" data-workspace-action="zoomIn" aria-label="Zoom in">
-                            <svg viewBox="0.5 0.5 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21M10.5 7v7M7 10.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        </button>
-                        <button type="button" data-workspace-action="zoomOut" aria-label="Zoom out">
-                            <svg viewBox="0.5 0.5 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21M7 10.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        </button>
-                        <button type="button" data-workspace-action="resetZoom" aria-label="Reset view">
-                            <span class="workspace-toolbar-label" aria-hidden="true">Reset View</span>
-                        </button>
                         <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
                             <span class="workspace-toolbar-label" aria-hidden="true">Undo</span>
                         </button>
@@ -4371,6 +4355,14 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                             </button>
                             <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
+                                <button type="button" id="workspaceZoomMenuToggle" data-workspace-action="toggleZoomPresets" role="menuitem" aria-label="Zoom" aria-expanded="false" aria-controls="workspaceZoomMenuOptions">Zoom</button>
+                                <div id="workspaceZoomMenuOptions" class="workspace-zoom-menu-options" role="group" aria-label="Zoom presets" hidden>
+                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="0.5" role="menuitem">50%</button>
+                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="0.75" role="menuitem">75%</button>
+                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="1" role="menuitem">100%</button>
+                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="1.5" role="menuitem">150%</button>
+                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="2" role="menuitem">200%</button>
+                                </div>
                                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
                                 <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
                                 <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
@@ -4378,10 +4370,8 @@
                                 <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
                             </div>
                         </div>
-                        <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <path class="controls-grid-lines" d="M0 0 H900"/>
-                            <path class="controls-grid-lines action-toolbar-dividers" d="M200 0 V100 M400 0 V100 M600 0 V100 M800 0 V100"/>
-                            <path class="controls-grid-lines builder-toolbar-dividers" d="M150 0 V100 M300 0 V100 M600 0 V100 M750 0 V100"/>
+                        <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <path class="controls-grid-lines" d="M0 0 H200 M100 0 V100"/>
                         </svg>
                     </div>
                 </div>
@@ -4462,7 +4452,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-nine-column-toolbar"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-zoom-presets"></script>
 
 </body>
 </html>

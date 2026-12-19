@@ -21,6 +21,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             getChoices: getPrescribedNumericalRewriteChoices,
             performBuilderAction, activateTool, undoExpressionStep, getCurrentMoveHistory,
             getAnimation: () => uiState.distributionAnimation,
+            getZoom: () => workspaceZoom,
             getHighlightColors: () => uiState.previewColors,
             restart: () => loadLevel(currentLevelIndex, buildFirstEnabled),
             getModel: direction => makeDistributionAnimation(direction)
@@ -61,7 +62,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const originalExploded = workspace.locator('[data-workspace-exploded="original"]');
         const goalExploded = workspace.locator('[data-workspace-exploded="goal"]');
         const currentOutline = workspace.locator(':scope > rect[stroke="#444444"]');
-        const resetView = () => page.locator('[data-workspace-action=resetZoom]').click();
+        const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
+        const menu = page.locator('#workspaceUtilityMenuItems');
+        const chooseZoom = async percentage => {
+            await menuToggle.click();
+            await menu.getByRole('menuitem', { name: 'Zoom', exact: true }).click();
+            await menu.getByRole('menuitem', { name: percentage + '%', exact: true }).click();
+        };
+        const resetView = () => chooseZoom(100);
         assert.equal(await page.locator('dialog[open]').count(), 0);
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', '3', 'x']);
         assert.deepEqual(await originalExploded.locator('text').allTextContents(), ['2', '3', 'x']);
@@ -126,9 +134,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             close(box.x - initialBoxes[index].x, 40);
             close(box.y - initialBoxes[index].y, 25);
         });
-        await page.locator('[data-workspace-action=zoomIn]').click();
+        await page.mouse.move(500, 350);
+        await page.mouse.wheel(0, -100);
+        await page.waitForFunction(() => testEA.getZoom() > 1);
         (await cellBoxes()).forEach((box, index) => assert(box.width > initialBoxes[index].width));
-        await resetView();
+        await page.mouse.wheel(0, 100);
+        await page.waitForFunction(() => Math.abs(testEA.getZoom() - 1) < 0.001);
+        for (const percentage of [50, 75, 150, 200, 100]) {
+            await chooseZoom(percentage);
+            assert.equal(await page.evaluate(() => testEA.getZoom()), percentage / 100);
+            const current = await currentOutline.boundingBox();
+            close(current.width, exploded.width * percentage / 100);
+            close(current.x, exploded.x);
+            close(current.y, exploded.y);
+        }
 
         close((await currentOutline.boundingBox()).x, exploded.x);
         const touchSession = await page.context().newCDPSession(page);
@@ -146,8 +165,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         close((await currentOutline.boundingBox()).x, exploded.x);
         await touchSession.detach();
 
-        const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
-        const menu = page.locator('#workspaceUtilityMenuItems');
         await menuToggle.click();
         const menuBox = await menu.boundingBox();
         assert(menuBox.y + menuBox.height < (await menuToggle.boundingBox()).y, 'The menu opens above the bottom toolbar');
@@ -158,7 +175,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const palette = page.locator('#bottomControlsPanel');
         const content = await palette.locator('.palette-content').boundingBox();
         const rowHeight = (content.height - 2) / 3;
-        const columnWidth = (content.width - 2) / 9;
+        const columnWidth = (content.width - 2) / 6;
         const assertCells = async (selector, row, column, rows = 1, columns = 1) => {
             const box = await palette.locator(selector).boundingBox();
             close(box.x, content.x + 1 + (column - 1) * columnWidth);
@@ -166,20 +183,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             close(box.width, columns * columnWidth);
             close(box.height, rows * rowHeight);
         };
-        await assertCells('[data-contextual-manual-rewrite]', 1, 1, 2);
-        await assertCells('[data-contextual-commute="commuteTerms"]', 1, 2, 2);
-        await assertCells('[data-contextual-rule-pair="additive-identity"]', 1, 3, 2);
-        await assertCells('[data-contextual-rule-pair="distribute-left"]', 1, 4, 1, 2);
-        await assertCells('[data-contextual-rule-pair="distribute-right"]', 1, 6, 1, 2);
-        await assertCells('[data-contextual-commute="commuteFactors"]', 2, 4, 1, 2);
-        await assertCells('[data-contextual-rule-pair="multiplicative-identity"]', 2, 6, 1, 2);
-        await assertCells('[data-contextual-rule-pair="inverse"]', 1, 8, 2);
-        await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 9, 2);
-        await assertCells('#workspaceToolbar > [data-workspace-action="zoomIn"]', 3, 1, 1, 2);
-        await assertCells('#workspaceToolbar > [data-workspace-action="zoomOut"]', 3, 3, 1, 2);
-        await assertCells('#workspaceToolbar > [data-workspace-action="resetZoom"]', 3, 5, 1, 2);
-        await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 3, 7, 1, 2);
-        await assertCells('#workspaceUtilityMenu', 3, 9);
+        await assertCells('[data-contextual-commute="commuteTerms"]', 1, 1);
+        await assertCells('[data-contextual-rule-pair="additive-identity"]', 1, 2);
+        await assertCells('[data-contextual-manual-rewrite]', 2, 1, 1, 2);
+        await assertCells('[data-contextual-commute="commuteFactors"]', 1, 3, 1, 2);
+        await assertCells('[data-contextual-rule-pair="multiplicative-identity"]', 2, 3, 1, 2);
+        await assertCells('[data-contextual-rule-pair="inverse"]', 1, 5, 2);
+        await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 6, 2);
+        await assertCells('[data-contextual-rule-pair="distribute-left"]', 3, 1, 1, 2);
+        await assertCells('[data-contextual-rule-pair="distribute-right"]', 3, 3, 1, 2);
+        await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 3, 5);
+        await assertCells('#workspaceUtilityMenu', 3, 6);
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
         }

@@ -8,10 +8,15 @@ const playerHtml = fs.readFileSync(path.join(projectRoot, "exploded-algebra.html
 const playerJs = fs.readFileSync(path.join(projectRoot, "exploded-algebra-tool.js"), "utf8");
 
 const workspaceListeners = {};
+const workspaceListenerOptions = {};
 const documentListeners = {};
 const classes = new Set();
 const workspace = {
-    addEventListener(type, listener) { workspaceListeners[type] = listener; },
+    addEventListener(type, listener, options) {
+        workspaceListeners[type] = listener;
+        workspaceListenerOptions[type] = options;
+    },
+    clientHeight: 600,
     getBoundingClientRect() { return { left: 40, top: 60 }; },
     setPointerCapture() { throw new Error("Pointer capture unavailable"); }
 };
@@ -31,6 +36,7 @@ const context = vm.createContext({
     workspaceZoom: 1,
     WORKSPACE_ZOOM_MIN: 0.5,
     WORKSPACE_ZOOM_MAX: 3,
+    WORKSPACE_ZOOM_STEP: 1.25,
     workspaceViewManuallyPanned: false,
     workspacePanX: 0,
     workspacePanY: 0,
@@ -58,10 +64,14 @@ const context = vm.createContext({
         context.workspacePanY = y;
         context.applyWorkspaceContentTransform();
     },
+    getDefaultWorkspacePan() {
+        return { x: 10 - 20 * context.workspaceZoom, y: 10 - 30 * context.workspaceZoom };
+    },
     handleWorkspaceTap(event) { taps.push(event); }
 });
 vm.runInContext(playerJs.match(/const WORKSPACE_FLING_.*;/g).join("\n"), context);
-for (const name of ["releaseWorkspacePointer", "isWorkspaceTap", "applyWorkspaceZoomSizing", "applyWorkspaceContentTransform"]) {
+for (const name of ["releaseWorkspacePointer", "isWorkspaceTap", "applyWorkspaceZoomSizing", "applyWorkspaceContentTransform",
+    "setWorkspaceZoomPreset", "resetWorkspacePanToDefault"]) {
     const start = playerJs.indexOf(`        function ${name}(`);
     const end = playerJs.indexOf("\n        function ", start + 1);
     vm.runInContext(playerJs.slice(start, end), context);
@@ -116,6 +126,37 @@ function resetView() {
 function beginPinch() {
     workspaceListeners.pointerdown(touch(1, 140, 160));
     workspaceListeners.pointerdown(touch(2, 240, 160));
+}
+function wheel(deltaY, deltaMode = 0) {
+    let consumed = false;
+    workspaceListeners.wheel({ clientX: 190, clientY: 160, deltaY, deltaMode,
+        preventDefault() { consumed = true; } });
+    return consumed;
+}
+resetView();
+assert.equal(workspaceListenerOptions.wheel.passive, false);
+assert.equal(wheel(-100), true, "The wheel zooms the workspace instead of scrolling the page");
+assert.equal(context.workspaceZoom, 1.25);
+assert.equal((150 - context.workspacePanX) / context.workspaceZoom, 130, "Wheel zoom keeps the point beneath the cursor");
+assert.equal((100 - context.workspacePanY) / context.workspaceZoom, 70);
+assert.equal(context.workspaceViewManuallyPanned, true);
+assert.equal(context.workspaceSvg.style.width, "625px");
+wheel(100);
+assert.equal(context.workspaceZoom, 1);
+assert.equal(context.workspacePanX, 20);
+wheel(-100, 1);
+assert.equal(context.workspaceZoom, context.WORKSPACE_ZOOM_MAX);
+wheel(100, 2);
+assert.equal(context.workspaceZoom, context.WORKSPACE_ZOOM_MIN);
+for (const zoom of [0.5, 0.75, 1, 1.5, 2]) {
+    context.workspacePanX = 80;
+    context.workspacePanY = 120;
+    context.workspaceViewManuallyPanned = true;
+    context.setWorkspaceZoomPreset(zoom);
+    assert.equal(context.workspaceZoom, zoom);
+    assert.equal(context.workspaceViewManuallyPanned, false);
+    const { x, y } = context.getDefaultWorkspacePan();
+    assert.deepEqual([context.workspacePanX, context.workspacePanY], [x, y], "A preset resets pan at the requested zoom");
 }
 resetView();
 beginPinch();
@@ -253,7 +294,7 @@ assert(
     "Conventional expressions must have no long-hold interaction"
 );
 
-console.log("Workspace pan, momentum, and pinch zoom checks passed.");
+console.log("Workspace pan, momentum, wheel and pinch zoom, and zoom presets passed.");
 
 // Pan bounds include the outline and the entire expression layout.
 const boundsScope = vm.createContext({
