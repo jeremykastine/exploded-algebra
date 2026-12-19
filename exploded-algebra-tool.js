@@ -704,8 +704,8 @@ Promise.resolve().then(() => {
         }
 
         function buildPostSelectionGridOverlayHtml() {
-            return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 0 V100 M200 0 V200 M300 0 V200 M400 0 V200 M500 0 V200 M0 100 H400"/>
+            return `<svg class="post-selection-grid-overlay" viewBox="0 0 900 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path class="post-selection-grid-lines" d="M100 0 V200 M200 0 V200 M300 0 V200 M500 0 V200 M700 0 V200 M800 0 V200 M300 100 H700"/>
             </svg>`;
         }
 
@@ -762,32 +762,32 @@ Promise.resolve().then(() => {
             return `${buttonHtml}${branchOverlay}`;
         }
 
-        function buildDirectOptionRulePairHtml(pairName, firstRule, firstCategory, secondRule, secondCategory, label) {
+        function buildDirectOptionRulePairHtml(pairName, firstRule, firstCategory, secondRule, secondCategory, label, orientation = "vertical") {
             const firstVariant = firstRule.variant ? ` data-contextual-side-variant="${escapeHtml(firstRule.variant)}"` : "";
             const secondVariant = secondRule.variant ? ` data-contextual-side-variant="${escapeHtml(secondRule.variant)}"` : "";
             const buttonHtml = buildContextualRuleButtonHtml(
                 pairName,
-                "vertical",
+                orientation,
                 label,
                 `<span class="direct-rule-icon" data-contextual-side-tool="${firstRule.tool}" data-contextual-side-category="${firstCategory}"${firstVariant} aria-hidden="true">${escapeHtml(firstRule.icon)}</span>`,
                 `<span class="direct-rule-icon" data-contextual-side-tool="${secondRule.tool}" data-contextual-side-category="${secondCategory}"${secondVariant} aria-hidden="true">${escapeHtml(secondRule.icon)}</span>`
             );
-            return `${buttonHtml}${buildReversePairOverlayHtml(pairName, "vertical")}`;
+            return `${buttonHtml}${buildReversePairOverlayHtml(pairName, orientation)}`;
         }
 
         function buildIntentCategoryMenuHtml() {
             return `<div class="panel-menu-title">Choose an action</div>
                 <div class="intent-category-list">
                     <div class="intent-category-actions">
+                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildDirectOptionRulePairHtml("additive-identity", DIRECT_IDENTITY_RULE_BUTTONS[0], "insert", DIRECT_REVERSE_RULE_BUTTONS[0], "delete", "Introduce or remove an additive identity")}
-                        ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity")}
-                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
-                        ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
-                        ${buildContextualManualRewriteButtonHtml()}
                         ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "factorLeft", "distributeLeftToRight", { branch: true, symbol: "·", firstSymbolCount: 1, secondSymbolCount: 2, label: "Factor or distribute on the left" })}
                         ${buildDirectBranchRulePairHtml("distribute-right", "horizontal", "distributeRightToLeft", "factorRight", { branch: true, symbol: "·", firstSymbolCount: 2, secondSymbolCount: 1, label: "Distribute or factor on the right" })}
+                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "factorProductOfInverses", "distributeInverseOverProduct", { branch: true, symbol: "÷", firstSymbolCount: 1, secondSymbolCount: 2, label: "Combine or separate inverses" })}
+                        ${buildDirectOptionRulePairHtml("double-inverse", DIRECT_EXTRA_RULE_BUTTONS[0], "insert", DIRECT_EXTRA_RULE_BUTTONS[1], "delete", "Introduce or cancel a double inverse")}
+                        ${buildContextualCommuteButtonHtml("commuteFactors")}
+                        ${buildDirectOptionRulePairHtml("multiplicative-identity", DIRECT_IDENTITY_RULE_BUTTONS[1], "insert", DIRECT_REVERSE_RULE_BUTTONS[1], "delete", "Introduce or remove a multiplicative identity", "horizontal")}
                         ${buildPostSelectionGridOverlayHtml()}
                     </div>
                 </div>`;
@@ -1438,8 +1438,9 @@ Promise.resolve().then(() => {
             if (!panel || !content) {
                 return null;
             }
-            const columns = 6;
-            const rows = document.body.classList.contains("expression-builder-active") ? 5 : 3;
+            const builderActive = document.body.classList.contains("expression-builder-active");
+            const columns = builderActive ? 6 : 9;
+            const rows = builderActive ? 5 : 3;
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             const handleAllowance = rootFontSize * (coarsePointer ? 1.5 : 1.05);

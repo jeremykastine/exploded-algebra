@@ -158,18 +158,28 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const palette = page.locator('#bottomControlsPanel');
         const content = await palette.locator('.palette-content').boundingBox();
         const rowHeight = (content.height - 2) / 3;
-        const commuteAddition = await palette.locator('[data-contextual-commute="commuteTerms"]').boundingBox();
-        const commuteMultiplication = await palette.locator('[data-contextual-commute="commuteFactors"]').boundingBox();
-        const rewrite = await palette.locator('[data-contextual-manual-rewrite]').boundingBox();
-        const distribute = await palette.locator('[data-contextual-rule-pair="distribute-left"]').boundingBox();
-        const inverse = await palette.locator('[data-contextual-rule-pair="inverse"]').boundingBox();
-        const workspaceTools = await palette.locator('#workspaceToolbar').boundingBox();
-        close(commuteAddition.y, content.y + 1);
-        close(rewrite.y, content.y + 1 + rowHeight);
-        close(distribute.y, rewrite.y);
-        close(inverse.height, 2 * rowHeight);
-        close(workspaceTools.y, content.y + 1 + 2 * rowHeight);
-        assert(commuteAddition.x < commuteMultiplication.x && commuteMultiplication.x < inverse.x);
+        const columnWidth = (content.width - 2) / 9;
+        const assertCells = async (selector, row, column, rows = 1, columns = 1) => {
+            const box = await palette.locator(selector).boundingBox();
+            close(box.x, content.x + 1 + (column - 1) * columnWidth);
+            close(box.y, content.y + 1 + (row - 1) * rowHeight);
+            close(box.width, columns * columnWidth);
+            close(box.height, rows * rowHeight);
+        };
+        await assertCells('[data-contextual-manual-rewrite]', 1, 1, 2);
+        await assertCells('[data-contextual-commute="commuteTerms"]', 1, 2, 2);
+        await assertCells('[data-contextual-rule-pair="additive-identity"]', 1, 3, 2);
+        await assertCells('[data-contextual-rule-pair="distribute-left"]', 1, 4, 1, 2);
+        await assertCells('[data-contextual-rule-pair="distribute-right"]', 1, 6, 1, 2);
+        await assertCells('[data-contextual-commute="commuteFactors"]', 2, 4, 1, 2);
+        await assertCells('[data-contextual-rule-pair="multiplicative-identity"]', 2, 6, 1, 2);
+        await assertCells('[data-contextual-rule-pair="inverse"]', 1, 8, 2);
+        await assertCells('[data-contextual-rule-pair="double-inverse"]', 1, 9, 2);
+        await assertCells('#workspaceToolbar > [data-workspace-action="zoomIn"]', 3, 1, 1, 2);
+        await assertCells('#workspaceToolbar > [data-workspace-action="zoomOut"]', 3, 3, 1, 2);
+        await assertCells('#workspaceToolbar > [data-workspace-action="resetZoom"]', 3, 5, 1, 2);
+        await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 3, 7, 1, 2);
+        await assertCells('#workspaceUtilityMenu', 3, 9);
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
         }

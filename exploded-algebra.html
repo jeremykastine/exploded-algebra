@@ -2794,25 +2794,25 @@
         }
         .main-action-panel .intent-category-actions {
             display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-columns: repeat(9, minmax(0, 1fr));
             grid-template-rows: repeat(2, minmax(0, 1fr));
             grid-auto-flow: row;
         }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1; }
+        .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1; grid-row: 1 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 2; grid-row: 1 / span 2; }
         .main-action-panel [data-contextual-rule-pair="additive-identity"],
-        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 2; grid-row: 1; }
-        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3; grid-row: 1; }
-        .main-action-panel [data-contextual-rule-pair="multiplicative-identity"],
-        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 4; grid-row: 1; }
-        .main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 1 / span 2; grid-row: 2; }
+        .main-action-panel [data-reverse-pair="additive-identity"] { grid-column: 3; grid-row: 1 / span 2; }
         .main-action-panel [data-contextual-rule-pair="distribute-left"],
-        .main-action-panel [data-branch-pair="left"] { grid-column: 3; grid-row: 2; }
+        .main-action-panel [data-branch-pair="left"] { grid-column: 4 / span 2; grid-row: 1; }
         .main-action-panel [data-contextual-rule-pair="distribute-right"],
-        .main-action-panel [data-branch-pair="right"] { grid-column: 4; grid-row: 2; }
+        .main-action-panel [data-branch-pair="right"] { grid-column: 6 / span 2; grid-row: 1; }
         .main-action-panel [data-contextual-rule-pair="inverse"],
-        .main-action-panel [data-branch-pair="inverse"] { grid-column: 5; grid-row: 1 / span 2; }
+        .main-action-panel [data-branch-pair="inverse"] { grid-column: 8; grid-row: 1 / span 2; }
         .main-action-panel [data-contextual-rule-pair="double-inverse"],
-        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 6; grid-row: 1 / span 2; }
+        .main-action-panel [data-reverse-pair="double-inverse"] { grid-column: 9; grid-row: 1 / span 2; }
+        .main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 4 / span 2; grid-row: 2; }
+        .main-action-panel [data-contextual-rule-pair="multiplicative-identity"],
+        .main-action-panel [data-reverse-pair="multiplicative-identity"] { grid-column: 6 / span 2; grid-row: 2; }
         .main-action-panel .intent-category-actions > button {
             position: relative;
             z-index: 1;
@@ -4040,7 +4040,7 @@
             z-index: 1;
             inset: var(--palette-handle-rail);
             display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-columns: repeat(9, minmax(0, 1fr));
             grid-template-rows: repeat(3, minmax(0, 1fr));
             gap: 0;
             min-width: 0;
@@ -4053,6 +4053,7 @@
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
         }
         body.expression-builder-active .palette-content {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             grid-template-rows: repeat(5, minmax(0, 1fr));
         }
         .palette-content:has(.workspace-utility-menu-toggle[aria-expanded="true"]) {
@@ -4160,10 +4161,16 @@
             max-width: 82%;
             max-height: 82%;
         }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 3 / span 2; grid-row: 1 !important; }
-        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5; grid-row: 1 !important; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1 / span 2; grid-row: 1 !important; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 3 / span 2; grid-row: 1 !important; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 5 / span 2; grid-row: 1 !important; }
+        .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 7 / span 2; grid-row: 1 !important; }
+        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomIn"] { grid-column: 1; }
+        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="zoomOut"] { grid-column: 2; }
+        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="resetZoom"] { grid-column: 3 / span 2; }
+        body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 5; }
+        body:not(.expression-builder-active) .builder-toolbar-dividers,
+        body.expression-builder-active .action-toolbar-dividers { display: none; }
         .main-action-panel.preselection-action-preview {
             opacity: 0.46;
             filter: grayscale(0.25);
@@ -4178,7 +4185,7 @@
         .workspace-utility-menu {
             position: relative;
             z-index: 10;
-            grid-column: 6;
+            grid-column: -2 / -1;
             grid-row: 1;
         }
         .workspace-toolbar .workspace-utility-menu-toggle {
@@ -4313,7 +4320,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T07:44:11-05:00">12/19/26, 7:44 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-19T08:13:53-05:00">12/19/26, 8:13 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4371,8 +4378,10 @@
                                 <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
                             </div>
                         </div>
-                        <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <path class="controls-grid-lines" d="M0 0 H600 M100 0 V100 M200 0 V100 M400 0 V100 M500 0 V100"/>
+                        <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <path class="controls-grid-lines" d="M0 0 H900"/>
+                            <path class="controls-grid-lines action-toolbar-dividers" d="M200 0 V100 M400 0 V100 M600 0 V100 M800 0 V100"/>
+                            <path class="controls-grid-lines builder-toolbar-dividers" d="M150 0 V100 M300 0 V100 M600 0 V100 M750 0 V100"/>
                         </svg>
                     </div>
                 </div>
@@ -4453,7 +4462,7 @@
     <script src="moves-codec.js?v=20261216-minimal-playback"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261219-manual-rewrite"></script>
+    <script src="exploded-algebra-tool.js?v=20261219-nine-column-toolbar"></script>
 
 </body>
 </html>
