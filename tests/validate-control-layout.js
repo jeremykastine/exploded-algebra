@@ -163,7 +163,7 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "double-inverse"),
 for (const [name, operation, destination, vertical, reverse] of [
     ["distribute-left", "·", "+", false, false],
     ["distribute-right", "+", "·", false, true],
-    ["inverse", "÷", "·", true, false]
+    ["inverse", '<span class="inverse-rule-fraction">1</span>', "·", true, false]
 ]) {
     const path = vertical
         ? "M12 17 V20 C12 24 5 24 5 30 V39 M12 20 C12 24 19 24 19 30 V39"

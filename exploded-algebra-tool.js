@@ -712,7 +712,7 @@ Promise.resolve().then(() => {
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildContextualRuleButtonHtml("additive-identity", "vertical", "Introduce or remove an additive identity", buildRuleIconCells("+", "0"))}
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "Combine or separate inverses", "÷", 90)}
+                        ${buildDirectBranchRulePairHtml("inverse", "vertical", "Combine or separate inverses", '<span class="inverse-rule-fraction">1</span>', 90)}
                         ${buildContextualRuleButtonHtml("double-inverse", "single", "Introduce or cancel a double inverse", buildDoubleInverseRuleIconHtml())}
                         ${buildContextualRuleButtonHtml("multiplicative-identity", "horizontal", "Introduce or remove a multiplicative identity", buildRuleIconCells("·", "1"))}
                         ${buildDirectBranchRulePairHtml("distribute-left", "horizontal", "Factor or distribute on the left", "·", 0)}

@@ -201,17 +201,27 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertCells('[data-contextual-manual-rewrite]', 3, 5, 1, 2);
         await assertCells('#workspaceUtilityMenu', 1, 7);
         await assertCells('#workspaceToolbar > [data-workspace-action="undoExpression"]', 2, 7, 2);
+        for (const [selector, vertical] of [
+            ['[data-contextual-commute="commuteTerms"]', true],
+            ['[data-contextual-rule-pair="additive-identity"]', true],
+            ['[data-contextual-commute="commuteFactors"]', false],
+            ['[data-contextual-rule-pair="multiplicative-identity"]', false]
+        ]) {
+            const button = palette.locator(selector);
+            const box = await button.boundingBox();
+            for (const [index, fraction] of [[0, 1 / 3], [1, 2 / 3]]) {
+                const icon = await button.locator('.rule-icon-cell').nth(index).boundingBox();
+                close(icon.x + icon.width / 2, box.x + box.width * (vertical ? 0.5 : fraction));
+                close(icon.y + icon.height / 2, box.y + box.height * (vertical ? fraction : 0.5));
+            }
+        }
         for (const [selector, row, column, vertical] of [
-            ['[data-contextual-commute="commuteTerms"]', 1, 1, true],
-            ['[data-contextual-rule-pair="additive-identity"]', 1, 2, true],
-            ['[data-contextual-commute="commuteFactors"]', 1, 3, false],
-            ['[data-contextual-rule-pair="multiplicative-identity"]', 2, 3, false],
             ['[data-contextual-rule-pair="inverse"]', 1, 5, true],
             ['[data-contextual-rule-pair="distribute-left"]', 3, 1, false],
             ['[data-contextual-rule-pair="distribute-right"]', 3, 3, false]
         ]) {
             await assertCells(`${selector} > .rule-icon-cell:first-child`, row, column);
-            await assertCells(`${selector} > .rule-icon-cell:last-child`, row + Number(vertical), column + Number(!vertical));
+            await assertCells(`${selector} > .rule-icon-cell:nth-child(2)`, row + Number(vertical), column + Number(!vertical));
         }
         for (const removed of ['additive-inverse', 'multiplicative-inverse', 'zero-product']) {
             assert.equal(await palette.locator(`[data-contextual-rule-pair="${removed}"]`).count(), 0);
