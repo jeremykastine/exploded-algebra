@@ -157,10 +157,10 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCel
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
 assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
-assert.deepEqual([...doubleInverse.matchAll(/<path d="M([\d.]+) ([\d.]+) H([\d.]+)"\/>/g)]
-    .map(match => match.slice(1).map(Number)), [[4.8, 24, 19.2], [8.4, 36, 15.6]]);
+assert.deepEqual([...doubleInverse.matchAll(/<path[^>]* d="M([\d.]+) ([\d.]+) H([\d.]+)"\/>/g)]
+    .map(match => match.slice(1).map(Number)), [[3.6, 24, 20.4], [8.4, 36, 15.6]]);
 assert.deepEqual([...doubleInverse.matchAll(/<text[^>]* x="12" y="(\d+)" text-anchor="middle" dominant-baseline="central">1<\/text>/g)]
-    .map(match => Number(match[1])), [12, 30]);
+    .map(match => Number(match[1])), [16, 30]);
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
     ["distribute-right", "+", "·", true]

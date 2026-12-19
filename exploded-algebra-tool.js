@@ -654,8 +654,8 @@ Promise.resolve().then(() => {
 
         function buildDoubleInverseRuleIconHtml() {
             return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="direct-rule-icon" x="12" y="12" text-anchor="middle" dominant-baseline="central">1</text>
-                <path d="M4.8 24 H19.2"/>
+                <text class="direct-rule-icon double-inverse-upper-one" x="12" y="16" text-anchor="middle" dominant-baseline="central">1</text>
+                <path class="double-inverse-upper-bar" d="M3.6 24 H20.4"/>
                 <text class="direct-rule-icon" x="12" y="30" text-anchor="middle" dominant-baseline="central">1</text>
                 <path d="M8.4 36 H15.6"/>
             </svg>`;
