@@ -6047,6 +6047,165 @@ ctx.font = SETTINGS.textFont;
             return model;
         }
 
+        function getCommutePose(model, chosen, openSlot) {
+            const before = model.indices.slice(0, model.first);
+            const remaining = model.indices.slice(model.first, model.last + 1).filter(index => !chosen.includes(index));
+            const after = model.indices.slice(model.last + 1);
+            const order = [...before, ...chosen, ...(openSlot ? [-1] : []), ...remaining, ...after];
+            const children = order.map(index => index === -1 ? model.slot : model.items[index]);
+            const root = new ExprNode(model.type, children);
+            layoutExpressionWithSettings(root, ctx, SETTINGS, 0, 0);
+            const positions = new Map(order.map((index, i) => [index, { x: children[i].left(), y: children[i].top() }]));
+            const lines = model.vertical ? root.layout.hLines : root.layout.vLines;
+            return {
+                positions, bars: lines.slice(1, -1), slotBar: openSlot ? order.indexOf(-1) : null,
+                width: root.layout.width, height: root.layout.height
+            };
+        }
+
+        function drawCommuteFrame(model, drawingContext, settings) {
+            const { from, to, progress: t, sprite, vertical } = model;
+            const { x, y, width, height } = sprite.layout;
+            const interpolate = (start, end) => start + (end - start) * t;
+            const barCount = Math.max(from.bars.length, to.bars.length);
+            const entering = from.bars.length < to.bars.length;
+            const leaving = from.bars.length > to.bars.length;
+            const slotBar = entering ? to.slotBar : leaving ? from.slotBar : null;
+            const slot = from.positions.get(-1) || to.positions.get(-1);
+            const barPosition = (pose, index) => {
+                if (pose.bars.length === barCount) return pose.bars[index];
+                if (index === slotBar) return vertical ? slot.y : slot.x;
+                return pose.bars[index < slotBar ? index : index - 1];
+            };
+            const bars = Array.from({ length: barCount }, (_, index) =>
+                interpolate(barPosition(from, index), barPosition(to, index)));
+            const beam = model.beam;
+            beam.layout = { ...sprite.layout, hLines: vertical ? [0, ...bars, height] : [0, height],
+                vLines: vertical ? [0, width] : [0, ...bars, width] };
+            drawNodeToContext(beam, drawingContext, settings, (_, index) => index - 1 === slotBar);
+            if (slotBar !== null) {
+                drawingContext.save();
+                drawingContext.globalAlpha = entering ? t : 1 - t;
+                drawNodeToContext(beam, drawingContext, settings, (_, index) => index - 1 !== slotBar);
+                drawingContext.restore();
+            }
+
+            if (slot) {
+                const start = from.positions.get(-1) || slot;
+                const end = to.positions.get(-1) || slot;
+                const marker = document.createElementNS(SVG_NS, "rect");
+                const opacity = entering ? t : leaving ? 1 - t : 1;
+                for (const [name, value] of Object.entries({
+                    x: x + interpolate(start.x, end.x), y: y + interpolate(start.y, end.y),
+                    width: model.slot.animationWidth, height: model.slot.animationHeight,
+                    rx: 5, opacity, class: "workspace-commute-slot", "aria-hidden": "true"
+                })) marker.setAttribute(name, value);
+                drawingContext.appendSvgElement(marker);
+            }
+
+            model.items.forEach((item, index) => {
+                const start = from.positions.get(index);
+                const end = to.positions.get(index);
+                // A small sideways arc keeps the two items legible while they cross.
+                const arc = model.phase === "swap" && index >= model.first && index <= model.last
+                    ? (index === model.first ? -1 : 1) * 18 * Math.sin(Math.PI * t) : 0;
+                placeNodeWithSettings(item, x + interpolate(start.x, end.x) + (vertical ? arc : 0),
+                    y + interpolate(start.y, end.y) + (vertical ? 0 : arc), settings);
+                const group = document.createElementNS(SVG_NS, "g");
+                group.dataset.commutePart = index;
+                drawNodeRecursiveToContext(item, createSvgContext(group), settings);
+                drawingContext.appendSvgElement(group);
+            });
+        }
+
+        function makeCommuteAnimation() {
+            const selected = selection.node;
+            const items = selected.args.map(cloneNode);
+            const first = selection.firstPart;
+            const last = selection.lastPart;
+            const type = selected.type;
+            const slot = new ExprNode("animation");
+            slot.drawDistributionFrame = () => {};
+            slot.animationWidth = selected.args[first].layout.width;
+            slot.animationHeight = selected.args[first].layout.height;
+            const sprite = new ExprNode("animation");
+            const model = { items, first, last, slot, sprite, type, vertical: type === "sum",
+                indices: items.map((_, index) => index), beam: new ExprNode(type, items),
+                frameId: null, phase: null, progress: 1 };
+            model.from = model.to = getCommutePose(model, [], false);
+            sprite.animationWidth = model.to.width;
+            sprite.animationHeight = model.to.height;
+            sprite.drawDistributionFrame = (drawingContext, settings) => drawCommuteFrame(model, drawingContext, settings);
+            const replace = node => node === selected ? sprite : new ExprNode(node.type, node.args.map(replace), node.value);
+            model.displayRoot = replace(expressionRoot);
+            return model;
+        }
+
+        function animateCommute(model, order, openSlot, phase, duration, complete) {
+            model.from = model.to;
+            model.to = getCommutePose(model, order, openSlot);
+            model.phase = phase;
+            workspaceSvg.dataset.commutePhase = phase;
+            const finish = () => {
+                model.frameId = null;
+                if (openSlot) workspaceSvg.dataset.commutePhase = "choose";
+                complete();
+            };
+            const update = progress => {
+                model.progress = progress;
+                model.sprite.animationWidth = model.from.width + (model.to.width - model.from.width) * progress;
+                model.sprite.animationHeight = model.from.height + (model.to.height - model.from.height) * progress;
+            };
+            if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+                update(1);
+                finish();
+                return;
+            }
+            let start;
+            const tick = timestamp => {
+                if (uiState.commuteAnimation !== model) return;
+                start ??= timestamp;
+                const time = Math.min(1, (timestamp - start) / duration);
+                update(time * time * (3 - 2 * time));
+                if (time === 1) finish();
+                else {
+                    drawExpression();
+                    model.frameId = requestAnimationFrame(tick);
+                }
+            };
+            model.frameId = requestAnimationFrame(tick);
+        }
+
+        function renderCommuteChoices() {
+            refreshStatus();
+            renderToolArea();
+            drawExpression();
+        }
+
+        function beginCommuteAnimation() {
+            stopWorkspaceMomentum();
+            const model = makeCommuteAnimation();
+            uiState.commuteAnimation = model;
+            if (model.last - model.first === 1) {
+                animateCommute(model, [model.last, model.first], false, "swap", 420,
+                    () => applyCommuteRotationWithPostview("firstToLast", true));
+            } else {
+                animateCommute(model, [], true, "open-slot", 360, renderCommuteChoices);
+            }
+        }
+
+        function getCommutePartAt(model, x, y) {
+            if (model.frameId !== null) return -1;
+            const margin = getSelectionMargin();
+            return model.items.findIndex((item, index) => index >= model.first && index <= model.last &&
+                !uiState.commuteOrder.includes(index) &&
+                (model.vertical
+                    ? x >= model.sprite.left() - margin && x <= model.sprite.right() + margin &&
+                        y >= item.top() - margin && y <= item.bottom() + margin
+                    : y >= model.sprite.top() - margin && y <= model.sprite.bottom() + margin &&
+                        x >= item.left() - margin && x <= item.right() + margin));
+        }
+
         function beginDistributionAnimation(direction, execute, reverse = false) {
             if (compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
                 execute();
@@ -6445,7 +6604,8 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const integratedBuilder = isIntegratedExpressionBuilder(builder);
             const contextualBuilder = isInContextReplacementBuilder(builder);
-            const explodedDisplayRoot = uiState.distributionAnimation?.displayRoot || (integratedBuilder || contextualBuilder
+            const animatedRoot = uiState.commuteAnimation?.displayRoot || uiState.distributionAnimation?.displayRoot;
+            const explodedDisplayRoot = animatedRoot || (integratedBuilder || contextualBuilder
                 ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
             if (uiState.mode === "inspect") {
                 return;
@@ -6455,7 +6615,7 @@ ctx.font = SETTINGS.textFont;
             ctx.clearRect(0, 0, getSvgWidth(workspaceSvg), getSvgHeight(workspaceSvg));
             const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
-                uiState.distributionAnimation ? expressionRoot : explodedDisplayRoot, outline);
+                animatedRoot ? expressionRoot : explodedDisplayRoot, outline);
             ctx.save();
             ctx.fillStyle = "#ffffff";
             ctx.globalAlpha = 1;
@@ -6499,7 +6659,7 @@ ctx.font = SETTINGS.textFont;
 
             if (uiState.stage === "postview" && uiState.postviewData) {
                 drawPostview();
-            } else if (selection.node && uiState.stage !== "builder" && !uiState.distributionAnimation) {
+            } else if (selection.node && uiState.stage !== "builder" && !animatedRoot) {
                 drawSelectionAndPreview();
             }
 
@@ -7113,6 +7273,9 @@ ctx.font = SETTINGS.textFont;
 
         function clearInteraction({ preserveWorkspaceRewrite = false } = {}) {
             if (!preserveWorkspaceRewrite) clearWorkspaceRewriteFlight();
+            if (uiState.commuteAnimation?.frameId != null) cancelAnimationFrame(uiState.commuteAnimation.frameId);
+            uiState.commuteAnimation = null;
+            workspaceSvg.removeAttribute("data-commute-phase");
             if (uiState.distributionAnimation?.frameId != null) cancelAnimationFrame(uiState.distributionAnimation.frameId);
             uiState.distributionAnimation = null;
             workspaceSvg.removeAttribute("data-distribution-phase");
@@ -11252,7 +11415,7 @@ ctx.font = SETTINGS.textFont;
             return true;
         }
 
-        function applyCommuteRotationWithPostview(direction) {
+        function applyCommuteRotationWithPostview(direction, animated = false) {
             if (!selection.node || !canCommuteRotate()) {
                 return false;
             }
@@ -11277,6 +11440,10 @@ ctx.font = SETTINGS.textFont;
                 : [...selected.slice(1), selected[0]];
 
             selection.node.args = [...before, ...rotated, ...after];
+            if (animated) {
+                finishOperation();
+                return true;
+            }
 
             if (singleMoverDirectionalCommute) {
                 beginPostview({
@@ -11329,7 +11496,7 @@ ctx.font = SETTINGS.textFont;
             return true;
         }
 
-        function applyCommutePermutationWithPostview() {
+        function applyCommutePermutationWithPostview(animated = false) {
             if (!selection.node || !canCommuteRotate()) {
                 return false;
             }
@@ -11351,6 +11518,10 @@ ctx.font = SETTINGS.textFont;
             const permutedColors = order.map(index => colors[index - firstIndex]);
 
             selection.node.args = [...before, ...permuted, ...after];
+            if (animated) {
+                finishOperation();
+                return true;
+            }
             beginPostview({
                 type: "commuteRotate",
                 node: selection.node,
@@ -11362,7 +11533,8 @@ ctx.font = SETTINGS.textFont;
         }
 
         function recordCommutePermutationChoice(clickedIndex) {
-            if (!selection.node || !canCommuteRotate()) {
+            const animation = uiState.commuteAnimation;
+            if (!selection.node || !canCommuteRotate() || (animation && animation.frameId !== null)) {
                 return false;
             }
             if (clickedIndex < selection.firstPart || clickedIndex > selection.lastPart) {
@@ -11384,6 +11556,12 @@ ctx.font = SETTINGS.textFont;
             recordCommuteChoiceForSolution(clickedIndex, getExpressionTextForTrace());
             uiState.commuteOrder.push(clickedIndex);
             const selectedLength = getSelectedSliceLength();
+            if (animation) {
+                const lastChoice = uiState.commuteOrder.length === selectedLength;
+                animateCommute(animation, uiState.commuteOrder, !lastChoice, "place-part", 320,
+                    lastChoice ? () => applyCommutePermutationWithPostview(true) : renderCommuteChoices);
+                return true;
+            }
             if (uiState.commuteOrder.length >= selectedLength) {
                 drawExpression();
                 const applied = applyCommutePermutationWithPostview();
@@ -12511,7 +12689,7 @@ function renderToolArea() {
         }
 
         function activateTool(toolName) {
-            if (workspaceRewriteFlight) return;
+            if (workspaceRewriteFlight || uiState.commuteAnimation) return;
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
@@ -12710,12 +12888,15 @@ function renderToolArea() {
                 return;
             }
 
+            const choosingCommute = toolName === "commute" || toolName === "commuteTerms" || toolName === "commuteFactors";
+            if (choosingCommute && !compilingMoves && !isDemoModeActive()) {
+                beginCommuteAnimation();
+                return;
+            }
+
             drawExpression();
 
-            if (
-                (toolName === "commute" || toolName === "commuteTerms" || toolName === "commuteFactors") &&
-                getSelectedSliceLength() === 2
-            ) {
+            if (choosingCommute && getSelectedSliceLength() === 2) {
                 applyTwoItemCommuteWithPostview();
                 return;
             }
@@ -12930,7 +13111,7 @@ function renderToolArea() {
                 if (chosenCount === 0) {
                     setStatus(`Commute: click the ${selection.node.type === "sum" ? "terms" : "factors"} in the order you want them to appear.`);
                 } else {
-                    setStatus(`Commute: ${chosenCount} of ${totalCount} chosen. Chosen parts are shown in a darker shade. Continue clicking the remaining ${selection.node.type === "sum" ? "terms" : "factors"}.`);
+                    setStatus(`Commute: ${chosenCount} of ${totalCount} chosen. Continue clicking the remaining ${selection.node.type === "sum" ? "terms" : "factors"}.`);
                 }
                 return;
             }
@@ -13127,8 +13308,10 @@ function renderToolArea() {
                     return;
                 }
                 const pressedPoint = workspaceClientPointToSvg(start.clientX, start.clientY);
-                const pressedIndex = getClosestIndexWithinSelection(pressedPoint.x, pressedPoint.y);
-                const releasedIndex = getClosestIndexWithinSelection(x, y);
+                const animation = uiState.commuteAnimation;
+                const pressedIndex = animation ? getCommutePartAt(animation, pressedPoint.x, pressedPoint.y)
+                    : getClosestIndexWithinSelection(pressedPoint.x, pressedPoint.y);
+                const releasedIndex = animation ? getCommutePartAt(animation, x, y) : getClosestIndexWithinSelection(x, y);
                 if (releasedIndex >= 0 && releasedIndex === pressedIndex) {
                     recordCommutePermutationChoice(releasedIndex);
                 }

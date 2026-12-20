@@ -188,4 +188,50 @@ for (const [reverse, needsSpacing, duration] of [[false, false, 3750], [true, tr
   tick(1);
   assert.equal(completed, true, 'All animation phases run at twice their original rate');
 }
-console.log('Minimal playback, rewrite animation, and distribution timing checks passed.');
+for (const name of ['getCommutePose', 'makeCommuteAnimation', 'animateCommute']) load(name);
+scope.ctx = { measureText: value => ({ width: 10 * String(value).length, actualBoundingBoxAscent: 14 }) };
+for (const [expression, axis, dimension] of [
+  ['((2)*(123))', 'x', 'width'], ['((2)+((1)/(3)))', 'y', 'height']
+]) {
+  const root = scope.textToExpression(expression);
+  Object.assign(scope, { expressionRoot: root, selection: { node: root, firstPart: 0, lastPart: 1 } });
+  vm.runInContext('layoutExpressionWithSettings(expressionRoot, ctx, SETTINGS, 0, 0)', scope);
+  const model = scope.makeCommuteAnimation();
+  scope.uiState.commuteAnimation = model;
+  let swapped = false;
+  scope.animateCommute(model, [1, 0], false, 'swap', 420, () => { swapped = true; });
+  tick(0); tick(210);
+  assert.equal(model.progress, 0.5);
+  assert.ok(model.to.bars[0] > model.from.bars[0], 'The separator follows the larger leading item');
+  assert.equal(model.to.positions.get(1)[axis], 0);
+  assert.equal(model.to[dimension], model.from[dimension]);
+  assert.equal(swapped, false);
+  tick(210);
+  assert.equal(swapped, true);
+}
+
+for (const [operator, axis] of [['+', 'y'], ['*', 'x']]) {
+  const root = scope.textToExpression(`(${['8', '2', '34', '5', '9'].map(value => `(${value})`).join(operator)})`);
+  Object.assign(scope, { expressionRoot: root, selection: { node: root, firstPart: 1, lastPart: 3 } });
+  vm.runInContext('layoutExpressionWithSettings(expressionRoot, ctx, SETTINGS, 0, 0)', scope);
+  const model = scope.makeCommuteAnimation();
+  scope.uiState.commuteAnimation = model;
+  const update = (chosen, openSlot) => {
+    let completed = false;
+    scope.animateCommute(model, chosen, openSlot, 'place-part', 320, () => { completed = true; });
+    tick(0); tick(320);
+    assert.ok(completed);
+    return [...model.to.positions.keys()];
+  };
+  assert.deepEqual(update([], true), [0, -1, 1, 2, 3, 4]);
+  assert.equal(scope.workspaceSvg.dataset.commutePhase, 'choose');
+  assert.equal(model.to.positions.get(-1)[axis], model.from.positions.get(1)[axis]);
+  assert.ok(model.to.positions.get(1)[axis] > model.from.positions.get(1)[axis]);
+  assert.deepEqual(update([3], true), [0, 3, -1, 1, 2, 4]);
+  assert.deepEqual(update([3, 1], true), [0, 3, 1, -1, 2, 4]);
+  assert.deepEqual(update([3, 1, 2], false), [0, 3, 1, 2, 4]);
+  assert.equal(model.to.bars.length, 4);
+  assert.deepEqual(Array.from(root.args, node => node.value), ['8', '2', '34', '5', '9'],
+    'The animation poses leave the expression tree intact for the operation to commit');
+}
+console.log('Minimal playback, rewrite animation, distribution timing, and commute checks passed.');
