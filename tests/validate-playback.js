@@ -235,7 +235,9 @@ for (const [operator, axis] of [['+', 'y'], ['*', 'x']]) {
     'The animation poses leave the expression tree intact for the operation to commit');
 }
 for (const name of ['expressionToFullyParenthesizedText', 'getSimpleToolParts', 'matchSimpleToolParts',
-  'drawSimpleToolFrame', 'beginSimpleToolAnimation']) load(name);
+  'drawSimpleToolFrame', 'getSimpleToolPose', 'captureSimpleToolTransition', 'beginSimpleToolAnimation',
+  'cloneSelectedRangeNode', 'replaceSelectedRange', 'replaceSelectedRangeWithAnimation',
+  'applyFactorProductOfInverses']) load(name);
 scope.layoutExpression = node => {
   scope.layoutTestRoot = node;
   vm.runInContext('layoutExpressionWithSettings(layoutTestRoot, ctx, SETTINGS, 40, 40)', scope);
@@ -269,16 +271,54 @@ for (const [before, after, startOpacity, endOpacity] of [[combined, split, 0, 1]
 }
 scope.isDemoModeActive = () => false;
 scope.workspaceSvg.removeAttribute = () => {};
-const previous = scope.textToExpression(combined);
+const fractionTerms = '(((2)*(5)*((1)/(4))*((1)/(5)))+((3)*(4)*((1)/(5))*((1)/(4))))';
+for (const termIndex of [0, 1]) {
+  const root = scope.textToExpression(fractionTerms);
+  const selected = root.args[termIndex];
+  const untouched = root.args[1 - termIndex];
+  const inverses = selected.args.slice(2);
+  const boundaryKey = `prod:${selected.args[1].id}:${selected.args[2].id}`;
+  Object.assign(scope, { expressionRoot: root, selection: { node: selected, firstPart: 2, lastPart: 3 } });
+  let before;
+  scope.finishOperation = ({ transition }) => {
+    before = transition;
+    scope.expressionRoot = scope.normalizeExpressionTree(scope.expressionRoot);
+    scope.layoutExpression(scope.expressionRoot);
+  };
+  assert.equal(scope.applyFactorProductOfInverses(), true);
+  assert.equal(root.args[1 - termIndex], untouched);
+  const after = scope.getSimpleToolPose();
+  const pairs = scope.matchSimpleToolParts(before.parts, after.parts);
+  const originalParts = new Map(before.parts.map(part => [part.sourceKey, part]));
+  for (const part of after.parts.filter(part => originalParts.has(part.sourceKey))) {
+    const pair = pairs.find(pair => pair.part === part);
+    assert.equal(pair.from, originalParts.get(part.sourceKey).layout,
+      'Every untouched symbol, fraction, and separator comes from its own previous location');
+    assert.equal(pair.startOpacity, 1);
+    assert.equal(pair.endOpacity, 1);
+  }
+  const boundary = pairs.find(pair => pair.from === originalParts.get(boundaryKey).layout);
+  assert.equal(boundary.part.neighbors[0], selected.args[1].id,
+    'The separator next to the rewrite stays attached to the unselected factor');
+  const merged = pairs.find(pair => pair.part.sourceKey === selected.args[2].id);
+  assert.ok(inverses.some(inverse => originalParts.get(inverse.id).layout === merged.from),
+    'The new fraction comes from a selected inverse');
+  selected.args[2].args[0].args.forEach((denominator, index) => {
+    const pair = pairs.find(pair => pair.part.sourceKey === denominator.id);
+    assert.equal(pair.from, originalParts.get(inverses[index].args[0].id).layout);
+  });
+}
+
+scope.expressionRoot = scope.textToExpression(combined);
+const previous = scope.captureSimpleToolTransition();
 scope.expressionRoot = scope.textToExpression(split);
 scope.layoutExpression(scope.expressionRoot);
 scope.beginSimpleToolAnimation(previous);
-assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, previous.layout.width);
+assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, previous.width);
 tick(0); tick(210);
-assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, (previous.layout.width + scope.expressionRoot.layout.width) / 2);
+assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, (previous.width + scope.expressionRoot.layout.width) / 2);
 tick(210);
 assert.equal(scope.uiState.simpleToolAnimation, null);
 reducedMotion = true;
-scope.beginSimpleToolAnimation(previous);
-assert.equal(scope.uiState.simpleToolAnimation, null);
+assert.equal(scope.captureSimpleToolTransition(), null);
 console.log('Playback layout, rewrite and distribution timing, commute, and simple tool transitions passed.');

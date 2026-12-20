@@ -5730,14 +5730,13 @@ ctx.font = SETTINGS.textFont;
             return node;
         }
         function finishOperation(options) {
-            const previousRoot = stableExpressionState?.root;
             expressionRoot = normalizeExpressionTree(expressionRoot);
             syncCurrentExpressionRoot();
             const expressionChanged = rememberExpressionChangeForUndo();
             clearSelection();
             clearInteraction(options);
             layoutExpression(expressionRoot);
-            if (expressionChanged && options?.animate) beginSimpleToolAnimation(previousRoot);
+            if (expressionChanged && options?.transition) beginSimpleToolAnimation(options.transition);
             renderLevelInfo(currentLevelIndex);
             renderToolArea();
             refreshStatus();
@@ -6210,9 +6209,10 @@ ctx.font = SETTINGS.textFont;
 
         function getSimpleToolParts(root) {
             const parts = [];
-            const add = (node, layout, key, depth, foreground) => {
+            const add = (node, layout, key, depth, foreground, neighbors = null) => {
                 const sprite = new ExprNode(node.type, [], node.value);
-                parts.push({ sprite, layout, key, depth, foreground,
+                const sourceKey = neighbors ? `${node.type}:${neighbors.join(":")}` : node.id;
+                parts.push({ sprite, layout, key, sourceKey, neighbors, depth, foreground,
                     x: layout.x + layout.width / 2, y: layout.y + layout.height / 2 });
             };
             const visit = (node, depth, foreground) => {
@@ -6229,8 +6229,9 @@ ctx.font = SETTINGS.textFont;
                         const layout = sum
                             ? { x: node.left(), y: relHLine(node, index) - size / 2, width: node.layout.width, height: size }
                             : { x: relVLine(node, index) - size / 2, y: node.top(), width: size, height: node.layout.height };
-                        const neighbors = node.args.slice(index - 1, index + 1).map(expressionToFullyParenthesizedText);
-                        add(node, layout, `${node.type}:${neighbors.join(":")}`, depth, foreground);
+                        const neighbors = node.args.slice(index - 1, index + 1);
+                        const key = `${node.type}:${neighbors.map(expressionToFullyParenthesizedText).join(":")}`;
+                        add(node, layout, key, depth, foreground, neighbors.map(child => child.id));
                     }
                 }
             };
@@ -6250,20 +6251,36 @@ ctx.font = SETTINGS.textFont;
             const unmatchedBefore = new Set(before);
             const unmatchedAfter = new Set(after);
             const pairs = [];
-            // Keep the same symbols and separators attached to their neighbors whenever possible.
-            for (const exact of [true, false]) {
+            const pair = (from, to) => {
+                pairs.push({ part: to, from: from.layout, to: to.layout, startOpacity: 1, endOpacity: 1 });
+                unmatchedBefore.delete(from);
+                unmatchedAfter.delete(to);
+            };
+            const matchRemaining = accepts => {
                 for (const from of unmatchedBefore) {
-                    const to = closest(from, unmatchedAfter, candidate => exact ? candidate.key === from.key
-                        : from.sprite.type !== "value" && candidate.sprite.type === from.sprite.type);
-                    if (!to) continue;
-                    pairs.push({ part: to, from: from.layout, to: to.layout, startOpacity: 1, endOpacity: 1 });
-                    unmatchedBefore.delete(from);
-                    unmatchedAfter.delete(to);
+                    const to = closest(from, unmatchedAfter, candidate => accepts(from, candidate));
+                    if (to) pair(from, to);
                 }
+            };
+
+            // Unchanged nodes can shift in the layout. Reserve their exact counterparts
+            // before matching newly built parts of the selected expression by appearance.
+            const afterBySource = new Map(after.map(part => [part.sourceKey, part]));
+            for (const from of before) {
+                const to = afterBySource.get(from.sourceKey);
+                if (to && unmatchedAfter.has(to)) pair(from, to);
             }
+            // A separator at the edge of a rewrite still borders the same outside operand.
+            matchRemaining((from, to) => from.neighbors && to.neighbors && from.sprite.type === to.sprite.type &&
+                from.neighbors.some((id, side) => id === to.neighbors[side]));
+
+            const changedBefore = [...unmatchedBefore];
+            const changedAfter = [...unmatchedAfter];
+            matchRemaining((from, to) => from.key === to.key);
+            matchRemaining((from, to) => from.sprite.type !== "value" && from.sprite.type === to.sprite.type);
             for (const entering of [false, true]) {
                 for (const part of entering ? unmatchedAfter : unmatchedBefore) {
-                    const neighbor = closest(part, entering ? before : after, () => true) || part;
+                    const neighbor = closest(part, entering ? changedBefore : changedAfter, () => true) || part;
                     const nudge = delta => Math.max(-18, Math.min(18, delta * 0.45));
                     const faded = { ...part.layout, x: part.layout.x + nudge(neighbor.x - part.x),
                         y: part.layout.y + nudge(neighbor.y - part.y) };
@@ -6305,14 +6322,21 @@ ctx.font = SETTINGS.textFont;
             }
         }
 
-        function beginSimpleToolAnimation(previousRoot) {
-            if (!previousRoot || compilingMoves || isDemoModeActive() ||
-                window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+        function getSimpleToolPose() {
+            const { width, height } = expressionRoot.layout;
+            return { width, height, parts: getSimpleToolParts(expressionRoot) };
+        }
 
-            layoutExpression(previousRoot);
-            const pairs = matchSimpleToolParts(getSimpleToolParts(previousRoot), getSimpleToolParts(expressionRoot));
-            const before = previousRoot.layout;
-            const after = expressionRoot.layout;
+        function captureSimpleToolTransition() {
+            if (compilingMoves || isDemoModeActive() ||
+                window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+            layoutExpression(expressionRoot);
+            return getSimpleToolPose();
+        }
+
+        function beginSimpleToolAnimation(before) {
+            const after = getSimpleToolPose();
+            const pairs = matchSimpleToolParts(before.parts, after.parts);
             const displayRoot = new ExprNode("animation");
             const animation = { displayRoot, frameId: null };
             const setProgress = progress => {
@@ -7939,6 +7963,13 @@ ctx.font = SETTINGS.textFont;
             return replaceSelectedNode(replacementNode);
         }
 
+        function replaceSelectedRangeWithAnimation(replacement) {
+            const transition = captureSimpleToolTransition();
+            replaceSelectedRange(replacement);
+            finishOperation({ transition });
+            return true;
+        }
+
         function replaceNodeByReference(currentNode, targetNode, replacementNode) {
             for (let i = 0; i < currentNode.args.length; i++) {
                 if (currentNode.args[i] === targetNode) {
@@ -8235,9 +8266,7 @@ ctx.font = SETTINGS.textFont;
             if (!replacement) {
                 return false;
             }
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function getIdentityEliminationData() {
@@ -8918,9 +8947,7 @@ ctx.font = SETTINGS.textFont;
                 refreshStatus();
                 return false;
             }
-            replaceSelectedRange(makeSignedIntegerNode(entered));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(makeSignedIntegerNode(entered));
         }
 
         function canEvaluate() {
@@ -9359,36 +9386,25 @@ ctx.font = SETTINGS.textFont;
             if (identityKind === "addZero") {
                 const first = positionKind === "top" ? new ExprNode("value", [], "0") : cloneSelectedRangeNode();
                 const second = positionKind === "top" ? cloneSelectedRangeNode() : new ExprNode("value", [], "0");
-                replaceSelectedRange(makeSumFromTerms([first, second]));
-                finishOperation({ animate: true });
-                return true;
+                return replaceSelectedRangeWithAnimation(makeSumFromTerms([first, second]));
             }
 
             if (identityKind === "multiplyByOne") {
                 const first = positionKind === "left" ? new ExprNode("value", [], "1") : cloneSelectedRangeNode();
                 const second = positionKind === "left" ? cloneSelectedRangeNode() : new ExprNode("value", [], "1");
-                replaceSelectedRange(makeProductFromFactors([first, second]));
-                finishOperation({ animate: true });
-                return true;
+                return replaceSelectedRangeWithAnimation(makeProductFromFactors([first, second]));
             }
 
             if (identityKind === "doubleNegative") {
                 const negatives = [new ExprNode("value", [], "-1"), new ExprNode("value", [], "-1")];
                 const selected = cloneSelectedRangeNode();
-                if (positionKind === "left") {
-                    replaceSelectedRange(makeProductFromFactors([...negatives, selected]));
-                } else {
-                    replaceSelectedRange(makeProductFromFactors([selected, ...negatives]));
-                }
-                finishOperation({ animate: true });
-                return true;
+                const factors = positionKind === "left" ? [...negatives, selected] : [selected, ...negatives];
+                return replaceSelectedRangeWithAnimation(makeProductFromFactors(factors));
             }
 
             if (identityKind === "doubleInverse") {
                 const selected = cloneSelectedRangeNode();
-                replaceSelectedRange(makeInverseNode(makeInverseNode(selected)));
-                finishOperation({ animate: true });
-                return true;
+                return replaceSelectedRangeWithAnimation(makeInverseNode(makeInverseNode(selected)));
             }
 
             return false;
@@ -9423,9 +9439,7 @@ ctx.font = SETTINGS.textFont;
             if (!selectedNode) {
                 return false;
             }
-            replaceSelectedRange(makeInverseNode(makeInverseNode(selectedNode)));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(makeInverseNode(makeInverseNode(selectedNode)));
         }
 
         function applyEliminateDoubleInverse() {
@@ -9433,9 +9447,7 @@ ctx.font = SETTINGS.textFont;
             if (!data) {
                 return false;
             }
-            replaceSelectedRange(cloneNode(data.innerExpression));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(cloneNode(data.innerExpression));
         }
 
         function applyDistributeInverseOverProduct() {
@@ -9452,9 +9464,7 @@ ctx.font = SETTINGS.textFont;
             const replacement = makeProductFromFactors(
                 productNode.args.map(factor => makeInverseNode(factor))
             );
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyFactorProductOfInverses() {
@@ -9472,9 +9482,7 @@ ctx.font = SETTINGS.textFont;
                 selectedNode.args.map(child => cloneNode(child.args[0]))
             );
             const replacement = makeInverseNode(innerProduct);
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
 
@@ -11127,9 +11135,7 @@ ctx.font = SETTINGS.textFont;
             const replacement = kept.length
                 ? makeProductFromFactors([new ExprNode("value", [], "1"), ...kept])
                 : new ExprNode("value", [], "1");
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyIdentityElimination() {
@@ -11138,37 +11144,10 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            if (selection.node.type === "sum") {
-                const kept = [];
-                for (let i = 0; i < selection.node.args.length; i++) {
-                    const inRange = i >= selection.firstPart && i <= selection.lastPart;
-                    const child = selection.node.args[i];
-                    if (inRange && child.type === "value" && child.value === "0") {
-                        continue;
-                    }
-                    kept.push(child);
-                }
-                selection.node.args = kept;
-                finishOperation({ animate: true });
-                return true;
-            }
-
-            if (selection.node.type === "prod") {
-                const kept = [];
-                for (let i = 0; i < selection.node.args.length; i++) {
-                    const inRange = i >= selection.firstPart && i <= selection.lastPart;
-                    const child = selection.node.args[i];
-                    if (inRange && child.type === "value" && child.value === "1") {
-                        continue;
-                    }
-                    kept.push(child);
-                }
-                selection.node.args = kept;
-                finishOperation({ animate: true });
-                return true;
-            }
-
-            return false;
+            const transition = captureSimpleToolTransition();
+            selection.node.args = selection.node.args.filter(child => !data.targets.includes(child));
+            finishOperation({ transition });
+            return true;
         }
 
         function parseNumberList(text, mode) {
@@ -11284,9 +11263,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             const replacement = makeProductFromFactors(parsed.nums.map(n => new ExprNode("value", [], String(n))));
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyWriteNumberAsSum() {
@@ -11316,9 +11293,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             const replacement = makeSumFromTerms(parsed.nums.map(n => new ExprNode("value", [], String(n))));
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyEvaluate() {
@@ -11343,9 +11318,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            replaceSelectedRange(new ExprNode("value", [], formatEvaluationResultForExpression(target)));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(new ExprNode("value", [], formatEvaluationResultForExpression(target)));
         }
 
         function applyNumericalEquivalence() {
@@ -11384,9 +11357,7 @@ ctx.font = SETTINGS.textFont;
                 const replacement = parsed.mode === "sum"
                     ? makeSumFromTerms(parsed.nums.map(n => new ExprNode("value", [], String(n))))
                     : makeProductFromFactors(parsed.nums.map(n => new ExprNode("value", [], String(n))));
-                replaceSelectedRange(replacement);
-                finishOperation({ animate: true });
-                return true;
+                return replaceSelectedRangeWithAnimation(replacement);
             }
 
             const target = evaluateWholeNumberBuilderNode(selectedNode);
@@ -11409,9 +11380,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            replaceSelectedRange(new ExprNode("value", [], String(target)));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(new ExprNode("value", [], String(target)));
         }
 
         function applyEvaluateSumOrProduct(expectedType) {
@@ -11440,9 +11409,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            replaceSelectedRange(new ExprNode("value", [], String(target)));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(new ExprNode("value", [], String(target)));
         }
 
         function applyEvaluateSum() {
@@ -11477,25 +11444,20 @@ ctx.font = SETTINGS.textFont;
 
             if (target < 0) {
                 const positiveValue = Math.abs(target);
-                replaceSelectedRange(
+                return replaceSelectedRangeWithAnimation(
                     makeProductFromFactors([
                         new ExprNode("value", [], "-1"),
                         new ExprNode("value", [], String(positiveValue))
                     ])
                 );
-            } else {
-                replaceSelectedRange(new ExprNode("value", [], String(target)));
             }
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(new ExprNode("value", [], String(target)));
         }
 
         function applyDoubleNegative() {
             const selectedNode = cloneSelectedRangeNode();
             if (selectedNode && selectedNode.type === "value" && selectedNode.value === "1") {
-                replaceSelectedRange(makeProductFromFactors([valueNode("-1"), valueNode("-1")]));
-                finishOperation({ animate: true });
-                return true;
+                return replaceSelectedRangeWithAnimation(makeProductFromFactors([valueNode("-1"), valueNode("-1")]));
             }
 
             const data = getDoubleNegativeData();
@@ -11513,9 +11475,7 @@ ctx.font = SETTINGS.textFont;
                 }
             }
             const replacement = makeProductFromFactors([new ExprNode("value", [], "1"), ...kept]);
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyZeroProduct() {
@@ -11523,9 +11483,7 @@ ctx.font = SETTINGS.textFont;
             if (!data) {
                 return false;
             }
-            replaceSelectedRange(new ExprNode("value", [], "0"));
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(new ExprNode("value", [], "0"));
         }
 
         function applyCancelOpposites() {
@@ -11556,9 +11514,7 @@ ctx.font = SETTINGS.textFont;
                 }
             }
             const replacement = makeSumFromTerms([new ExprNode("value", [], "0"), ...kept]);
-            replaceSelectedRange(replacement);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(replacement);
         }
 
         function applyCommuteRotationWithPostview(direction, animated = false) {
@@ -11749,9 +11705,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
 
-            replaceSelectedRange(parsed.node);
-            finishOperation({ animate: true });
-            return true;
+            return replaceSelectedRangeWithAnimation(parsed.node);
         }
 
 
@@ -13082,8 +13036,7 @@ function renderToolArea() {
             const completedAction = solutionRecorder?.actions.at(-1);
             if (completedAction) completedAction.numericalRewrite = { from, to: value };
             advanceDemoStep();
-            replaceSelectedRange(textToExpression(value));
-            finishOperation({ animate: true });
+            replaceSelectedRangeWithAnimation(textToExpression(value));
             rememberGuidedUndoPoint(undoPoint);
         }
 
