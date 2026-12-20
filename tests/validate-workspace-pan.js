@@ -302,7 +302,7 @@ const boundsScope = vm.createContext({
     SETTINGS: { expressionOutline: true, expressionOutlinePadding: 16 },
     getExpressionBounds: () => ({ left: 20, top: 20, right: 60, bottom: 80 }),
     getSelectionMargin: () => 8,
-    workspaceSceneBounds: null, workspaceHomeLeft: null,
+    workspaceSceneBounds: null, workspaceHomeLeft: null, workspaceHomeTop: null,
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
@@ -322,8 +322,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds
 assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
     "Reset aligns the expression layout with the top of the safe area");
 boundsScope.workspaceHomeLeft = 700;
+boundsScope.workspaceHomeTop = 200;
+boundsScope.workspaceSceneBounds.top = -400;
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
-    "Playback starts and resets at the working expression, even when the original can fit");
+    "Playback starts and resets at the working expression");
+assert.equal(boundsScope.getDefaultWorkspacePan().y, -190,
+    "Completed cards above the expression do not change the reset position");
 boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
 assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
     "A narrow workspace also starts at the working expression");

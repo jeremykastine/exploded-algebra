@@ -77,7 +77,7 @@ console.log("Player compatibility checks for legacy step visibility passed.");
 
 function checkImportAndExport() {
   const scope = vm.createContext({ window: {}, compilingMoves: false,
-    workspaceRewriteFlight: null, workspaceRewriteColumns: null });
+    workspaceRewriteFlight: null, workspaceRewriteLists: null });
   vm.runInContext(fs.readFileSync(path.join(root, "exploded-algebra-renderer.js"), "utf8"), scope);
   vm.runInContext("const ExplodedAlgebraRenderer = window.ExplodedAlgebraRenderer;", scope);
   vm.runInContext(fs.readFileSync(path.join(root, "conventional-notation.js"), "utf8"), scope);
