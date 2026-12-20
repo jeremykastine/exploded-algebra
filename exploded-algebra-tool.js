@@ -6078,7 +6078,7 @@ ctx.font = SETTINGS.textFont;
                 if (uiState.distributionAnimation !== model) return;
                 if (start === null) start = timestamp;
 
-                let elapsed = timestamp - start;
+                let elapsed = (timestamp - start) * 2;
                 const phase = phases.find(step => {
                     if (elapsed < step.duration) return true;
                     elapsed -= step.duration;
@@ -6105,54 +6105,50 @@ ctx.font = SETTINGS.textFont;
             model.frameId = requestAnimationFrame(tick);
         }
 
-        function createWorkspaceCardFace(width, height) {
-            const face = document.createElementNS(SVG_NS, "rect");
-            face.setAttribute("class", "workspace-rewrite-card-face");
-            face.setAttribute("width", width);
-            face.setAttribute("height", height);
-            face.setAttribute("rx", "6");
-            return face;
-        }
-
         const REWRITE_LIST_GAP = 8;
-        const REWRITE_LIST_INDENT = 22;
 
-        function createWorkspaceRewriteCard(from, to, index, offset) {
+        function createWorkspaceRewriteCard(from, to, index, offsetX, offsetY) {
             const before = textToExpression(from);
             const after = textToExpression(to);
             measureNodeWithContext(before, ctx, SETTINGS);
             measureNodeWithContext(after, ctx, SETTINGS);
 
             const padding = 10;
-            const arrowSlot = 42;
+            const sideGap = 8;
             const height = Math.max(before.layout.height, after.layout.height) + 2 * padding;
-            const arrowX = padding + before.layout.width;
-            const afterX = arrowX + arrowSlot;
-            const width = afterX + after.layout.width + padding;
-            placeNodeWithSettings(before, padding, (height - before.layout.height) / 2, SETTINGS);
-            placeNodeWithSettings(after, afterX, (height - after.layout.height) / 2, SETTINGS);
+            const beforeWidth = before.layout.width + 2 * padding;
+            const afterWidth = after.layout.width + 2 * padding;
+            const afterX = beforeWidth + sideGap;
+            const width = afterX + afterWidth;
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.rewriteIndex = index;
             element.setAttribute("class", "workspace-rewrite-card");
             element.setAttribute("aria-label", `Rewrite ${index + 1}: ${from} to ${to}`);
-            element.appendChild(createWorkspaceCardFace(width, height));
+            const hitArea = document.createElementNS(SVG_NS, "rect");
+            hitArea.setAttribute("class", "workspace-rewrite-card-hit-area");
+            hitArea.setAttribute("width", width);
+            hitArea.setAttribute("height", height);
+            element.appendChild(hitArea);
 
-            const drawSide = (root, side) => {
+            const drawSide = (root, side, x, sideWidth) => {
                 const group = document.createElementNS(SVG_NS, "g");
                 group.dataset.rewriteSide = side;
+                const face = document.createElementNS(SVG_NS, "rect");
+                face.setAttribute("class", "workspace-rewrite-card-face");
+                face.setAttribute("x", x);
+                face.setAttribute("width", sideWidth);
+                face.setAttribute("height", height);
+                face.setAttribute("rx", "6");
+                group.appendChild(face);
                 element.appendChild(group);
+                placeNodeWithSettings(root, x + padding, (height - root.layout.height) / 2, SETTINGS);
                 drawNodeRecursiveToContext(root, createSvgContext(group), SETTINGS, isCommuteSeparatorHidden);
             };
-            drawSide(before, "before");
-            const arrow = document.createElementNS(SVG_NS, "path");
-            arrow.setAttribute("d", "M8 0 H34 M28 -5 L34 0 L28 5");
-            arrow.setAttribute("class", "workspace-rewrite-arrow");
-            arrow.setAttribute("transform", `translate(${arrowX} ${height / 2})`);
-            element.appendChild(arrow);
-            drawSide(after, "after");
-            return { element, offset, width, height, beforeCenter: padding + before.layout.width / 2,
-                afterCenter: afterX + after.layout.width / 2 };
+            drawSide(before, "before", 0, beforeWidth);
+            drawSide(after, "after", afterX, afterWidth);
+            return { element, offsetX, offsetY, width, height, beforeCenter: beforeWidth / 2,
+                afterCenter: afterX + afterWidth / 2 };
         }
 
         function getWorkspaceRewriteLists(rewrites) {
@@ -6165,10 +6161,12 @@ ctx.font = SETTINGS.textFont;
                 remaining.dataset.rewriteGroup = "remaining";
                 used.setAttribute("aria-label", "Completed rewrites");
                 remaining.setAttribute("aria-label", "Upcoming rewrites");
-                let offset = 0;
+                let offsetX = 0;
+                let offsetY = 0;
                 const cards = rewrites.map(([from, to], index) => {
-                    const card = createWorkspaceRewriteCard(from, to, index, offset);
-                    offset += card.height + REWRITE_LIST_GAP;
+                    const card = createWorkspaceRewriteCard(from, to, index, offsetX, offsetY);
+                    offsetX += card.width + REWRITE_LIST_GAP;
+                    offsetY += card.height + REWRITE_LIST_GAP;
                     return card;
                 });
                 workspaceRewriteLists = { rewrites, sumGap, productGap, used, remaining, cards, startIndex: -1 };
@@ -6188,13 +6186,13 @@ ctx.font = SETTINGS.textFont;
             if (index < step) {
                 const latest = cards[step - 1];
                 return {
-                    x: bounds.left - gap - card.width - (step - 1 - index) * REWRITE_LIST_INDENT,
-                    y: bounds.top - gap - latest.height + card.offset - latest.offset
+                    x: bounds.left - gap - latest.width + card.offsetX - latest.offsetX,
+                    y: bounds.top - gap - latest.height + card.offsetY - latest.offsetY
                 };
             }
             return {
-                x: bounds.right + gap + (index - step) * REWRITE_LIST_INDENT,
-                y: bounds.bottom + gap + card.offset - cards[step].offset
+                x: bounds.right + gap + card.offsetX - cards[step].offsetX,
+                y: bounds.bottom + gap + card.offsetY - cards[step].offsetY
             };
         }
 
@@ -6209,8 +6207,9 @@ ctx.font = SETTINGS.textFont;
             if (flight?.listOrigin) {
                 const progress = flight.listProgress;
                 if (flight.index === numericalRewriteIndex) {
-                    usedX = upcomingX = -REWRITE_LIST_INDENT * progress;
-                    usedY = upcomingY = -(cards[flight.index].height + REWRITE_LIST_GAP) * progress;
+                    const card = cards[flight.index];
+                    usedX = upcomingX = -(card.width + REWRITE_LIST_GAP) * progress;
+                    usedY = upcomingY = -(card.height + REWRITE_LIST_GAP) * progress;
                 } else {
                     // The new expression can change size when the rewrite commits.
                     // Start the upcoming list where it finished the previous slide.
