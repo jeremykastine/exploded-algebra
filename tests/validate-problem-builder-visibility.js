@@ -102,6 +102,7 @@ function checkImportAndExport() {
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);
   scope.captureGuidedUndoPoint = () => null;
   scope.rememberGuidedUndoPoint = () => {};
+  scope.stopWorkspaceMomentum = () => {};
   scope.isNumericalRewriteTool = tool => tool === "numericalRewrite";
 
   const initial = "((x)+(2)+(4))";

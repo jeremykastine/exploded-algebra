@@ -5175,8 +5175,8 @@ ctx.font = SETTINGS.textFont;
         function applyWorkspaceZoomSizing() {
             const width = getSvgWidth(workspaceSvg);
             const height = getSvgHeight(workspaceSvg);
-            const scaledWidth = Math.ceil(width * workspaceZoom);
-            const scaledHeight = Math.ceil(height * workspaceZoom);
+            const scaledWidth = width * workspaceZoom;
+            const scaledHeight = height * workspaceZoom;
             workspaceSvg.style.width = `${scaledWidth}px`;
             workspaceSvg.style.height = `${scaledHeight}px`;
             workspaceSvg.style.marginLeft = "0px";
@@ -6106,6 +6106,28 @@ ctx.font = SETTINGS.textFont;
         }
 
         const REWRITE_LIST_GAP = 8;
+        const REWRITE_EXPRESSION_GAP = 20;
+
+        function createWorkspaceEndpoint(text, name, label) {
+            const root = textToExpression(text);
+            measureNodeWithContext(root, ctx, SETTINGS);
+            const { width, height } = root.layout;
+            const size = Math.max(width, height) + 16;
+            placeNodeWithSettings(root, (size - width) / 2, (size - height) / 2, SETTINGS);
+
+            const element = document.createElementNS(SVG_NS, "g");
+            element.dataset.workspaceExploded = name;
+            element.setAttribute("pointer-events", "none");
+            element.setAttribute("role", "img");
+            element.setAttribute("aria-label", `${label}: ${ExplodedAlgebraRenderer.expressionToCompactText(root, true).replace(/\s+/g, " ")}`);
+            const face = document.createElementNS(SVG_NS, "rect");
+            face.setAttribute("class", "workspace-playback-endpoint-face");
+            face.setAttribute("width", size);
+            face.setAttribute("height", size);
+            element.appendChild(face);
+            drawNodeRecursiveToContext(root, createSvgContext(element), SETTINGS, isCommuteSeparatorHidden);
+            return { element, size };
+        }
 
         function createWorkspaceRewriteCard(from, to, index, offsetX, offsetY) {
             const before = textToExpression(from);
@@ -6151,9 +6173,10 @@ ctx.font = SETTINGS.textFont;
                 afterCenter: afterX + afterWidth / 2 };
         }
 
-        function getWorkspaceRewriteLists(rewrites) {
+        function getWorkspaceRewriteLists(playback) {
+            const rewrites = playback.r;
             const { sumGap, productGap } = SETTINGS;
-            if (workspaceRewriteLists?.rewrites !== rewrites ||
+            if (workspaceRewriteLists?.playback !== playback ||
                 workspaceRewriteLists.sumGap !== sumGap || workspaceRewriteLists.productGap !== productGap) {
                 const used = document.createElementNS(SVG_NS, "g");
                 const remaining = document.createElementNS(SVG_NS, "g");
@@ -6169,7 +6192,10 @@ ctx.font = SETTINGS.textFont;
                     offsetY += card.height + REWRITE_LIST_GAP;
                     return card;
                 });
-                workspaceRewriteLists = { rewrites, sumGap, productGap, used, remaining, cards, startIndex: -1 };
+                const original = createWorkspaceEndpoint(playback.s, "original", "Original expression");
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination expression");
+                workspaceRewriteLists = { playback, sumGap, productGap, used, remaining, cards,
+                    original, destination, startIndex: -1 };
             }
 
             const { used, remaining, cards, startIndex } = workspaceRewriteLists;
@@ -6182,7 +6208,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function positionWorkspaceRewriteCard(card, index, cards, step, bounds) {
-            const gap = 20;
+            const gap = REWRITE_EXPRESSION_GAP;
             if (index < step) {
                 const latest = cards[step - 1];
                 return {
@@ -6196,10 +6222,28 @@ ctx.font = SETTINGS.textFont;
             };
         }
 
+        function getWorkspaceRewriteBounds(cards, step, bounds) {
+            const scene = { ...bounds };
+            if (step > 0) {
+                const first = positionWorkspaceRewriteCard(cards[0], 0, cards, step, bounds);
+                scene.left = first.x;
+                scene.top = first.y;
+            }
+            if (step < cards.length) {
+                const lastIndex = cards.length - 1;
+                const last = cards[lastIndex];
+                const position = positionWorkspaceRewriteCard(last, lastIndex, cards, step, bounds);
+                scene.right = position.x + last.width;
+                scene.bottom = position.y + last.height;
+            }
+            return scene;
+        }
+
         function shiftWorkspaceRewriteLists() {
             if (!workspaceRewriteLists) return;
-            const { used, remaining, cards, bounds } = workspaceRewriteLists;
+            const { used, remaining, cards, bounds, scene, original, destination } = workspaceRewriteLists;
             const flight = workspaceRewriteFlight;
+            let { left, top, right, bottom } = scene;
             let usedX = 0;
             let usedY = 0;
             let upcomingX = 0;
@@ -6210,15 +6254,25 @@ ctx.font = SETTINGS.textFont;
                     const card = cards[flight.index];
                     usedX = upcomingX = -(card.width + REWRITE_LIST_GAP) * progress;
                     usedY = upcomingY = -(card.height + REWRITE_LIST_GAP) * progress;
+                    const nextScene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex + 1, bounds);
+                    left += (nextScene.left - left) * progress;
+                    top += (nextScene.top - top) * progress;
+                    right += (nextScene.right - right) * progress;
+                    bottom += (nextScene.bottom - bottom) * progress;
                 } else {
                     // The new expression can change size when the rewrite commits.
                     // Start the upcoming list where it finished the previous slide.
                     upcomingX = (flight.listOrigin.right - bounds.right) * (1 - progress);
                     upcomingY = (flight.listOrigin.bottom - bounds.bottom) * (1 - progress);
+                    right += upcomingX;
+                    bottom += upcomingY;
                 }
             }
             used.setAttribute("transform", `translate(${usedX} ${usedY})`);
             remaining.setAttribute("transform", `translate(${upcomingX} ${upcomingY})`);
+            const gap = REWRITE_EXPRESSION_GAP;
+            original.element.setAttribute("transform", `translate(${left - gap - original.size} ${top - gap - original.size})`);
+            destination.element.setAttribute("transform", `translate(${right + gap} ${bottom + gap})`);
         }
 
         function drawWorkspaceExpressions(current, accessibleRoot, outline) {
@@ -6241,13 +6295,14 @@ ctx.font = SETTINGS.textFont;
             };
             workspaceHomeLeft = bounds.left;
             workspaceHomeTop = bounds.top;
-            const lists = getWorkspaceRewriteLists(playback.r);
+            const lists = getWorkspaceRewriteLists(playback);
             lists.bounds = bounds;
-            const { used, remaining, cards } = lists;
+            const { used, remaining, cards, original, destination } = lists;
+            const scene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex, bounds);
+            lists.scene = scene;
             const next = cards[numericalRewriteIndex];
             const canRewrite = next && !workspaceRewriteFlight && uiState.stage === "idle" &&
                 selection.node && getMatchingPlaybackRewrite(cloneSelectedRangeNode());
-            const scene = { ...currentBounds };
             cards.forEach((card, index) => {
                 const { x, y } = positionWorkspaceRewriteCard(card, index, cards, numericalRewriteIndex, bounds);
                 card.x = x;
@@ -6264,13 +6319,11 @@ ctx.font = SETTINGS.textFont;
                     card.element.removeAttribute("tabindex");
                     card.element.removeAttribute("aria-disabled");
                 }
-                scene.left = Math.min(scene.left, x);
-                scene.top = Math.min(scene.top, y);
-                scene.right = Math.max(scene.right, x + card.width);
-                scene.bottom = Math.max(scene.bottom, y + card.height);
             });
+            workspaceSvg.appendChild(original.element);
             if (numericalRewriteIndex > 0) workspaceSvg.appendChild(used);
             if (next) workspaceSvg.appendChild(remaining);
+            workspaceSvg.appendChild(destination.element);
             shiftWorkspaceRewriteLists();
 
             let label = `Current expression: ${currentText}`;
@@ -6280,7 +6333,11 @@ ctx.font = SETTINGS.textFont;
             }
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
-            return scene;
+            const gap = REWRITE_EXPRESSION_GAP;
+            return {
+                left: scene.left - gap - original.size, top: scene.top - gap - original.size,
+                right: scene.right + gap + destination.size, bottom: scene.bottom + gap + destination.size
+            };
         }
 
         function drawWorkspaceRewriteFlight() {
@@ -6297,29 +6354,16 @@ ctx.font = SETTINGS.textFont;
             shiftWorkspaceRewriteLists();
         }
 
-        function getWorkspaceRewriteReveal(done, next) {
-            if (workspaceViewManuallyPanned) return null;
-            const right = next ? next.x + next.width : workspaceDisplayBounds.right;
-            const bottom = next ? next.y + next.height : workspaceDisplayBounds.bottom;
-            for (const { left, top } of [workspaceSceneBounds, { left: done.x, top: done.y }]) {
-                const x = Math.max(workspacePanX, 12 - left * workspaceZoom);
-                const y = Math.max(workspacePanY, 12 - top * workspaceZoom);
-                if (x + right * workspaceZoom <= svgContainer.clientWidth - 12 &&
-                    y + bottom * workspaceZoom <= svgContainer.clientHeight - 12) return { x, y };
-            }
-            return null;
-        }
-
         function playNextWorkspaceRewrite(selected = cloneSelectedRangeNode()) {
             if (workspaceRewriteFlight || uiState.stage !== "idle" || !getMatchingPlaybackRewrite(selected)) return false;
 
             const index = numericalRewriteIndex;
             const card = workspaceRewriteLists?.cards[index];
+            stopWorkspaceMomentum();
             if (!card || compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
                 return commitRestrictedNumericalRewrite(selected);
             }
 
-            stopWorkspaceMomentum();
             const target = getSelectionRectangleForNodeRange(selection.node, selection.firstPart, selection.lastPart);
             const targetX = target.x + target.width / 2;
             const targetY = target.y + target.height / 2;
@@ -6340,10 +6384,8 @@ ctx.font = SETTINGS.textFont;
             element.setAttribute("transform", `translate(${from.x} ${from.y})`);
             drawExpression();
 
-            const glide = (phase, start, end, duration, complete, reveal = null) => {
+            const glide = (phase, start, end, duration, complete) => {
                 let firstFrame;
-                const startPanX = workspacePanX;
-                const startPanY = workspacePanY;
                 workspaceSvg.dataset.rewritePhase = phase;
                 const tick = timestamp => {
                     if (workspaceRewriteFlight !== flight) return;
@@ -6359,8 +6401,6 @@ ctx.font = SETTINGS.textFont;
                         flight.listProgress = t;
                         shiftWorkspaceRewriteLists();
                     }
-                    if (reveal) setWorkspacePan(startPanX + (reveal.x - startPanX) * t,
-                        startPanY + (reveal.y - startPanY) * t);
                     if (time < 1) flight.frameId = requestAnimationFrame(tick);
                     else complete();
                 };
@@ -6378,14 +6418,11 @@ ctx.font = SETTINGS.textFont;
                         return;
                     }
                     const done = workspaceRewriteLists.cards[index];
-                    const next = workspaceRewriteLists.cards[numericalRewriteIndex];
-                    const reveal = getWorkspaceRewriteReveal(done, next);
                     glide("archive", overAfter, { x: done.x, y: done.y, scale: 1 }, 520, () => {
                         clearWorkspaceRewriteFlight();
                         refreshStatus();
                         drawExpression();
-                        if (reveal) setWorkspacePan(reveal.x, reveal.y);
-                    }, reveal);
+                    });
                 });
             });
             return true;
@@ -6469,15 +6506,14 @@ ctx.font = SETTINGS.textFont;
             drawExpressionOutlineToContext(explodedDisplayRoot, ctx, { ...SETTINGS, expressionOutlineColor: "#444444" });
             drawDemoSelectionPrompt();
             drawWorkspaceRewriteFlight();
-            if (!workspaceViewManuallyPanned && (builder ||
-                (uiState.stage === "idle" && !uiState.distributionAnimation && !workspaceRewriteFlight && isMinimalPlaybackComplete()))) {
+            if (!workspaceViewManuallyPanned && builder) {
                 resetWorkspacePanToDefault();
             }
 
             // setSvgSize restores the SVG's CSS size when the expression changes.
             // Keep its rendered size in sync with the current workspace zoom.
             applyWorkspaceZoomSizing();
-            setWorkspacePan(workspacePanX, workspacePanY);
+            if (!workspaceRewriteLists) setWorkspacePan(workspacePanX, workspacePanY);
 
         }
 

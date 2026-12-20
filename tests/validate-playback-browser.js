@@ -103,7 +103,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             'The operators have no white rectangular backings');
         assert((await workspace.locator('.workspace-rewrite-card-face').evaluateAll(faces =>
             faces.every(face => getComputedStyle(face).fill === 'none'))), 'Playback card faces are transparent');
-        assert.equal(await workspace.locator('[data-workspace-exploded], .workspace-playback-arrow').count(), 0);
+        const originalBox = workspace.locator('[data-workspace-exploded="original"] > .workspace-playback-endpoint-face');
+        const destinationBox = workspace.locator('[data-workspace-exploded="goal"] > .workspace-playback-endpoint-face');
+        assert.equal(await workspace.locator('.workspace-playback-arrow').count(), 0);
+        for (const endpoint of [originalBox, destinationBox]) {
+            assert.equal(await endpoint.evaluate(rect => getComputedStyle(rect).fill), 'none');
+            assert.equal(await endpoint.getAttribute('rx'), null);
+            assert.equal(await endpoint.getAttribute('width'), await endpoint.getAttribute('height'));
+        }
         await assertExplodedOnly();
         assert.equal(await page.locator('#workspaceRewriteBackground, #nextNumericalRewrite').count(), 0);
         assert.deepEqual(await cardIndices(), [0]);
@@ -124,6 +131,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const initialBoxes = await cellBoxes();
         const [exploded, card] = initialBoxes;
         const close = (a, b) => assert(Math.abs(a - b) < 2, `Expected ${a} to be close to ${b}`);
+        const assertCurrentPosition = async before => {
+            const current = await currentOutline.boundingBox();
+            close(current.x, before.x);
+            close(current.y, before.y);
+        };
         const assertDiagonalOrder = async list => {
             const boxes = await Promise.all((await list.all()).map(card => card.boundingBox()));
             for (let i = 1; i < boxes.length; i++) {
@@ -133,6 +145,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         const assertPlaybackLayout = async () => {
             const current = await currentOutline.boundingBox();
+            const leftmost = await usedCards.count() ? await usedCards.first().boundingBox() : current;
+            const rightmost = await remainingCards.count() ? await remainingCards.last().boundingBox() : current;
+            const original = await originalBox.boundingBox();
+            const destination = await destinationBox.boundingBox();
+            assert(original.x + original.width < leftmost.x && original.y + original.height < leftmost.y);
+            assert(destination.x > rightmost.x + rightmost.width && destination.y > rightmost.y + rightmost.height);
             if (await usedCards.count()) {
                 const latest = await usedCards.last().boundingBox();
                 assert(latest.x + latest.width < current.x);
@@ -347,6 +365,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).index, 0);
         assert.equal(await usedCards.count(), 0);
         await select([0], 0, 1);
+        const anchoredCurrent = await currentOutline.boundingBox();
         assert.equal(await nextCard.getAttribute('aria-disabled'), 'false');
         await page.evaluate(() => {
             const svg = document.querySelector('#expressionWorkspaceSvg');
@@ -363,6 +382,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
         assert.deepEqual(await cardIndices(usedCards), [0]);
         assert.equal(await remainingCards.count(), 0);
+        await assertCurrentPosition(anchoredCurrent);
         await assertPlaybackLayout();
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['6', '2', 'x']);
         await select([], 0, 1);
@@ -370,6 +390,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await settled();
         assert.equal((await state()).complete, true);
         await page.waitForFunction(() => testEA.state.celebrated);
+        await assertCurrentPosition(anchoredCurrent);
         await assertPlaybackLayout();
         assert.deepEqual(await workspace.locator(':scope > text').allTextContents(), ['2', 'x', '6']);
         await page.evaluate(() => testEA.undoExpressionStep());
@@ -383,10 +404,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // The exploded expression remains selectable in the working view.
         const expanded = '(((2)*(2))+(1))';
         await open({ s: '(5)', r: [['(5)', expanded]], g: expanded });
+        await chooseZoom(75);
+        const beforeExpansion = await currentOutline.boundingBox();
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
-        assert((await usedCards.first().boundingBox()).x >= 0, 'The completed card is revealed when it fits');
+        await assertCurrentPosition(beforeExpansion);
         await assertPlaybackLayout();
         // Two equal sources are interchangeable occurrences; repeats remain two steps.
         const repeated = { s: '((6)+(6))', r: [['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']], g: '(((2)*(3))+((2)*(3)))' };
@@ -429,13 +452,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
         assert.equal(await usedCards.count(), 0);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '0');
+        const beforeFirst = await currentOutline.boundingBox();
         await numerical();
+        await assertCurrentPosition(beforeFirst);
         await select([], 1, 2); await numerical('pencil');
         assert.deepEqual(await cardIndices(usedCards), [0, 1]);
         assert.deepEqual(await cardIndices(remainingCards), [2]);
-        const oldestCompleted = await usedCards.first().boundingBox();
-        assert(oldestCompleted.x >= 0 && oldestCompleted.y >= 0, 'The full completed diagonal is revealed when it fits');
+        await assertCurrentPosition(beforeFirst);
+        await drag(550, 400, 120, 100);
+        const beforeLast = await currentOutline.boundingBox();
         await select([], 0, 1); await numerical();
+        await assertCurrentPosition(beforeLast);
         assert.equal((await state()).complete, true);
         assert.deepEqual(await cardIndices(usedCards), [0, 1, 2]);
         assert.equal(await remainingCards.count(), 0);
@@ -506,12 +533,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.evaluate(d => testEA.activateTool(d === 'left' ? 'distributeLeftToRight' : 'distributeRightToLeft'), direction);
             await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'spacing');
             await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.distributionPhase === 'before-copies');
-            const factorLabels = workspace.locator('text').filter({ hasText: /^x$/ });
+            const factorLabels = workspace.locator('text:not([data-workspace-exploded] *)').filter({ hasText: /^x$/ });
             assert.equal(await factorLabels.count(), 1);
             const movingFrame = await page.waitForFunction(() => {
                 const separation = testEA.getAnimation()?.separation;
                 if (!(separation > 0.18 && separation < 0.50)) return false;
-                const labels = document.querySelectorAll('#expressionWorkspaceSvg text');
+                const labels = document.querySelectorAll('#expressionWorkspaceSvg text:not([data-workspace-exploded] *)');
                 return Array.from(labels).filter(label => label.textContent === 'x').map(label => Number(label.getAttribute('y')));
             });
             const partlySeparated = await movingFrame.jsonValue();
