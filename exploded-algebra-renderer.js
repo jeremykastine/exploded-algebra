@@ -50,11 +50,8 @@ const SETTINGS = {
     previewDurationMs: 500,
     postviewDurationMs: 500,
     inverseFillColor: "black",
-    inverseOperatorColor: "white",
-    inverseDenominatorFill: "white",
     inverseDenominatorColor: "black",
     negativeUnitFillColor: "black",
-    negativeUnitTextColor: "white",
     bufferSize: 16,
     sumGap: null,
     productGap: null,
@@ -238,6 +235,7 @@ function drawOperatorCircle(drawingContext, centerX, centerY, diameter, fillStyl
 }
 
 let nextOperationBeamGradientId = 1;
+let nextSymbolMaskId = 1;
 
 function createOperationBeamPaint(drawingContext, type, start, end, crossPosition, shading, symbolWidth, endpoints) {
     if (end <= start) return "none";
@@ -792,16 +790,33 @@ class SvgDrawingContext {
         this.appendSvgElement(rect);
     }
 
-    fillRoundedRect(x, y, width, height, radius) {
+    fillCutoutRect(x, y, width, height, radius, drawCutouts) {
+        const mask = document.createElementNS(SVG_NS, "mask");
+        const id = `oops-symbol-mask-${nextSymbolMaskId++}`;
+        mask.setAttribute("id", id);
+        mask.setAttribute("maskUnits", "userSpaceOnUse");
+        mask.setAttribute("mask-type", "luminance");
+        mask.setAttribute("aria-hidden", "true");
         const rect = document.createElementNS(SVG_NS, "rect");
-        rect.setAttribute("x", String(x));
-        rect.setAttribute("y", String(y));
-        rect.setAttribute("width", String(width));
-        rect.setAttribute("height", String(height));
+        for (const [name, value] of Object.entries({ x, y, width, height })) {
+            mask.setAttribute(name, String(value));
+            rect.setAttribute(name, String(value));
+        }
+        const cutouts = createSvgContext(mask);
+        cutouts.font = this.font;
+        cutouts.textAlign = this.textAlign;
+        cutouts.textBaseline = this.textBaseline;
+        cutouts.fillStyle = "white";
+        cutouts.fillRect(x, y, width, height);
+        cutouts.fillStyle = "black";
+        drawCutouts(cutouts);
+        this.appendSvgElement(mask);
+
         const safeRadius = Math.max(0, Math.min(Number(radius) || 0, width / 2, height / 2));
         rect.setAttribute("rx", String(safeRadius));
         rect.setAttribute("ry", String(safeRadius));
         this.applyPaintAttributes(rect, "fill");
+        rect.setAttribute("mask", `url(#${id})`);
         this.appendSvgElement(rect);
     }
 
@@ -1266,7 +1281,7 @@ function drawNodeRecursiveToContext(
         return;
     }
     if (node.type === "inv") {
-        drawInverseBackgroundToContext(node, drawingContext, settings);
+        drawInverseToContext(node, drawingContext, settings);
         const denominatorColor = settings.inverseDenominatorColor || "black";
         const denominatorNodeForeground = child => nodeForeground(child) || denominatorColor;
         const denominatorSeparatorForeground = (child, separatorIndex) =>
@@ -1282,7 +1297,6 @@ function drawNodeRecursiveToContext(
                 denominatorSeparatorForeground
             );
         }
-        drawInverseForegroundToContext(node, drawingContext, settings);
         return;
     }
 
@@ -1308,33 +1322,13 @@ function drawNodeRecursiveToContext(
     );
 }
 
-function drawInverseBackgroundToContext(node, drawingContext, settings) {
+function drawInverseToContext(node, drawingContext, settings) {
     const denominatorLeft = node.left() + (node.layout.inverseDenominatorBoxLeft || 0);
     const denominatorTop = node.top() + (node.layout.inverseDenominatorBoxTop || 0);
     const denominatorWidth = node.layout.inverseDenominatorBoxWidth || 0;
     const denominatorHeight = node.layout.inverseDenominatorBoxHeight || 0;
     const cornerRadius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
 
-    drawingContext.save();
-    drawingContext.fillStyle = settings.inverseFillColor || "black";
-    drawingContext.fillRoundedRect(
-        node.left(),
-        node.top(),
-        node.layout.width,
-        node.layout.height,
-        cornerRadius
-    );
-    drawingContext.fillStyle = settings.inverseDenominatorFill || "white";
-    // A faded inverse still has a white interior. With SVG's per-element
-    // opacity, a translucent white rectangle would leave the gray outer fill
-    // showing through behind the selected numbers and replacement.
-    if (settings.opaqueInverseDenominator) drawingContext.globalAlpha = 1;
-    drawingContext.fillRect(denominatorLeft, denominatorTop, denominatorWidth, denominatorHeight);
-    drawingContext.restore();
-}
-
-function drawInverseForegroundToContext(node, drawingContext, settings) {
-    const operatorColor = settings.inverseOperatorColor || "white";
     const numeratorCenterX = (node.left() + node.right()) / 2;
     const numeratorCenterY = node.top() +
         (node.layout.inverseOuterPadding || getInverseOuterPadding(settings)) +
@@ -1345,9 +1339,12 @@ function drawInverseForegroundToContext(node, drawingContext, settings) {
     const barThickness = node.layout.inverseBarThickness || getInverseBarThickness(settings);
 
     drawingContext.save();
-    drawingContext.fillStyle = operatorColor;
-    drawingContext.fillText("1", numeratorCenterX, numeratorCenterY);
-    drawingContext.fillRect(barLeft, barTop, barWidth, barThickness);
+    drawingContext.fillStyle = settings.inverseFillColor || "black";
+    drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, cornerRadius, cutouts => {
+        cutouts.fillText("1", numeratorCenterX, numeratorCenterY);
+        cutouts.fillRect(barLeft, barTop, barWidth, barThickness);
+        cutouts.fillRect(denominatorLeft, denominatorTop, denominatorWidth, denominatorHeight);
+    });
     drawingContext.restore();
     drawDebugComponentBounds(drawingContext, node.left(), node.top(), node.right(), node.bottom(), settings);
 }
@@ -1515,8 +1512,7 @@ function drawNodeToContext(
             else drawDebugComponentBounds(drawingContext, x - half, node.top(), x + half, node.bottom(), settings);
         }
     } else if (node.type === "inv") {
-        drawInverseBackgroundToContext(node, drawingContext, settings);
-        drawInverseForegroundToContext(node, drawingContext, settings);
+        drawInverseToContext(node, drawingContext, settings);
     }
 }
 
@@ -1930,9 +1926,8 @@ function drawValueNodeToContext(node, drawingContext, settings, foregroundColor 
     if (isNegativeUnit(node)) {
         drawingContext.save();
         drawingContext.fillStyle = settings.negativeUnitFillColor || "black";
-        drawingContext.fillRect(node.left(), node.top(), node.layout.width, node.layout.height);
-        drawingContext.fillStyle = settings.negativeUnitTextColor || "white";
-        drawingContext.fillText(node.value, cx, cy);
+        drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, 0,
+            cutouts => cutouts.fillText(node.value, cx, cy));
         drawingContext.restore();
         drawDebugComponentBounds(drawingContext, node.left(), node.top(), node.right(), node.bottom(), settings);
         return;

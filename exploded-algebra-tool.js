@@ -6301,14 +6301,13 @@ ctx.font = SETTINGS.textFont;
                 for (const { part, startOpacity, endOpacity } of pairs) {
                     const { sprite, foreground } = part;
                     const { type, layout } = sprite;
-                    if (background && type !== "inv") continue;
+                    if (background !== (type === "inv")) continue;
                     const opacity = interpolate(startOpacity, endOpacity);
                     if (opacity === 0) continue;
                     drawingContext.save();
                     drawingContext.globalAlpha = opacity;
                     if (type === "inv") {
-                        if (background) drawInverseBackgroundToContext(sprite, drawingContext, settings);
-                        else drawInverseForegroundToContext(sprite, drawingContext, settings);
+                        drawInverseToContext(sprite, drawingContext, settings);
                     } else if (type === "value") {
                         drawValueNodeToContext(sprite, drawingContext, settings, foreground);
                     } else {
@@ -6802,7 +6801,7 @@ ctx.font = SETTINGS.textFont;
 
             if (contextualBuilder) {
                 drawNodeRecursiveToContext(explodedDisplayRoot, ctx,
-                    { ...SETTINGS, expressionStrokeFill: "black", opaqueInverseDenominator: true }, isCommuteSeparatorHidden);
+                    { ...SETTINGS, expressionStrokeFill: "black" }, isCommuteSeparatorHidden);
                 if (integratedBuilder) drawBuilderGroupingPrompt(uiState.expressionBuilder);
             } else if (integratedBuilder && explodedDisplayRoot === uiState.expressionBuilder.root && expressionRoot.isBuilderSequence) {
                 drawBuilderSequence(uiState.expressionBuilder);
