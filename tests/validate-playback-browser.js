@@ -431,6 +431,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 1, 2); await numerical('pencil');
         assert.deepEqual(await cardIndices(usedCards), [0, 1]);
         assert.deepEqual(await cardIndices(remainingCards), [2]);
+        const oldestCompleted = await usedCards.first().boundingBox();
+        assert(oldestCompleted.x >= 0 && oldestCompleted.y >= 0, 'The full completed diagonal is revealed when it fits');
         await select([], 0, 1); await numerical();
         assert.equal((await state()).complete, true);
         assert.deepEqual(await cardIndices(usedCards), [0, 1, 2]);

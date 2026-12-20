@@ -6298,6 +6298,19 @@ ctx.font = SETTINGS.textFont;
             shiftWorkspaceRewriteLists();
         }
 
+        function getWorkspaceRewriteReveal(done, next) {
+            if (workspaceViewManuallyPanned) return null;
+            const right = next ? next.x + next.width : workspaceDisplayBounds.right;
+            const bottom = next ? next.y + next.height : workspaceDisplayBounds.bottom;
+            for (const { left, top } of [workspaceSceneBounds, { left: done.x, top: done.y }]) {
+                const x = Math.max(workspacePanX, 12 - left * workspaceZoom);
+                const y = Math.max(workspacePanY, 12 - top * workspaceZoom);
+                if (x + right * workspaceZoom <= svgContainer.clientWidth - 12 &&
+                    y + bottom * workspaceZoom <= svgContainer.clientHeight - 12) return { x, y };
+            }
+            return null;
+        }
+
         function playNextWorkspaceRewrite(selected = cloneSelectedRangeNode()) {
             if (workspaceRewriteFlight || uiState.stage !== "idle" || !getMatchingPlaybackRewrite(selected)) return false;
 
@@ -6367,15 +6380,7 @@ ctx.font = SETTINGS.textFont;
                     }
                     const done = workspaceRewriteLists.cards[index];
                     const next = workspaceRewriteLists.cards[numericalRewriteIndex];
-                    const endPan = {
-                        x: Math.max(workspacePanX, 12 - done.x * workspaceZoom),
-                        y: Math.max(workspacePanY, 12 - done.y * workspaceZoom)
-                    };
-                    const right = next ? next.x + next.width : workspaceDisplayBounds.right;
-                    const bottom = next ? next.y + next.height : workspaceDisplayBounds.bottom;
-                    const reveal = !workspaceViewManuallyPanned &&
-                        endPan.x + right * workspaceZoom <= svgContainer.clientWidth - 12 &&
-                        endPan.y + bottom * workspaceZoom <= svgContainer.clientHeight - 12 ? endPan : null;
+                    const reveal = getWorkspaceRewriteReveal(done, next);
                     glide("archive", overAfter, { x: done.x, y: done.y, scale: 1 }, 520, () => {
                         clearWorkspaceRewriteFlight();
                         refreshStatus();

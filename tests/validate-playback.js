@@ -64,7 +64,7 @@ for (const [from, to] of [
 }
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 
-for (const name of ['positionWorkspaceRewriteCard', 'shiftWorkspaceRewriteLists',
+for (const name of ['positionWorkspaceRewriteCard', 'shiftWorkspaceRewriteLists', 'getWorkspaceRewriteReveal',
   'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite']) load(name);
 vm.runInContext(source.match(/const REWRITE_LIST_(?:GAP|INDENT) = \d+;/g).join('\n'), scope);
 const frames = new Map();
@@ -129,6 +129,16 @@ assert.deepEqual(cardPosition(0, 1), { x: 130, y: 90 });
 assert.deepEqual(cardPosition(1, 1), { x: 420, y: 260 });
 assert.deepEqual(cardPosition(0, 2), { x: 108, y: 22 });
 assert.deepEqual(cardPosition(1, 2), { x: 130, y: 70 });
+scope.workspaceSceneBounds = { left: -100, top: -220 };
+scope.workspaceViewManuallyPanned = false;
+const upcoming = { x: 80, y: 200, width: 100, height: 50 };
+const completed = { x: -60, y: -80 };
+scope.svgContainer.clientHeight = 550;
+assert.deepEqual(JSON.parse(JSON.stringify(scope.getWorkspaceRewriteReveal(completed, upcoming))), { x: 112, y: 232 });
+scope.svgContainer.clientHeight = 400;
+assert.deepEqual(JSON.parse(JSON.stringify(scope.getWorkspaceRewriteReveal(completed, upcoming))), { x: 72, y: 92 });
+scope.workspaceViewManuallyPanned = true;
+assert.equal(scope.getWorkspaceRewriteReveal(completed, upcoming), null);
 const selectedSix = scope.textToExpression('(6)');
 assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
