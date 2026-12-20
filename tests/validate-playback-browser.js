@@ -63,7 +63,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 await page.waitForFunction(() => !document.querySelector('#expressionWorkspaceSvg[data-rewrite-phase]'));
             }
         };
-        const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle');
+        const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle' &&
+            !document.querySelector('#expressionWorkspaceSvg[data-tool-transition]'));
         const distribution = { s: '((2)*((3)+(x)))', r: [['((2)*(3))', '(6)']], g: '(((2)*(x))+(6))' };
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
@@ -109,8 +110,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (const endpoint of [originalBox, destinationBox]) {
             assert.equal(await endpoint.evaluate(rect => getComputedStyle(rect).fill), 'none');
             assert.equal(await endpoint.getAttribute('rx'), null);
-            assert.equal(await endpoint.getAttribute('width'), await endpoint.getAttribute('height'));
         }
+        assert.deepEqual((await rectDimensions(originalBox)).slice(2), (await rectDimensions(currentOutline)).slice(2));
+        assert.equal(await destinationBox.getAttribute('width'), await destinationBox.getAttribute('height'));
         await assertExplodedOnly();
         assert.equal(await page.locator('#workspaceRewriteBackground, #nextNumericalRewrite').count(), 0);
         assert.deepEqual(await cardIndices(), [0]);
@@ -492,6 +494,24 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('commuteTerms')); await settled();
         assert.equal((await state()).complete, true);
         await assertPlaybackLayout();
+        for (const [from, to, tool, last] of [
+            ['(2)', '((0)+(2))', 'insertIdentityAddZeroTop', 0],
+            ['(2)', '((2)*(1))', 'insertIdentityMultiplyByOneRight', 0],
+            ['((2)*(1))', '(2)', 'eliminateIdentities', 1],
+            ['(2)', '((1)/((1)/(2)))', 'insertDoubleInverse', 0],
+            ['(((1)/(2))*((1)/(3)))', '((1)/((2)*(3)))', 'factorProductOfInverses', 1],
+            ['((1)/((2)*(3)))', '(((1)/(2))*((1)/(3)))', 'distributeInverseOverProduct', 0]
+        ]) {
+            await open({ s: from, r: [], g: to });
+            await select([], 0, last);
+            await page.evaluate(name => testEA.activateTool(name), tool);
+            assert.equal(await page.locator('#expressionWorkspaceSvg[data-tool-transition]').count(), 1);
+            await settled();
+            assert.equal((await state()).text, to);
+            assert.equal((await state()).complete, true);
+            await page.evaluate(() => testEA.undoExpressionStep());
+            assert.equal((await state()).text, from);
+        }
         // Optional initial construction is free of guided clicks and matches the start.
         await open(repeated, true);
         assert.equal((await state()).building, true);

@@ -5730,12 +5730,14 @@ ctx.font = SETTINGS.textFont;
             return node;
         }
         function finishOperation(options) {
+            const previousRoot = stableExpressionState?.root;
             expressionRoot = normalizeExpressionTree(expressionRoot);
             syncCurrentExpressionRoot();
             const expressionChanged = rememberExpressionChangeForUndo();
             clearSelection();
             clearInteraction(options);
             layoutExpression(expressionRoot);
+            if (expressionChanged && options?.animate) beginSimpleToolAnimation(previousRoot);
             renderLevelInfo(currentLevelIndex);
             renderToolArea();
             refreshStatus();
@@ -6206,6 +6208,140 @@ ctx.font = SETTINGS.textFont;
                         x >= item.left() - margin && x <= item.right() + margin));
         }
 
+        function getSimpleToolParts(root) {
+            const parts = [];
+            const add = (node, layout, key, depth, foreground) => {
+                const sprite = new ExprNode(node.type, [], node.value);
+                parts.push({ sprite, layout, key, depth, foreground,
+                    x: layout.x + layout.width / 2, y: layout.y + layout.height / 2 });
+            };
+            const visit = (node, depth, foreground) => {
+                if (node.type === "value") {
+                    add(node, { ...node.layout }, `value:${node.value}`, depth, foreground);
+                } else if (node.type === "inv") {
+                    add(node, { ...node.layout }, expressionToFullyParenthesizedText(node), depth, foreground);
+                    visit(node.args[0], depth + 1, SETTINGS.inverseDenominatorColor || "black");
+                } else {
+                    node.args.forEach(child => visit(child, depth + 1, foreground));
+                    const sum = node.type === "sum";
+                    const size = getOperatorThickness(SETTINGS);
+                    for (let index = 1; index < node.args.length; index++) {
+                        const layout = sum
+                            ? { x: node.left(), y: relHLine(node, index) - size / 2, width: node.layout.width, height: size }
+                            : { x: relVLine(node, index) - size / 2, y: node.top(), width: size, height: node.layout.height };
+                        const neighbors = node.args.slice(index - 1, index + 1).map(expressionToFullyParenthesizedText);
+                        add(node, layout, `${node.type}:${neighbors.join(":")}`, depth, foreground);
+                    }
+                }
+            };
+            visit(root, 0, SETTINGS.expressionStrokeFill);
+            return parts;
+        }
+
+        function matchSimpleToolParts(before, after) {
+            const distance = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+            const closest = (part, candidates, accepts) => {
+                let best;
+                for (const candidate of candidates) {
+                    if (accepts(candidate) && (!best || distance(part, candidate) < distance(part, best))) best = candidate;
+                }
+                return best;
+            };
+            const unmatchedBefore = new Set(before);
+            const unmatchedAfter = new Set(after);
+            const pairs = [];
+            // Keep the same symbols and separators attached to their neighbors whenever possible.
+            for (const exact of [true, false]) {
+                for (const from of unmatchedBefore) {
+                    const to = closest(from, unmatchedAfter, candidate => exact ? candidate.key === from.key
+                        : from.sprite.type !== "value" && candidate.sprite.type === from.sprite.type);
+                    if (!to) continue;
+                    pairs.push({ part: to, from: from.layout, to: to.layout, startOpacity: 1, endOpacity: 1 });
+                    unmatchedBefore.delete(from);
+                    unmatchedAfter.delete(to);
+                }
+            }
+            for (const entering of [false, true]) {
+                for (const part of entering ? unmatchedAfter : unmatchedBefore) {
+                    const neighbor = closest(part, entering ? before : after, () => true) || part;
+                    const nudge = delta => Math.max(-18, Math.min(18, delta * 0.45));
+                    const faded = { ...part.layout, x: part.layout.x + nudge(neighbor.x - part.x),
+                        y: part.layout.y + nudge(neighbor.y - part.y) };
+                    pairs.push({ part, from: entering ? faded : part.layout, to: entering ? part.layout : faded,
+                        startOpacity: entering ? 0 : 1, endOpacity: entering ? 1 : 0 });
+                }
+            }
+            return pairs.sort((a, b) => a.part.depth - b.part.depth);
+        }
+
+        function drawSimpleToolFrame(pairs, progress, drawingContext, settings) {
+            const interpolate = (a, b) => a + (b - a) * progress;
+            for (const { part, from, to } of pairs) {
+                part.sprite.layout = Object.fromEntries(Object.entries(to).map(([key, value]) =>
+                    [key, typeof value === "number" ? interpolate(from[key], value) : value]));
+            }
+            for (const background of [true, false]) {
+                for (const { part, startOpacity, endOpacity } of pairs) {
+                    const { sprite, foreground } = part;
+                    const { type, layout } = sprite;
+                    if (background && type !== "inv") continue;
+                    const opacity = interpolate(startOpacity, endOpacity);
+                    if (opacity === 0) continue;
+                    drawingContext.save();
+                    drawingContext.globalAlpha = opacity;
+                    if (type === "inv") {
+                        if (background) drawInverseBackgroundToContext(sprite, drawingContext, settings);
+                        else drawInverseForegroundToContext(sprite, drawingContext, settings);
+                    } else if (type === "value") {
+                        drawValueNodeToContext(sprite, drawingContext, settings, foreground);
+                    } else {
+                        const x = layout.x + layout.width / 2;
+                        const y = layout.y + layout.height / 2;
+                        drawOperationBar(drawingContext, sprite, type, type === "sum" ? y : x, settings);
+                        drawOperationMark(drawingContext, type, x, y, settings);
+                    }
+                    drawingContext.restore();
+                }
+            }
+        }
+
+        function beginSimpleToolAnimation(previousRoot) {
+            if (!previousRoot || compilingMoves || isDemoModeActive() ||
+                window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+            layoutExpression(previousRoot);
+            const pairs = matchSimpleToolParts(getSimpleToolParts(previousRoot), getSimpleToolParts(expressionRoot));
+            const before = previousRoot.layout;
+            const after = expressionRoot.layout;
+            const displayRoot = new ExprNode("animation");
+            const animation = { displayRoot, frameId: null };
+            const setProgress = progress => {
+                displayRoot.animationWidth = before.width + (after.width - before.width) * progress;
+                displayRoot.animationHeight = before.height + (after.height - before.height) * progress;
+                displayRoot.drawDistributionFrame = (drawingContext, settings) =>
+                    drawSimpleToolFrame(pairs, progress, drawingContext, settings);
+            };
+            setProgress(0);
+            uiState.simpleToolAnimation = animation;
+            workspaceSvg.setAttribute("data-tool-transition", "");
+            let start;
+            const tick = timestamp => {
+                if (uiState.simpleToolAnimation !== animation) return;
+                start ??= timestamp;
+                const time = Math.min(1, (timestamp - start) / 420);
+                if (time === 1) {
+                    uiState.simpleToolAnimation = null;
+                    workspaceSvg.removeAttribute("data-tool-transition");
+                    refreshStatus();
+                } else {
+                    setProgress(time * time * (3 - 2 * time));
+                    animation.frameId = requestAnimationFrame(tick);
+                }
+                drawExpression();
+            };
+            animation.frameId = requestAnimationFrame(tick);
+        }
+
         function beginDistributionAnimation(direction, execute, reverse = false) {
             if (compilingMoves || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
                 execute();
@@ -6267,12 +6403,15 @@ ctx.font = SETTINGS.textFont;
         const REWRITE_LIST_GAP = 8;
         const REWRITE_EXPRESSION_GAP = 20;
 
-        function createWorkspaceEndpoint(text, name, label) {
-            const root = textToExpression(text);
+        function createWorkspaceEndpoint(text, name, label, outline) {
+            const parsed = textToExpression(text);
+            const root = name === "original" ? normalizeExpressionTree(parsed) : parsed;
             measureNodeWithContext(root, ctx, SETTINGS);
-            const { width, height } = root.layout;
-            const size = Math.max(width, height) + 16;
-            placeNodeWithSettings(root, (size - width) / 2, (size - height) / 2, SETTINGS);
+            const square = name === "goal" ? Math.max(root.layout.width, root.layout.height) : null;
+            const padding = name === "original" ? outline : 8;
+            const width = (square ?? root.layout.width) + 2 * padding;
+            const height = (square ?? root.layout.height) + 2 * padding;
+            placeNodeWithSettings(root, (width - root.layout.width) / 2, (height - root.layout.height) / 2, SETTINGS);
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.workspaceExploded = name;
@@ -6281,11 +6420,11 @@ ctx.font = SETTINGS.textFont;
             element.setAttribute("aria-label", `${label}: ${ExplodedAlgebraRenderer.expressionToCompactText(root, true).replace(/\s+/g, " ")}`);
             const face = document.createElementNS(SVG_NS, "rect");
             face.setAttribute("class", "workspace-playback-endpoint-face");
-            face.setAttribute("width", size);
-            face.setAttribute("height", size);
+            face.setAttribute("width", width);
+            face.setAttribute("height", height);
             element.appendChild(face);
             drawNodeRecursiveToContext(root, createSvgContext(element), SETTINGS, isCommuteSeparatorHidden);
-            return { element, size };
+            return { element, width, height };
         }
 
         function createWorkspaceRewriteCard(from, to, index, offsetX, offsetY) {
@@ -6332,11 +6471,12 @@ ctx.font = SETTINGS.textFont;
                 afterCenter: afterX + afterWidth / 2 };
         }
 
-        function getWorkspaceRewriteLists(playback) {
+        function getWorkspaceRewriteLists(playback, outline) {
             const rewrites = playback.r;
             const { sumGap, productGap } = SETTINGS;
             if (workspaceRewriteLists?.playback !== playback ||
-                workspaceRewriteLists.sumGap !== sumGap || workspaceRewriteLists.productGap !== productGap) {
+                workspaceRewriteLists.sumGap !== sumGap || workspaceRewriteLists.productGap !== productGap ||
+                workspaceRewriteLists.outline !== outline) {
                 const used = document.createElementNS(SVG_NS, "g");
                 const remaining = document.createElementNS(SVG_NS, "g");
                 used.dataset.rewriteGroup = "used";
@@ -6351,9 +6491,9 @@ ctx.font = SETTINGS.textFont;
                     offsetY += card.height + REWRITE_LIST_GAP;
                     return card;
                 });
-                const original = createWorkspaceEndpoint(playback.s, "original", "Original expression");
-                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination expression");
-                workspaceRewriteLists = { playback, sumGap, productGap, used, remaining, cards,
+                const original = createWorkspaceEndpoint(playback.s, "original", "Original expression", outline);
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination expression", outline);
+                workspaceRewriteLists = { playback, sumGap, productGap, outline, used, remaining, cards,
                     original, destination, startIndex: -1 };
             }
 
@@ -6430,7 +6570,7 @@ ctx.font = SETTINGS.textFont;
             used.setAttribute("transform", `translate(${usedX} ${usedY})`);
             remaining.setAttribute("transform", `translate(${upcomingX} ${upcomingY})`);
             const gap = REWRITE_EXPRESSION_GAP;
-            original.element.setAttribute("transform", `translate(${left - gap - original.size} ${top - gap - original.size})`);
+            original.element.setAttribute("transform", `translate(${left - gap - original.width} ${top - gap - original.height})`);
             destination.element.setAttribute("transform", `translate(${right + gap} ${bottom + gap})`);
         }
 
@@ -6454,7 +6594,7 @@ ctx.font = SETTINGS.textFont;
             };
             workspaceHomeLeft = bounds.left;
             workspaceHomeTop = bounds.top;
-            const lists = getWorkspaceRewriteLists(playback);
+            const lists = getWorkspaceRewriteLists(playback, outline);
             lists.bounds = bounds;
             const { used, remaining, cards, original, destination } = lists;
             const scene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex, bounds);
@@ -6494,8 +6634,8 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("aria-label", label);
             const gap = REWRITE_EXPRESSION_GAP;
             return {
-                left: scene.left - gap - original.size, top: scene.top - gap - original.size,
-                right: scene.right + gap + destination.size, bottom: scene.bottom + gap + destination.size
+                left: scene.left - gap - original.width, top: scene.top - gap - original.height,
+                right: scene.right + gap + destination.width, bottom: scene.bottom + gap + destination.height
             };
         }
 
@@ -6514,7 +6654,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function playNextWorkspaceRewrite(selected = cloneSelectedRangeNode()) {
-            if (workspaceRewriteFlight || uiState.stage !== "idle" || !getMatchingPlaybackRewrite(selected)) return false;
+            if (workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.stage !== "idle" || !getMatchingPlaybackRewrite(selected)) return false;
 
             const index = numericalRewriteIndex;
             const card = workspaceRewriteLists?.cards[index];
@@ -6604,7 +6744,8 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const integratedBuilder = isIntegratedExpressionBuilder(builder);
             const contextualBuilder = isInContextReplacementBuilder(builder);
-            const animatedRoot = uiState.commuteAnimation?.displayRoot || uiState.distributionAnimation?.displayRoot;
+            const animatedRoot = uiState.commuteAnimation?.displayRoot || uiState.distributionAnimation?.displayRoot ||
+                uiState.simpleToolAnimation?.displayRoot;
             const explodedDisplayRoot = animatedRoot || (integratedBuilder || contextualBuilder
                 ? getExplodedBuilderDisplayRoot(builder) : expressionRoot);
             if (uiState.mode === "inspect") {
@@ -7273,6 +7414,11 @@ ctx.font = SETTINGS.textFont;
 
         function clearInteraction({ preserveWorkspaceRewrite = false } = {}) {
             if (!preserveWorkspaceRewrite) clearWorkspaceRewriteFlight();
+            if (uiState.simpleToolAnimation) {
+                cancelAnimationFrame(uiState.simpleToolAnimation.frameId);
+                uiState.simpleToolAnimation = null;
+                workspaceSvg.removeAttribute("data-tool-transition");
+            }
             if (uiState.commuteAnimation?.frameId != null) cancelAnimationFrame(uiState.commuteAnimation.frameId);
             uiState.commuteAnimation = null;
             workspaceSvg.removeAttribute("data-commute-phase");
@@ -8090,7 +8236,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -8773,7 +8919,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
             replaceSelectedRange(makeSignedIntegerNode(entered));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -9214,7 +9360,7 @@ ctx.font = SETTINGS.textFont;
                 const first = positionKind === "top" ? new ExprNode("value", [], "0") : cloneSelectedRangeNode();
                 const second = positionKind === "top" ? cloneSelectedRangeNode() : new ExprNode("value", [], "0");
                 replaceSelectedRange(makeSumFromTerms([first, second]));
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -9222,7 +9368,7 @@ ctx.font = SETTINGS.textFont;
                 const first = positionKind === "left" ? new ExprNode("value", [], "1") : cloneSelectedRangeNode();
                 const second = positionKind === "left" ? cloneSelectedRangeNode() : new ExprNode("value", [], "1");
                 replaceSelectedRange(makeProductFromFactors([first, second]));
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -9234,14 +9380,14 @@ ctx.font = SETTINGS.textFont;
                 } else {
                     replaceSelectedRange(makeProductFromFactors([selected, ...negatives]));
                 }
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
             if (identityKind === "doubleInverse") {
                 const selected = cloneSelectedRangeNode();
                 replaceSelectedRange(makeInverseNode(makeInverseNode(selected)));
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -9278,7 +9424,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
             replaceSelectedRange(makeInverseNode(makeInverseNode(selectedNode)));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -9288,7 +9434,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
             replaceSelectedRange(cloneNode(data.innerExpression));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -9307,7 +9453,7 @@ ctx.font = SETTINGS.textFont;
                 productNode.args.map(factor => makeInverseNode(factor))
             );
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -9327,7 +9473,7 @@ ctx.font = SETTINGS.textFont;
             );
             const replacement = makeInverseNode(innerProduct);
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -10982,7 +11128,7 @@ ctx.font = SETTINGS.textFont;
                 ? makeProductFromFactors([new ExprNode("value", [], "1"), ...kept])
                 : new ExprNode("value", [], "1");
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11003,7 +11149,7 @@ ctx.font = SETTINGS.textFont;
                     kept.push(child);
                 }
                 selection.node.args = kept;
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -11018,7 +11164,7 @@ ctx.font = SETTINGS.textFont;
                     kept.push(child);
                 }
                 selection.node.args = kept;
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -11139,7 +11285,7 @@ ctx.font = SETTINGS.textFont;
 
             const replacement = makeProductFromFactors(parsed.nums.map(n => new ExprNode("value", [], String(n))));
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11171,7 +11317,7 @@ ctx.font = SETTINGS.textFont;
 
             const replacement = makeSumFromTerms(parsed.nums.map(n => new ExprNode("value", [], String(n))));
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11198,7 +11344,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             replaceSelectedRange(new ExprNode("value", [], formatEvaluationResultForExpression(target)));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11239,7 +11385,7 @@ ctx.font = SETTINGS.textFont;
                     ? makeSumFromTerms(parsed.nums.map(n => new ExprNode("value", [], String(n))))
                     : makeProductFromFactors(parsed.nums.map(n => new ExprNode("value", [], String(n))));
                 replaceSelectedRange(replacement);
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -11264,7 +11410,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             replaceSelectedRange(new ExprNode("value", [], String(target)));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11295,7 +11441,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             replaceSelectedRange(new ExprNode("value", [], String(target)));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11340,7 +11486,7 @@ ctx.font = SETTINGS.textFont;
             } else {
                 replaceSelectedRange(new ExprNode("value", [], String(target)));
             }
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11348,7 +11494,7 @@ ctx.font = SETTINGS.textFont;
             const selectedNode = cloneSelectedRangeNode();
             if (selectedNode && selectedNode.type === "value" && selectedNode.value === "1") {
                 replaceSelectedRange(makeProductFromFactors([valueNode("-1"), valueNode("-1")]));
-                finishOperation();
+                finishOperation({ animate: true });
                 return true;
             }
 
@@ -11368,7 +11514,7 @@ ctx.font = SETTINGS.textFont;
             }
             const replacement = makeProductFromFactors([new ExprNode("value", [], "1"), ...kept]);
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11378,7 +11524,7 @@ ctx.font = SETTINGS.textFont;
                 return false;
             }
             replaceSelectedRange(new ExprNode("value", [], "0"));
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11411,7 +11557,7 @@ ctx.font = SETTINGS.textFont;
             }
             const replacement = makeSumFromTerms([new ExprNode("value", [], "0"), ...kept]);
             replaceSelectedRange(replacement);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -11604,7 +11750,7 @@ ctx.font = SETTINGS.textFont;
             }
 
             replaceSelectedRange(parsed.node);
-            finishOperation();
+            finishOperation({ animate: true });
             return true;
         }
 
@@ -12689,7 +12835,7 @@ function renderToolArea() {
         }
 
         function activateTool(toolName) {
-            if (workspaceRewriteFlight || uiState.commuteAnimation) return;
+            if (workspaceRewriteFlight || uiState.commuteAnimation || uiState.simpleToolAnimation) return;
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
@@ -12937,7 +13083,7 @@ function renderToolArea() {
             if (completedAction) completedAction.numericalRewrite = { from, to: value };
             advanceDemoStep();
             replaceSelectedRange(textToExpression(value));
-            finishOperation();
+            finishOperation({ animate: true });
             rememberGuidedUndoPoint(undoPoint);
         }
 
@@ -13069,7 +13215,7 @@ function renderToolArea() {
 
         function refreshStatus() {
             if (compilingMoves) return;
-            if (!workspaceRewriteFlight) maybeCelebrateGuidedCompletion();
+            if (!workspaceRewriteFlight && !uiState.simpleToolAnimation) maybeCelebrateGuidedCompletion();
             if (isMinimalPlaybackComplete() && uiState.stage === "idle") {
                 setStatus("Exercise complete. Use Reset to try it again.");
                 return;
@@ -13278,7 +13424,7 @@ function renderToolArea() {
         }
 
         function handleWorkspaceTap(event, start) {
-            if (workspaceRewriteFlight || uiState.mode !== "edit" || uiState.stage === "postview") {
+            if (workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.mode !== "edit" || uiState.stage === "postview") {
                 return;
             }
             const builder = uiState.stage === "builder" ? uiState.expressionBuilder : null;
@@ -13329,7 +13475,7 @@ function renderToolArea() {
         }
 
         function selectWorkspaceTarget(target) {
-            if (workspaceRewriteFlight || !target) return false;
+            if (workspaceRewriteFlight || uiState.simpleToolAnimation || !target) return false;
             const step = getCurrentDemoStep();
             const undoPoint = captureGuidedUndoPoint();
             const selectionUndo = !isDemoModeActive() && !compilingMoves ? captureSelectionUndoState() : null;

@@ -100,7 +100,7 @@ Object.assign(scope, {
   workspaceRewriteLists: {
     cards, bounds, scene: scope.getWorkspaceRewriteBounds(cards, 0, bounds),
     used: group('used'), remaining: group('remaining'),
-    original: { size: 50, element: group('original') }, destination: { size: 35, element: group('destination') }
+    original: { width: 50, height: 30, element: group('original') }, destination: { width: 35, height: 35, element: group('destination') }
   },
   workspaceSvg: { dataset: {} },
   workspacePanX: 0,
@@ -137,7 +137,7 @@ assert.deepEqual(cardPosition(1, 1), { x: 420, y: 260 });
 assert.deepEqual(cardPosition(0, 2), { x: 32, y: 22 });
 assert.deepEqual(cardPosition(1, 2), { x: 140, y: 70 });
 scope.shiftWorkspaceRewriteLists();
-assert.equal(positions.original, 'translate(180 80)');
+assert.equal(positions.original, 'translate(180 100)');
 assert.equal(positions.destination, 'translate(638 388)');
 const selectedSix = scope.textToExpression('(6)');
 assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
@@ -151,7 +151,7 @@ tick(0); tick(220);
 assert.equal(commits, 0);
 assert.deepEqual([positions.used, positions.remaining], ['translate(-54 -24)', 'translate(-54 -24)'],
   'Both lists move while the active card slides from before to after');
-assert.equal(positions.original, 'translate(120 50)', 'The original makes room for the newly completed card');
+assert.equal(positions.original, 'translate(120 70)', 'The original makes room for the newly completed card');
 assert.equal(positions.destination, 'translate(584 364)', 'The destination follows the last upcoming card');
 tick(220);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive');
@@ -163,7 +163,7 @@ assert.equal(scope.workspaceRewriteFlight, null);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
 assert.equal(spriteRemoved, true);
 assert.deepEqual([positions.used, positions.remaining], ['translate(0 0)', 'translate(0 0)']);
-assert.equal(positions.original, 'translate(60 20)');
+assert.equal(positions.original, 'translate(60 40)');
 assert.equal(positions.destination, 'translate(510 320)');
 scope.numericalRewriteIndex = 0;
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
@@ -234,4 +234,51 @@ for (const [operator, axis] of [['+', 'y'], ['*', 'x']]) {
   assert.deepEqual(Array.from(root.args, node => node.value), ['8', '2', '34', '5', '9'],
     'The animation poses leave the expression tree intact for the operation to commit');
 }
-console.log('Minimal playback, rewrite animation, distribution timing, and commute checks passed.');
+for (const name of ['expressionToFullyParenthesizedText', 'getSimpleToolParts', 'matchSimpleToolParts',
+  'drawSimpleToolFrame', 'beginSimpleToolAnimation']) load(name);
+scope.layoutExpression = node => {
+  scope.layoutTestRoot = node;
+  vm.runInContext('layoutExpressionWithSettings(layoutTestRoot, ctx, SETTINGS, 40, 40)', scope);
+};
+const toolParts = text => {
+  const node = scope.textToExpression(text);
+  scope.layoutExpression(node);
+  return scope.getSimpleToolParts(node);
+};
+for (const [before, after, identity, axis] of [
+  ['((2)*(3))', '((1)*(2)*(3))', '1', 'x'], ['((2)+(3))', '((0)+(2)+(3))', '0', 'y']
+]) {
+  const parts = scope.matchSimpleToolParts(toolParts(before), toolParts(after));
+  const inserted = parts.find(({ part }) => part.sprite.value === identity);
+  assert.equal(inserted.startOpacity, 0);
+  assert.equal(inserted.endOpacity, 1);
+  const retained = parts.find(({ part }) => part.sprite.value === '2');
+  assert.ok(retained.from[axis] < retained.to[axis]);
+  assert.equal(retained.startOpacity, 1);
+  assert.equal(retained.endOpacity, 1);
+  const bar = parts.find(({ part, startOpacity }) => part.sprite.type !== 'value' && startOpacity === 1);
+  assert.ok(bar.from[axis] < bar.to[axis], 'The existing separator slides with its neighbors');
+}
+const combined = '((1)/((2)*(3)))';
+const split = '(((1)/(2))*((1)/(3)))';
+for (const [before, after, startOpacity, endOpacity] of [[combined, split, 0, 1], [split, combined, 1, 0]]) {
+  const parts = scope.matchSimpleToolParts(toolParts(before), toolParts(after));
+  assert.equal(parts.filter(({ part }) => part.sprite.type === 'inv').length, 2);
+  assert.ok(parts.some(pair => pair.part.sprite.type === 'inv' && pair.startOpacity === startOpacity && pair.endOpacity === endOpacity));
+  assert.ok(parts.some(({ part, from, to }) => part.sprite.type === 'value' && from.x !== to.x));
+}
+scope.isDemoModeActive = () => false;
+scope.workspaceSvg.removeAttribute = () => {};
+const previous = scope.textToExpression(combined);
+scope.expressionRoot = scope.textToExpression(split);
+scope.layoutExpression(scope.expressionRoot);
+scope.beginSimpleToolAnimation(previous);
+assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, previous.layout.width);
+tick(0); tick(210);
+assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, (previous.layout.width + scope.expressionRoot.layout.width) / 2);
+tick(210);
+assert.equal(scope.uiState.simpleToolAnimation, null);
+reducedMotion = true;
+scope.beginSimpleToolAnimation(previous);
+assert.equal(scope.uiState.simpleToolAnimation, null);
+console.log('Playback layout, rewrite and distribution timing, commute, and simple tool transitions passed.');
