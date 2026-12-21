@@ -82,8 +82,8 @@ let reducedMotion = false;
 let spritesRemoved = 0;
 const card = {
   x: 400, y: 20, width: 100, height: 40, offsetX: 0, offsetY: 0,
-  beforeSide: { name: 'before', x: 0, width: 40, height: 40, root: { layout: { width: 20, height: 20 } } },
-  afterSide: { name: 'after', x: 60, width: 40, height: 40, root: { layout: { width: 80, height: 20 } } },
+  beforeSide: { name: 'before', x: 0, y: 0, width: 40, height: 40, root: { layout: { width: 20, height: 20 } } },
+  afterSide: { name: 'after', x: 48, y: 8, width: 52, height: 24, root: { layout: { width: 32, height: 4 } } },
   element: { classList: { remove() {} } }
 };
 const positions = {};
@@ -156,7 +156,7 @@ assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-before');
 assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
 tick(0); tick(225);
 assert.deepEqual([positions.used, positions.remaining], ['translate(-54 -24)', 'translate(0 0)']);
-assert.equal(positions.after, 'translate(460 20)', 'The replacement card waits while the original leaves');
+assert.equal(positions.after, 'translate(448 28)', 'The replacement card stays centered while the original leaves');
 assert.equal(positions.original, 'translate(120 70)');
 assert.equal(positions.destination, 'translate(638 388)');
 tick(225);
@@ -165,9 +165,11 @@ assert.equal(positions.before, 'translate(130 90)');
 const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
 assert.equal(blank.animationWidth, 20);
 tick(0); tick(160);
-assert.equal(blank.animationWidth, 50);
+assert.equal(blank.animationWidth, 26);
+assert.equal(blank.animationHeight, 12);
 tick(160);
-assert.equal(blank.animationWidth, 80);
+assert.equal(blank.animationWidth, 32);
+assert.equal(blank.animationHeight, 4);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-after');
 assert.equal(commits, 0);
 tick(0); tick(450);

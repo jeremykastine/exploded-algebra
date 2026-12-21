@@ -422,10 +422,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const expanded = '(((2)*(2))+(1))';
         await open({ s: '(5)', r: [['(5)', expanded]], g: expanded });
         await chooseZoom(75);
+        const assertExpansionCardSizes = async card => {
+            const [before, after] = await Promise.all(['before', 'after'].map(side =>
+                card.locator(`[data-rewrite-side="${side}"] > .workspace-rewrite-card-face`).boundingBox()));
+            assert(before.width < after.width && before.height < after.height,
+                'Each half fits its own expression');
+            close(before.y + before.height / 2, after.y + after.height / 2);
+            assert(before.x + before.width < after.x, 'Aligned cards have a gap between them');
+        };
         const beforeExpansion = await currentOutline.boundingBox();
+        await assertExpansionCardSizes(nextCard);
         await workspace.locator(':scope > text').click();
         await numerical();
         assert.equal((await state()).complete, true);
+        await assertExpansionCardSizes(usedCards.first());
         await assertCurrentPosition(beforeExpansion);
         await assertPlaybackLayout();
         // Two equal sources are interchangeable occurrences; repeats remain two steps.

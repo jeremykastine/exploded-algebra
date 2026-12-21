@@ -6345,7 +6345,7 @@ ctx.font = SETTINGS.textFont;
         function drawWorkspaceRewriteSide(side) {
             const group = document.createElementNS(SVG_NS, "g");
             group.dataset.rewriteSide = side.name;
-            group.setAttribute("transform", `translate(${side.x} 0)`);
+            group.setAttribute("transform", `translate(${side.x} ${side.y})`);
             const face = document.createElementNS(SVG_NS, "rect");
             face.setAttribute("class", "workspace-rewrite-card-face");
             face.setAttribute("width", side.width);
@@ -6353,22 +6353,25 @@ ctx.font = SETTINGS.textFont;
             face.setAttribute("rx", "6");
             group.appendChild(face);
 
-            placeNodeWithSettings(side.root, REWRITE_CARD_PADDING, (side.height - side.root.layout.height) / 2, SETTINGS);
+            placeNodeWithSettings(side.root, REWRITE_CARD_PADDING, REWRITE_CARD_PADDING, SETTINGS);
             drawNodeRecursiveToContext(side.root, createSvgContext(group), SETTINGS, isCommuteSeparatorHidden);
             return group;
         }
 
         function createWorkspaceRewriteCard(from, to, index, offsetX, offsetY) {
-            const before = textToExpression(from);
-            const after = textToExpression(to);
-            measureNodeWithContext(before, ctx, SETTINGS);
-            measureNodeWithContext(after, ctx, SETTINGS);
-
             const padding = 2 * REWRITE_CARD_PADDING;
-            const height = Math.max(before.layout.height, after.layout.height) + padding;
-            const beforeSide = { name: "before", root: before, x: 0, width: before.layout.width + padding, height };
-            const afterSide = { name: "after", root: after, x: beforeSide.width + 8, width: after.layout.width + padding, height };
+            const measureSide = (name, text, x) => {
+                const root = textToExpression(text);
+                measureNodeWithContext(root, ctx, SETTINGS);
+                return { name, root, x, width: root.layout.width + padding, height: root.layout.height + padding };
+            };
+            const beforeSide = measureSide("before", from, 0);
+            const afterSide = measureSide("after", to, beforeSide.width + 8);
             const width = afterSide.x + afterSide.width;
+            const height = Math.max(beforeSide.height, afterSide.height);
+            for (const side of [beforeSide, afterSide]) {
+                side.y = (height - side.height) / 2;
+            }
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.rewriteIndex = index;
@@ -6622,10 +6625,11 @@ ctx.font = SETTINGS.textFont;
                 y: slot.top() + (slot.layout.height - side.height) / 2
             });
             const beforeTarget = sideAtSlot(card.beforeSide);
-            const atStart = side => ({ x: card.x + side.x, y: card.y });
-            const beforeStart = atStart(card.beforeSide);
-            const afterStart = atStart(card.afterSide);
+            const sideAtCard = (side, position) => ({ x: position.x + side.x, y: position.y + side.y });
+            const beforeStart = sideAtCard(card.beforeSide, card);
+            const afterStart = sideAtCard(card.afterSide, card);
             const archive = positionWorkspaceRewriteCard(card, index, lists.cards, index + 1, lists.bounds);
+            const beforeArchive = sideAtCard(card.beforeSide, archive);
             const placeSide = (element, { x, y }) => element.setAttribute("transform", `translate(${x} ${y})`);
             const lerp = (a, b, t) => a + (b - a) * t;
             const moveSide = (element, from, to, t) => placeSide(element, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) });
@@ -6658,7 +6662,7 @@ ctx.font = SETTINGS.textFont;
                     return;
                 }
                 const done = workspaceRewriteLists.cards[index];
-                const afterArchive = { x: done.x + card.afterSide.x, y: done.y };
+                const afterArchive = sideAtCard(card.afterSide, done);
                 animate("archive-after", 470, t => {
                     moveSide(after, afterTarget, afterArchive, t);
                     flight.upcomingProgress = t;
@@ -6673,7 +6677,7 @@ ctx.font = SETTINGS.textFont;
             const approachAfter = () => {
                 const afterTarget = sideAtSlot(card.afterSide);
                 const currentCard = workspaceRewriteLists.cards[index];
-                const afterSource = { x: currentCard.x + card.afterSide.x, y: currentCard.y };
+                const afterSource = sideAtCard(card.afterSide, currentCard);
                 animate("approach-after", 450, t => moveSide(after, afterSource, afterTarget, t),
                     () => archiveAfter(afterTarget));
             };
@@ -6685,7 +6689,7 @@ ctx.font = SETTINGS.textFont;
                     slot.animationHeight = lerp(beforeSize.height, afterSize.height, t);
                     drawExpression();
                     const currentCard = workspaceRewriteLists.cards[index];
-                    placeSide(after, { x: currentCard.x + card.afterSide.x, y: currentCard.y });
+                    placeSide(after, sideAtCard(card.afterSide, currentCard));
                 }, approachAfter);
             };
 
@@ -6693,7 +6697,7 @@ ctx.font = SETTINGS.textFont;
                 flight.displayRoot = displayRoot;
                 drawExpression();
                 animate("archive-before", 450, t => {
-                    moveSide(before, beforeTarget, archive, t);
+                    moveSide(before, beforeTarget, beforeArchive, t);
                     flight.archiveProgress = t;
                     shiftWorkspaceRewriteLists();
                 }, resizeBlank);
