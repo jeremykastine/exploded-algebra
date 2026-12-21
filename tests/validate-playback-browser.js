@@ -14,6 +14,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 index: numericalRewriteIndex, mode: assistanceMode, building: buildingStartingExpression,
                 stage: uiState.stage, complete: isMinimalPlaybackComplete(), data: getCurrentLevel()?.playbackData,
                 celebrated: guidedCompletionCelebrated }; },
+            get matching() {
+                if (!rewriteMatchingRun) return null;
+                const buttons = [...rewriteMatchingCards.children];
+                return { busy: rewriteMatchingRun.busy, pairs: [...rewriteMatchingRun.remaining].map(({ before, after }) => ({
+                    from: before.key, to: after.key, before: buttons.indexOf(before.button), after: buttons.indexOf(after.button)
+                })) };
+            },
             select(path, firstPart, lastPart) {
                 const node = nodeAtPath(expressionRoot, path);
                 selectWorkspaceTarget({ node, firstPart, lastPart });
@@ -37,11 +44,25 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.route('**/exploded-algebra-tool.js*', route => route.fulfill({ contentType: 'application/javascript', body: instrumented }));
         // External notation styling is optional; make offline checks deterministic.
         await page.route('https://**', route => route.abort());
-        const open = async (data, override) => {
+        const matchingStage = page.locator('#rewriteMatchingStage');
+        const matchingCards = matchingStage.locator('.rewrite-matching-card');
+        const matchingStatus = page.locator('#rewriteMatchingStatus');
+        const matchingState = () => page.evaluate(() => testEA.matching);
+        const matchingSettled = () => page.waitForFunction(() => !testEA.matching?.busy);
+        const completeMatching = async () => {
+            for (let run = await matchingState(); run; run = await matchingState()) {
+                const { before, after } = run.pairs[0];
+                await matchingCards.nth(before).click();
+                await matchingCards.nth(after).click();
+                await matchingSettled();
+            }
+        };
+        const open = async (data, override, match = true) => {
             const recording = typeof data === 'string' ? data : codec.encodeExercise(data);
             await page.goto(`${url}?moves=${recording}${override === undefined ? '' : '&build=' + override}`);
             await page.waitForFunction(() => !!window.testEA?.state.data);
             assert.deepEqual(errors, []);
+            if (match) await completeMatching();
         };
         const select = (p, first = 0, last = first) => page.evaluate(([p, f, l]) => testEA.select(p, f, l), [p, first, last]);
         const state = () => page.evaluate(() => testEA.state);
@@ -66,6 +87,76 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const settled = () => page.waitForFunction(() => testEA.state.stage === 'idle' &&
             !document.querySelector('#expressionWorkspaceSvg[data-tool-transition]'));
         const distribution = { s: '((2)*((3)+(x)))', r: [['((2)*(3))', '(6)']], g: '(((2)*(x))+(6))' };
+        const matchingExercise = {
+            s: '((4)+(1)+(1))',
+            r: [
+                ['(4)', '((2)+(2))'],
+                ['(1)', '((2)*((1)/(2)))'],
+                ['(1)', '((3)*((1)/(3)))'],
+                ['((2)*(2))', '((3)+(1))'],
+                ['((9)+(1))', '(10)'],
+                ['((4)+(2))', '(6)'],
+                ['((2)+(4))', '(6)'],
+                ['(7)', '((6)+(1))']
+            ],
+            g: '(6)'
+        };
+        const assertMatchingLayout = async () => {
+            const { pairs } = await matchingState();
+            const boxes = await matchingCards.evaluateAll(cards => cards.map(card => {
+                const box = card.getBoundingClientRect();
+                return { x: box.left, right: box.right, y: box.top + box.height / 2 };
+            }));
+            const width = await page.evaluate(() => innerWidth);
+            for (const { before, after } of pairs) {
+                assert(Math.abs(before - after + 1) / 2 <= 3, 'Intended cards stay within three rows');
+                assert(Math.abs(boxes[before].y - boxes[after].y) <= 373, 'Tall cards stay within the pixel limit');
+            }
+            assert(boxes.every((box, index) => index % 2 === 0
+                ? box.x >= 0 && box.right < width / 2 : box.x > width / 2 && box.right <= width));
+        };
+        await page.setViewportSize({ width: 390, height: 640 });
+        await open(matchingExercise, undefined, false);
+        assert.equal(await matchingStage.isVisible(), true);
+        assert.equal(await page.locator('.app-container').evaluate(element => element.inert), true);
+        assert.equal(await matchingCards.count(), 16);
+        await assertMatchingLayout();
+        const { pairs } = await matchingState();
+        const oneToTwo = pairs.find(pair => pair.from === '(1)' && pair.to.includes('(2)'));
+        const oneToThree = pairs.find(pair => pair.from === '(1)' && pair !== oneToTwo);
+        const four = pairs.find(pair => pair.from === '(4)');
+        const otherFour = pairs.find(pair => pair.from === '((2)*(2))');
+        await matchingCards.nth(four.before).press('Space');
+        assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'true');
+        await matchingCards.nth(oneToTwo.after).click();
+        assert.match(await matchingStatus.textContent(), /not equivalent/);
+        await matchingCards.nth(otherFour.after).click();
+        assert.match(await matchingStatus.textContent(), /expressions are equivalent/);
+        assert.equal(await matchingCards.count(), 16);
+        await page.keyboard.press('Escape');
+        assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'false');
+
+        // Either copy of a repeated before or after card should consume one valid pair.
+        await matchingCards.nth(oneToThree.after).click();
+        await matchingCards.nth(oneToTwo.before).click();
+        assert.equal(await matchingStage.locator('[data-match-feedback="matched"]').count(), 2);
+        await matchingSettled();
+        assert.equal(await matchingCards.count(), 14);
+        assert.match(await matchingStatus.textContent(), /7 pairs left/);
+        await assertMatchingLayout();
+        const sixes = (await matchingState()).pairs.filter(pair => pair.to === '(6)');
+        await matchingCards.nth(sixes[0].before).click();
+        await matchingCards.nth(sixes[1].after).click();
+        await matchingSettled();
+        assert.equal(await matchingCards.count(), 12);
+        await assertMatchingLayout();
+        await completeMatching();
+        assert.equal(await matchingStage.isVisible(), false);
+        assert.equal(await page.locator('.app-container').evaluate(element => element.inert), false);
+        assert.equal((await state()).text, matchingExercise.s);
+        assert.equal((await state()).index, 0);
+        assert.deepEqual((await state()).data.r, matchingExercise.r);
+        await page.setViewportSize({ width: 1100, height: 800 });
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
         assert.equal(await page.locator('.demo-selection-outline, .demo-highlight').count(), 0);
@@ -337,6 +428,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertSquareCells();
         await page.reload();
         await page.waitForFunction(() => !!window.testEA?.state.data);
+        await completeMatching();
         const restored = await palette.boundingBox();
         close(restored.x, fromRight.x);
         close(restored.width, fromRight.width);
@@ -496,6 +588,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertPlaybackLayout();
         await assertDiagonalOrder(usedCards);
         await page.evaluate(() => testEA.restart());
+        assert.equal(await matchingStage.isVisible(), true);
+        assert.equal(await matchingCards.count(), 6);
+        await completeMatching();
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
         // Only separately recorded duplicates can apply more than once.
         await open({ ...repeated, r: [repeated.r[0]] });
@@ -544,8 +639,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal((await state()).building, false);
             assert.equal((await state()).text, repeated.s);
             await page.evaluate(() => testEA.restart());
+            assert.equal(await matchingStage.isVisible(), true);
             assert.equal((await state()).building, false);
             assert.equal((await state()).text, repeated.s);
+            await completeMatching();
             await assertExplodedOnly();
         }
         await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
@@ -554,6 +651,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         });
         assert.equal(await page.locator('#openExerciseDialog input[type="checkbox"]').count(), 0);
         await page.locator('#openExerciseSubmit').click();
+        await matchingStage.waitFor({ state: 'visible' });
+        await completeMatching();
         assert.equal((await state()).building, false);
         assert.equal((await state()).text, repeated.s);
 
@@ -701,6 +800,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#levelFileInput').setInputFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacyHistory)) });
         await page.locator('#openExerciseSubmit').click();
         await page.waitForFunction(() => window.testEA.state.mode === 'playback');
+        await matchingStage.waitFor({ state: 'visible' });
+        await completeMatching();
         assert.deepEqual((await state()).data, authorData, 'Older JSON histories migrate without keeping the guide');
         // Author an algebraic rewrite through the pencil and replay the actual shared URL.
         await page.goto(url);
@@ -723,6 +824,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(symbolicLink.href);
         await page.waitForFunction(() => !!window.testEA?.state.data);
         assert.deepEqual((await state()).data, symbolicData);
+        await completeMatching();
         await select([0]);
         await numerical();
         assert.equal((await state()).index, 0, 'A different selection cannot apply the next rewrite');
@@ -747,6 +849,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).text, distribution.s);
         assert.equal((await state()).stage, 'idle');
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        await completeMatching();
         await select([], 0, 1); await page.evaluate(() => testEA.activateTool('distributeLeftToRight'));
         assert.equal(await page.evaluate(() => testEA.getAnimation() === undefined || testEA.getAnimation() === null), true);
         await settled();
@@ -769,6 +872,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 
         // The entire upcoming diagonal is reachable by panning.
         const catalog = Array.from({ length: 12 }, (_, i) => [`((${i + 2})+(3))`, `(${i + 5})`]);
+        const tall = `(${Array(12).fill('(2)').join('+')})`;
+        const wide = `(${Array(12).fill('(2)').join('*')})`;
+        await open({ s: '(0)', r: [...catalog, [tall, '(24)'], [wide, '(4096)']], g: '(0)' }, undefined, false);
+        assert.equal(await matchingCards.count(), 28);
+        await assertMatchingLayout();
+        await completeMatching();
         await open({ s: '((0)+(1)+(x))', r: catalog, g: '((0)+(1)+(x))' });
         assert.deepEqual(await cardIndices(), catalog.map((_, index) => index));
         await assertPlaybackLayout();

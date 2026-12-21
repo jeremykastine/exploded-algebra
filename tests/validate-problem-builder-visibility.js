@@ -91,7 +91,7 @@ function checkImportAndExport() {
     "inferRecordedNumericalReplacement", "inspectMoveHistory", "getPrescribedNumericalRewriteChoices",
     "canNumericalRewrite", "makePrescribedNumericalGuide", "numericalRewriteNodesHaveSameStructure",
     "normalizeCloneForMatching", "isValueNode", "isInvNode", "makeSumFromTerms", "makeProductFromFactors",
-    "isAlwaysZeroExpression", "hasKnownZeroDivisor", "isValidRecordedRewrite",
+    "isAlwaysZeroExpression", "hasKnownZeroDivisor", "isValidRecordedRewrite", "areRewriteExpressionsEquivalent",
     "recordedInsertionTool", "isRecordedRewriteTool", "getMatchingPlaybackRewrite",
     "isNumericalBuilderTool", "isToolActuallyApplicable", "activateTool",
     "commitRestrictedNumericalRewrite", "playNextWorkspaceRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed",

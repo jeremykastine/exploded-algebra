@@ -17,7 +17,7 @@ for (const name of ['textToExpression', 'findMatchingCloseParen', 'isWrappedBySi
   'greatestCommonDivisorBigInt', 'addExactRationals', 'multiplyExactRationals', 'evaluateNumericalRewriteNodeExactly',
   'exactRationalsAreEqual', 'numericalRewriteNodesHaveSameStructure', 'isValueNode', 'isInvNode',
   'makeSumFromTerms', 'makeProductFromFactors', 'isAlwaysZeroExpression', 'hasKnownZeroDivisor',
-  'isValidRecordedRewrite', 'clonePlainData', 'makeMinimalPlaybackLevel',
+  'isValidRecordedRewrite', 'areRewriteExpressionsEquivalent', 'clonePlainData', 'makeMinimalPlaybackLevel',
   'isMinimalPlaybackComplete', 'getPrescribedNumericalRewriteChoices', 'getMatchingPlaybackRewrite',
   'makePrescribedNumericalGuide', 'canNumericalRewrite']) load(name);
 scope.ExplodedAlgebraRenderer = scope.window.ExplodedAlgebraRenderer;

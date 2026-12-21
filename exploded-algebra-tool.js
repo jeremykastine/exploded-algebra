@@ -1281,6 +1281,12 @@ Promise.resolve().then(() => {
         const openExerciseError = document.getElementById("openExerciseError");
         const openExerciseSubmit = document.getElementById("openExerciseSubmit");
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
+        const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
+        const rewriteMatchingTitle = document.getElementById("rewriteMatchingTitle");
+        const rewriteMatchingStatus = document.getElementById("rewriteMatchingStatus");
+        const rewriteMatchingScroll = document.getElementById("rewriteMatchingScroll");
+        const rewriteMatchingCards = document.getElementById("rewriteMatchingCards");
+        let rewriteMatchingRun = null;
         const mainActionPanel = document.getElementById("mainActionPanel");
         const moveHistoryButton = document.querySelector('[data-workspace-action="shareMoves"]');
         const shareMovesDialog = document.getElementById("shareMovesDialog");
@@ -3369,6 +3375,7 @@ Promise.resolve().then(() => {
         }
 
         function showNoLevelSelectedState(message) {
+            closeRewriteMatching();
             clearWorkspaceRewriteFlight();
             document.body.classList.add("no-level-loaded");
             exerciseLoadStatus.textContent = message;
@@ -4547,6 +4554,7 @@ Promise.resolve().then(() => {
                 return;
             }
 
+            closeRewriteMatching();
             stopWorkspaceMomentum();
             currentLevelIndex = levelIndex;
             prescribedRewritesEnabled = !!level.playbackData && !level.creative;
@@ -4600,6 +4608,9 @@ Promise.resolve().then(() => {
             resetWorkspacePanToDefault();
             stableExpressionState = captureExpressionUndoState();
             updateWorkspaceToolbar();
+            if (prescribedRewritesEnabled && level.playbackData.r.length) {
+                startRewriteMatching(level.playbackData.r);
+            }
         }
 
         function selectWholeExpression() {
@@ -4709,7 +4720,10 @@ Promise.resolve().then(() => {
                 event.preventDefault();
                 loadChosenLevelFile(levelFileInput.files[0]);
             });
-            openExerciseDialog.addEventListener("close", () => workspaceUtilityMenuToggle.focus({ preventScroll: true }));
+            openExerciseDialog.addEventListener("close", () => {
+                const target = rewriteMatchingRun ? rewriteMatchingTitle : workspaceUtilityMenuToggle;
+                target.focus({ preventScroll: true });
+            });
             levelFileInput.addEventListener("change", async () => {
                 const file = levelFileInput.files[0];
                 if (!file) return;
@@ -4906,6 +4920,13 @@ Promise.resolve().then(() => {
             document.addEventListener("keydown", event => {
                 if (event.defaultPrevented || openExerciseDialog.open || shareMovesDialog.open || notationSpacingDialog.open ||
                     (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
+                    return;
+                }
+                if (rewriteMatchingRun) {
+                    if (event.key === "Escape" && !rewriteMatchingRun.busy) {
+                        setRewriteMatchingSelection(rewriteMatchingRun, null);
+                        refreshRewriteMatchingStatus(rewriteMatchingRun);
+                    }
                     return;
                 }
                 if (event.key === "Escape" && toolOptionMenu && !toolOptionMenu.classList.contains("hidden")) {
@@ -6342,6 +6363,18 @@ ctx.font = SETTINGS.textFont;
 
         const REWRITE_CARD_PADDING = 10;
 
+        function measureWorkspaceRewriteSide(name, text, x) {
+            const root = textToExpression(text);
+            measureNodeWithContext(root, ctx, SETTINGS);
+            const padding = 2 * REWRITE_CARD_PADDING;
+            return { name, root, x, width: root.layout.width + padding, height: root.layout.height + padding };
+        }
+
+        function drawWorkspaceRewriteNotation(side, target) {
+            placeNodeWithSettings(side.root, REWRITE_CARD_PADDING, REWRITE_CARD_PADDING, SETTINGS);
+            drawNodeRecursiveToContext(side.root, createSvgContext(target), SETTINGS, isCommuteSeparatorHidden);
+        }
+
         function drawWorkspaceRewriteSide(side) {
             const group = document.createElementNS(SVG_NS, "g");
             group.dataset.rewriteSide = side.name;
@@ -6353,20 +6386,13 @@ ctx.font = SETTINGS.textFont;
             face.setAttribute("rx", "6");
             group.appendChild(face);
 
-            placeNodeWithSettings(side.root, REWRITE_CARD_PADDING, REWRITE_CARD_PADDING, SETTINGS);
-            drawNodeRecursiveToContext(side.root, createSvgContext(group), SETTINGS, isCommuteSeparatorHidden);
+            drawWorkspaceRewriteNotation(side, group);
             return group;
         }
 
         function createWorkspaceRewriteCard(from, to, index, offsetX, offsetY) {
-            const padding = 2 * REWRITE_CARD_PADDING;
-            const measureSide = (name, text, x) => {
-                const root = textToExpression(text);
-                measureNodeWithContext(root, ctx, SETTINGS);
-                return { name, root, x, width: root.layout.width + padding, height: root.layout.height + padding };
-            };
-            const beforeSide = measureSide("before", from, 0);
-            const afterSide = measureSide("after", to, beforeSide.width + 8);
+            const beforeSide = measureWorkspaceRewriteSide("before", from, 0);
+            const afterSide = measureWorkspaceRewriteSide("after", to, beforeSide.width + 8);
             const width = afterSide.x + afterSide.width;
             const height = Math.max(beforeSide.height, afterSide.height);
             for (const side of [beforeSide, afterSide]) {
@@ -6385,6 +6411,182 @@ ctx.font = SETTINGS.textFont;
 
             element.append(drawWorkspaceRewriteSide(beforeSide), drawWorkspaceRewriteSide(afterSide));
             return { element, offsetX, offsetY, width, height, beforeSide, afterSide };
+        }
+
+        function shuffleRewriteMatchingItems(items) {
+            const shuffled = items.slice();
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function makeRewriteMatchingCard(name, text) {
+            const side = measureWorkspaceRewriteSide(name, text, 0);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "rewrite-matching-card";
+            button.dataset.matchSide = name;
+            button.setAttribute("aria-pressed", "false");
+            const label = ExplodedAlgebraRenderer.expressionToCompactText(side.root, true).replace(/\s+/g, " ");
+            button.setAttribute("aria-label", `${name === "before" ? "Before" : "After"}: ${label}`);
+            const svg = document.createElementNS(SVG_NS, "svg");
+            const scale = Math.min(1, 100 / side.height);
+            svg.setAttribute("viewBox", `0 0 ${side.width} ${side.height}`);
+            svg.setAttribute("width", side.width * scale);
+            svg.setAttribute("height", side.height * scale);
+            svg.setAttribute("aria-hidden", "true");
+            drawWorkspaceRewriteNotation(side, svg);
+            button.appendChild(svg);
+            const card = { name, root: side.root, key: expressionToFullyParenthesizedText(side.root), button };
+            button.addEventListener("click", event => chooseRewriteMatchingCard(card, event.detail === 0));
+            return card;
+        }
+
+        function renderRewriteMatchingCards(run) {
+            const cards = document.createDocumentFragment();
+            for (const group of run.groups) {
+                const before = group.before.filter(rewrite => run.remaining.has(rewrite));
+                const after = group.after.filter(rewrite => run.remaining.has(rewrite));
+                before.forEach((rewrite, index) => cards.append(rewrite.before.button, after[index].after.button));
+            }
+            rewriteMatchingCards.replaceChildren(cards);
+        }
+
+        function refreshRewriteMatchingStatus(run, message = "") {
+            const remaining = run.remaining.size;
+            const count = `${remaining} ${remaining === 1 ? "pair" : "pairs"} left.`;
+            rewriteMatchingStatus.textContent = message ? `${message} ${count}` : count;
+        }
+
+        function startRewriteMatching(rewrites) {
+            const pairs = shuffleRewriteMatchingItems(rewrites.map(([from, to]) => ({
+                before: makeRewriteMatchingCard("before", from),
+                after: makeRewriteMatchingCard("after", to)
+            })));
+            const groups = [];
+            // Shared rows and a height cap on the cards keep every authored pair
+            // within three rows (at most 372 CSS px between their centers).
+            const groupSize = 4;
+            for (let i = 0; i < pairs.length; i += groupSize) {
+                const before = pairs.slice(i, i + groupSize);
+                const after = shuffleRewriteMatchingItems(before);
+                if (after.length > 1 && after.every((rewrite, index) => rewrite === before[index])) {
+                    after.push(after.shift());
+                }
+                groups.push({ before, after });
+            }
+            const run = { groups, remaining: new Set(pairs), selected: null, feedback: null, busy: false, animations: [] };
+            rewriteMatchingRun = run;
+            renderRewriteMatchingCards(run);
+            refreshRewriteMatchingStatus(run);
+            appContainer.inert = true;
+            rewriteMatchingStage.hidden = false;
+            rewriteMatchingScroll.scrollTop = 0;
+            rewriteMatchingTitle.focus({ preventScroll: true });
+        }
+
+        function closeRewriteMatching() {
+            if (!rewriteMatchingRun) return;
+            const { animations } = rewriteMatchingRun;
+            rewriteMatchingRun = null;
+            for (const animation of animations) animation.cancel();
+            rewriteMatchingStage.hidden = true;
+            rewriteMatchingCards.replaceChildren();
+            appContainer.inert = false;
+        }
+
+        function setRewriteMatchingSelection(run, card) {
+            if (run.feedback) delete run.feedback.button.dataset.matchFeedback;
+            run.feedback = null;
+            run.selected?.button.setAttribute("aria-pressed", "false");
+            run.selected = card;
+            card?.button.setAttribute("aria-pressed", "true");
+        }
+
+        function chooseRewriteMatchingCard(card, keyboard) {
+            const run = rewriteMatchingRun;
+            if (!run || run.busy) return;
+            const first = run.selected;
+            if (!first || first.name === card.name) {
+                setRewriteMatchingSelection(run, first === card ? null : card);
+                refreshRewriteMatchingStatus(run);
+                return;
+            }
+
+            const before = card.name === "before" ? card : first;
+            const after = card.name === "after" ? card : first;
+            const pairs = [...run.remaining];
+            const beforePair = pairs.find(rewrite => rewrite.before === before);
+            const afterPair = pairs.find(rewrite => rewrite.after === after);
+            const match = [beforePair, afterPair, ...pairs].find(rewrite =>
+                rewrite.before.key === before.key && rewrite.after.key === after.key);
+            if (match) {
+                // Give the matched pair the two clicked copies. Any interchangeable
+                // copies that survive take their places in the remaining pairs.
+                [beforePair.before, match.before] = [match.before, before];
+                [afterPair.after, match.after] = [match.after, after];
+                finishRewriteMatch(run, match, card, keyboard);
+                return;
+            }
+
+            const equivalent = areRewriteExpressionsEquivalent(before.root, after.root);
+            if (run.feedback) delete run.feedback.button.dataset.matchFeedback;
+            run.feedback = card;
+            card.button.dataset.matchFeedback = equivalent ? "equivalent" : "different";
+            refreshRewriteMatchingStatus(run, equivalent
+                ? "These expressions are equivalent. Try the pair intended for this exercise."
+                : "These expressions are not equivalent. Try another card.");
+        }
+
+        async function finishRewriteMatch(run, match, clicked, keyboard) {
+            run.busy = true;
+            setRewriteMatchingSelection(run, null);
+            const { before, after } = match;
+            const left = before.button;
+            const right = after.button;
+            const cards = [...rewriteMatchingCards.children];
+            const clickedIndex = cards.indexOf(clicked.button);
+            const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (animate) {
+                left.dataset.matchFeedback = right.dataset.matchFeedback = "matched";
+                run.animations = [
+                    left.animate({ transform: ["none", `translateX(${-left.getBoundingClientRect().right}px)`], opacity: [1, 0] },
+                        { duration: 240, easing: "ease-in", fill: "forwards" }),
+                    right.animate({ transform: ["none", `translateX(${window.innerWidth - right.getBoundingClientRect().left}px)`], opacity: [1, 0] },
+                        { duration: 240, easing: "ease-in", fill: "forwards" })
+                ];
+                await Promise.allSettled(run.animations.map(animation => animation.finished));
+                if (rewriteMatchingRun !== run) return;
+                for (const animation of run.animations) animation.cancel();
+            }
+            run.remaining.delete(match);
+            if (!run.remaining.size) {
+                closeRewriteMatching();
+                workspaceSvg.focus({ preventScroll: true });
+                return;
+            }
+            const positions = animate ? new Map(cards.filter(button => button !== left && button !== right)
+                .map(button => [button, button.getBoundingClientRect().top])) : null;
+            renderRewriteMatchingCards(run);
+            refreshRewriteMatchingStatus(run, "Match found.");
+            if (keyboard) {
+                const column = rewriteMatchingCards.querySelectorAll(`[data-match-side="${clicked.name}"]`);
+                const nextRow = Math.min(Math.floor(clickedIndex / 2), column.length - 1);
+                column[nextRow].focus();
+            }
+            if (positions) {
+                run.animations = [...rewriteMatchingCards.children].flatMap(button => {
+                    const offset = positions.get(button) - button.getBoundingClientRect().top;
+                    return offset && Math.abs(offset) <= rewriteMatchingScroll.clientHeight
+                        ? [button.animate({ transform: [`translateY(${offset}px)`, "none"] },
+                            { duration: 180, easing: "ease-out" })] : [];
+                });
+                await Promise.allSettled(run.animations.map(animation => animation.finished));
+            }
+            run.animations = [];
+            run.busy = false;
         }
 
         function getWorkspaceRewriteLists(playback, outline) {
@@ -8585,6 +8787,10 @@ ctx.font = SETTINGS.textFont;
 
         function isValidRecordedRewrite(original, replacement) {
             if (numericalRewriteNodesHaveSameStructure(original, replacement)) return false;
+            return areRewriteExpressionsEquivalent(original, replacement);
+        }
+
+        function areRewriteExpressionsEquivalent(original, replacement) {
             try {
                 // Compare rational functions on the domain where both sides are defined.
                 return ExplodedAlgebraNotation.areEquivalentTrees(original, replacement);

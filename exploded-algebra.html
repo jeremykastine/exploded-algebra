@@ -3937,9 +3937,103 @@
         .workspace-rewrite-original::before,
         .workspace-rewrite-original-text::before { content: attr(data-code); }
 
+        .rewrite-matching[hidden] { display: none; }
+        .rewrite-matching {
+            position: fixed;
+            inset: 0;
+            z-index: 150;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            background: #d8cdb9;
+            color: #242529;
+        }
+        .rewrite-matching-header {
+            padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+            background: #f9f6ef;
+            border-bottom: 1px solid #afa38e;
+            text-align: center;
+        }
+        .rewrite-matching-header h1 {
+            margin: 0;
+            font-size: clamp(1.15rem, 3vw, 1.45rem);
+        }
+        .rewrite-matching-header p {
+            margin: 6px 0 0;
+            font-size: 0.875rem;
+            line-height: 1.4;
+        }
+        #rewriteMatchingStatus { min-height: 2.8em; }
+        .rewrite-matching-scroll {
+            overflow: auto;
+            overflow-anchor: none;
+            overscroll-behavior: contain;
+        }
+        .rewrite-matching-columns,
+        .rewrite-matching-cards {
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px clamp(10px, 4vw, 36px);
+            width: min(100%, 55rem);
+            margin-inline: auto;
+        }
+        .rewrite-matching-columns {
+            margin-top: 4px;
+            font-size: 0.875rem;
+            font-weight: bold;
+        }
+        .rewrite-matching-cards {
+            align-items: center;
+            justify-items: center;
+            padding: 10px 14px max(24px, env(safe-area-inset-bottom));
+        }
+        .rewrite-matching-card {
+            appearance: none;
+            box-sizing: border-box;
+            min-width: 44px;
+            min-height: 44px;
+            max-width: 100%;
+            display: grid;
+            place-items: center;
+            padding: 5px;
+            border: 2px solid #7d8389;
+            border-radius: 8px;
+            background: #fff;
+            cursor: pointer;
+        }
+        .rewrite-matching-card svg {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            pointer-events: none;
+        }
+        .rewrite-matching-card[aria-pressed="true"] {
+            background: #e7f1ff;
+            border-color: #285a90;
+        }
+        .rewrite-matching-card[data-match-feedback="equivalent"] {
+            background: #fff3d4;
+            border-color: #86601e;
+        }
+        .rewrite-matching-card[data-match-feedback="different"] {
+            background: #ffeded;
+            border-color: #aa3b40;
+        }
+        .rewrite-matching-card[data-match-feedback="matched"] {
+            background: #e4f5e7;
+            border-color: #38754a;
+        }
+        .rewrite-matching-card:focus-visible {
+            outline: 2px solid #285a90;
+            outline-offset: 2px;
+        }
+
         body > .page-last-updated {
             top: auto;
             bottom: max(3px, env(safe-area-inset-bottom), calc(100% - var(--palette-top, 100%) + 4px));
+        }
+        body:has(.rewrite-matching:not([hidden])) > .page-last-updated {
+            bottom: max(3px, env(safe-area-inset-bottom));
         }
 
         .bottom-controls-panel {
@@ -4299,7 +4393,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T09:59:44-05:00">12/21/26, 9:59 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T13:19:21-05:00">12/21/26, 1:19 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4389,7 +4483,7 @@
                 </div>
             </div>
             <div id="svgContainer" class="right-svg-wrap">
-                <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace"></svg>
+                <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace" tabindex="-1"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
                 <div id="builderRewritePreview" class="builder-rewrite-preview hidden" aria-live="polite" aria-label="Proposed replacement"></div>
@@ -4397,6 +4491,17 @@
             <div id="numericalRewriteError" class="numerical-rewrite-error hidden" role="alert" aria-live="assertive"></div>
         </div>
     </div>
+    <section id="rewriteMatchingStage" class="rewrite-matching" aria-labelledby="rewriteMatchingTitle" hidden>
+        <header class="rewrite-matching-header">
+            <h1 id="rewriteMatchingTitle" tabindex="-1">Match the rewrites</h1>
+            <p>Choose a before card and its matching after card.</p>
+            <p id="rewriteMatchingStatus" role="status" aria-atomic="true"></p>
+            <div class="rewrite-matching-columns" aria-hidden="true"><span>Before</span><span>After</span></div>
+        </header>
+        <div id="rewriteMatchingScroll" class="rewrite-matching-scroll">
+            <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
+        </div>
+    </section>
     <dialog id="notationSpacingDialog" class="workspace-dialog" aria-labelledby="notationSpacingTitle">
         <form method="dialog">
             <h2 id="notationSpacingTitle">Exploded Operation Spacing</h2>
@@ -4444,7 +4549,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261221-centered-rewrite-cards"></script>
+    <script src="exploded-algebra-tool.js?v=20261221-match-rewrites"></script>
 
 </body>
 </html>
