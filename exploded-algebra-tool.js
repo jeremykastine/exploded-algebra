@@ -1284,8 +1284,10 @@ Promise.resolve().then(() => {
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
         const rewriteMatchingTitle = document.getElementById("rewriteMatchingTitle");
         const rewriteMatchingStatus = document.getElementById("rewriteMatchingStatus");
-        const rewriteMatchingScroll = document.getElementById("rewriteMatchingScroll");
+        const rewriteMatchingViewport = document.getElementById("rewriteMatchingViewport");
+        const rewriteMatchingBoard = document.getElementById("rewriteMatchingBoard");
         const rewriteMatchingCards = document.getElementById("rewriteMatchingCards");
+        const rewriteMatchingCardsByButton = new WeakMap();
         let rewriteMatchingRun = null;
         const mainActionPanel = document.getElementById("mainActionPanel");
         const moveHistoryButton = document.querySelector('[data-workspace-action="shareMoves"]');
@@ -6440,7 +6442,10 @@ ctx.font = SETTINGS.textFont;
             drawWorkspaceRewriteNotation(side, svg);
             button.appendChild(svg);
             const card = { name, root: side.root, key: expressionToFullyParenthesizedText(side.root), button };
-            button.addEventListener("click", event => chooseRewriteMatchingCard(card, event.detail === 0));
+            rewriteMatchingCardsByButton.set(button, card);
+            button.addEventListener("click", event => {
+                if (event.detail === 0) chooseRewriteMatchingCard(card, true);
+            });
             return card;
         }
 
@@ -6477,24 +6482,56 @@ ctx.font = SETTINGS.textFont;
                 }
                 groups.push({ before, after });
             }
-            const run = { groups, remaining: new Set(pairs), selected: null, feedback: null, busy: false, animations: [] };
+            clearWorkspaceGesture();
+            const run = { groups, remaining: new Set(pairs), selected: null, feedback: null, busy: false, animations: [],
+                view: { x: 0, y: 0, zoom: 1 } };
             rewriteMatchingRun = run;
             renderRewriteMatchingCards(run);
             refreshRewriteMatchingStatus(run);
             appContainer.inert = true;
             rewriteMatchingStage.hidden = false;
-            rewriteMatchingScroll.scrollTop = 0;
+            setRewriteMatchingView((rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2, 0, 1);
             rewriteMatchingTitle.focus({ preventScroll: true });
         }
 
         function closeRewriteMatching() {
             if (!rewriteMatchingRun) return;
             const { animations } = rewriteMatchingRun;
+            clearWorkspaceGesture();
             rewriteMatchingRun = null;
             for (const animation of animations) animation.cancel();
             rewriteMatchingStage.hidden = true;
             rewriteMatchingCards.replaceChildren();
             appContainer.inert = false;
+        }
+
+        function setRewriteMatchingView(x, y, zoom) {
+            const width = rewriteMatchingBoard.offsetWidth * zoom;
+            const height = rewriteMatchingBoard.offsetHeight * zoom;
+            const viewportWidth = rewriteMatchingViewport.clientWidth;
+            const viewportHeight = rewriteMatchingViewport.clientHeight;
+            const visibleX = Math.min(WORKSPACE_PAN_MIN_VISIBLE, width, viewportWidth);
+            const visibleY = Math.min(WORKSPACE_PAN_MIN_VISIBLE, height, viewportHeight);
+            x = Math.max(visibleX - width, Math.min(x, viewportWidth - visibleX));
+            y = Math.max(visibleY - height, Math.min(y, viewportHeight - visibleY));
+            rewriteMatchingRun.view = { x, y, zoom };
+            rewriteMatchingBoard.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+        }
+
+        function revealRewriteMatchingCard(button) {
+            stopWorkspaceMomentum();
+            const card = button.getBoundingClientRect();
+            const viewport = rewriteMatchingViewport.getBoundingClientRect();
+            const margin = 8;
+            const revealOffset = (start, end, min, max) => {
+                if (end - start > max - min - 2 * margin) return (min + max - start - end) / 2;
+                if (start < min + margin) return min + margin - start;
+                return Math.min(0, max - margin - end);
+            };
+            const { x, y, zoom } = rewriteMatchingRun.view;
+            setRewriteMatchingView(
+                x + revealOffset(card.left, card.right, viewport.left, viewport.right),
+                y + revealOffset(card.top, card.bottom, viewport.top, viewport.bottom), zoom);
         }
 
         function setRewriteMatchingSelection(run, card) {
@@ -6541,6 +6578,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         async function finishRewriteMatch(run, match, clicked, keyboard) {
+            clearWorkspaceGesture();
             run.busy = true;
             setRewriteMatchingSelection(run, null);
             const { before, after } = match;
@@ -6548,13 +6586,17 @@ ctx.font = SETTINGS.textFont;
             const right = after.button;
             const cards = [...rewriteMatchingCards.children];
             const clickedIndex = cards.indexOf(clicked.button);
+            const { zoom } = run.view;
             const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             if (animate) {
+                const viewport = rewriteMatchingViewport.getBoundingClientRect();
+                const exitLeft = (viewport.left - left.getBoundingClientRect().right) / zoom;
+                const exitRight = (viewport.right - right.getBoundingClientRect().left) / zoom;
                 left.dataset.matchFeedback = right.dataset.matchFeedback = "matched";
                 run.animations = [
-                    left.animate({ transform: ["none", `translateX(${-left.getBoundingClientRect().right}px)`], opacity: [1, 0] },
+                    left.animate({ transform: ["none", `translateX(${exitLeft}px)`], opacity: [1, 0] },
                         { duration: 240, easing: "ease-in", fill: "forwards" }),
-                    right.animate({ transform: ["none", `translateX(${window.innerWidth - right.getBoundingClientRect().left}px)`], opacity: [1, 0] },
+                    right.animate({ transform: ["none", `translateX(${exitRight}px)`], opacity: [1, 0] },
                         { duration: 240, easing: "ease-in", fill: "forwards" })
                 ];
                 await Promise.allSettled(run.animations.map(animation => animation.finished));
@@ -6570,17 +6612,18 @@ ctx.font = SETTINGS.textFont;
             const positions = animate ? new Map(cards.filter(button => button !== left && button !== right)
                 .map(button => [button, button.getBoundingClientRect().top])) : null;
             renderRewriteMatchingCards(run);
+            setRewriteMatchingView(run.view.x, run.view.y, zoom);
             refreshRewriteMatchingStatus(run, "Match found.");
             if (keyboard) {
                 const column = rewriteMatchingCards.querySelectorAll(`[data-match-side="${clicked.name}"]`);
                 const nextRow = Math.min(Math.floor(clickedIndex / 2), column.length - 1);
-                column[nextRow].focus();
+                column[nextRow].focus({ preventScroll: true });
             }
             if (positions) {
                 run.animations = [...rewriteMatchingCards.children].flatMap(button => {
                     const offset = positions.get(button) - button.getBoundingClientRect().top;
-                    return offset && Math.abs(offset) <= rewriteMatchingScroll.clientHeight
-                        ? [button.animate({ transform: [`translateY(${offset}px)`, "none"] },
+                    return offset && Math.abs(offset) <= rewriteMatchingViewport.clientHeight
+                        ? [button.animate({ transform: [`translateY(${offset / zoom}px)`, "none"] },
                             { duration: 180, easing: "ease-out" })] : [];
                 });
                 await Promise.allSettled(run.animations.map(animation => animation.finished));
@@ -13606,6 +13649,38 @@ function renderToolArea() {
             }
         }
 
+        function getWorkspaceGestureViewport() {
+            return rewriteMatchingRun ? rewriteMatchingViewport : svgContainer;
+        }
+
+        function getWorkspaceGestureView() {
+            return rewriteMatchingRun?.view ?? { x: workspacePanX, y: workspacePanY, zoom: workspaceZoom };
+        }
+
+        function setWorkspaceGestureView(x, y, zoom = getWorkspaceGestureView().zoom) {
+            if (rewriteMatchingRun) {
+                setRewriteMatchingView(x, y, zoom);
+            } else {
+                if (zoom !== workspaceZoom) {
+                    workspaceZoom = zoom;
+                    applyWorkspaceZoomSizing();
+                }
+                setWorkspacePan(x, y);
+            }
+        }
+
+        function clearWorkspaceGesture() {
+            stopWorkspaceMomentum();
+            const viewport = getWorkspaceGestureViewport();
+            const pointerIds = [...workspacePointers.keys()];
+            workspacePointers.clear();
+            workspacePinchStart = null;
+            releaseWorkspacePointer();
+            for (const pointerId of pointerIds) {
+                if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
+            }
+        }
+
         function startWorkspaceMomentum(samples, releasedAt) {
             if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
             const first = samples.find(sample => releasedAt - sample.time <= WORKSPACE_FLING_SAMPLE_MS);
@@ -13626,12 +13701,14 @@ function renderToolArea() {
                 const decay = Math.exp(-Math.max(0, time - previousTime) / WORKSPACE_FLING_DECAY_MS);
                 const distance = WORKSPACE_FLING_DECAY_MS * (1 - decay);
                 previousTime = time;
-                const nextX = workspacePanX + velocityX * distance;
-                const nextY = workspacePanY + velocityY * distance;
-                setWorkspacePan(nextX, nextY);
+                const view = getWorkspaceGestureView();
+                const nextX = view.x + velocityX * distance;
+                const nextY = view.y + velocityY * distance;
+                setWorkspaceGestureView(nextX, nextY);
                 // Stop on a clamped axis while allowing the other axis to coast.
-                velocityX = nextX === workspacePanX ? velocityX * decay : 0;
-                velocityY = nextY === workspacePanY ? velocityY * decay : 0;
+                const { x, y } = getWorkspaceGestureView();
+                velocityX = nextX === x ? velocityX * decay : 0;
+                velocityY = nextY === y ? velocityY * decay : 0;
                 workspaceMomentumFrame = Math.hypot(velocityX, velocityY) >= WORKSPACE_FLING_MIN_SPEED
                     ? requestAnimationFrame(glide) : null;
             };
@@ -13647,13 +13724,10 @@ function renderToolArea() {
             if (workspacePinchStart) {
                 const gesture = getWorkspacePinchGeometry();
                 const start = workspacePinchStart;
-                workspaceZoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX,
+                const zoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX,
                     start.zoom * gesture.distance / start.distance));
-                // Scale the existing SVG and notation together without rebuilding
-                // the expression on every touch movement.
-                applyWorkspaceZoomSizing();
-                setWorkspacePan(gesture.x - start.contentX * workspaceZoom,
-                    gesture.y - start.contentY * workspaceZoom);
+                setWorkspaceGestureView(gesture.x - start.contentX * zoom,
+                    gesture.y - start.contentY * zoom, zoom);
                 return;
             }
             const start = workspacePointerStart;
@@ -13665,26 +13739,27 @@ function renderToolArea() {
             // pointer returns to where it started.
             start.dragging = true;
             document.body.classList.add("workspace-panning");
-            setWorkspacePan(
+            setWorkspaceGestureView(
                 start.panX + event.clientX - start.clientX,
                 start.panY + event.clientY - start.clientY
             );
-            if (workspacePanX !== start.panX || workspacePanY !== start.panY) {
+            const { x, y } = getWorkspaceGestureView();
+            if (!rewriteMatchingRun && (x !== start.panX || y !== start.panY)) {
                 workspaceViewManuallyPanned = true;
             }
             const samples = start.panSamples;
             const last = samples.at(-1);
-            if (workspacePanX !== last.x || workspacePanY !== last.y) {
+            if (x !== last.x || y !== last.y) {
                 while (samples.length && pointer.time - samples[0].time > WORKSPACE_FLING_SAMPLE_MS) {
                     samples.shift();
                 }
-                samples.push({ x: workspacePanX, y: workspacePanY, time: pointer.time });
+                samples.push({ x, y, time: pointer.time });
             }
         }
 
         function getWorkspacePinchGeometry() {
             const [first, second] = workspacePointers.values();
-            const bounds = svgContainer.getBoundingClientRect();
+            const bounds = getWorkspaceGestureViewport().getBoundingClientRect();
             return {
                 x: (first.clientX + second.clientX) / 2 - bounds.left,
                 y: (first.clientY + second.clientY) / 2 - bounds.top,
@@ -13694,23 +13769,25 @@ function renderToolArea() {
 
         function beginWorkspacePinch() {
             const gesture = getWorkspacePinchGeometry();
+            const { x, y, zoom } = getWorkspaceGestureView();
             workspacePinchStart = {
                 distance: gesture.distance,
-                zoom: workspaceZoom,
-                contentX: (gesture.x - workspacePanX) / workspaceZoom,
-                contentY: (gesture.y - workspacePanY) / workspaceZoom
+                zoom,
+                contentX: (gesture.x - x) / zoom,
+                contentY: (gesture.y - y) / zoom
             };
             workspacePointerStart = null;
-            workspaceViewManuallyPanned = true;
+            if (!rewriteMatchingRun) workspaceViewManuallyPanned = true;
             document.body.classList.add("workspace-panning");
         }
 
         function startWorkspacePointer(pointer, tapBlocked) {
+            const { x, y } = getWorkspaceGestureView();
             workspacePointerStart = {
                 ...pointer,
-                panX: workspacePanX,
-                panY: workspacePanY,
-                panSamples: [{ x: workspacePanX, y: workspacePanY, time: pointer.time }],
+                panX: x,
+                panY: y,
+                panSamples: [{ x, y, time: pointer.time }],
                 dragging: false,
                 tapBlocked
             };
@@ -13739,7 +13816,15 @@ function renderToolArea() {
             removeWorkspacePointer(event);
             if (!wasPinching && start) {
                 if (start.dragging) startWorkspaceMomentum(start.panSamples, event.timeStamp);
-                else if (!start.tapBlocked) handleWorkspaceTap(event, start);
+                else if (!start.tapBlocked) {
+                    if (rewriteMatchingRun) {
+                        const card = start.matchingCard;
+                        const target = document.elementFromPoint(event.clientX, event.clientY);
+                        if (card?.button.contains(target)) chooseRewriteMatchingCard(card, false);
+                    } else {
+                        handleWorkspaceTap(event, start);
+                    }
+                }
             }
         }
 
@@ -13750,23 +13835,23 @@ function renderToolArea() {
         function handleWorkspaceWheel(event) {
             if (!currentExpressionRoot || !event.deltaY) return;
             event.preventDefault();
-            if (workspaceRewriteFlight || workspacePointers.size > 0) return;
+            if ((rewriteMatchingRun ? rewriteMatchingRun.busy : workspaceRewriteFlight) || workspacePointers.size > 0) return;
             stopWorkspaceMomentum();
 
+            const viewport = getWorkspaceGestureViewport();
+            const view = getWorkspaceGestureView();
             const pixelsPerUnit = event.deltaMode === 1 ? 16
-                : event.deltaMode === 2 ? svgContainer.clientHeight : 1;
-            const requestedZoom = workspaceZoom * WORKSPACE_ZOOM_STEP ** (-event.deltaY * pixelsPerUnit / 100);
+                : event.deltaMode === 2 ? viewport.clientHeight : 1;
+            const requestedZoom = view.zoom * WORKSPACE_ZOOM_STEP ** (-event.deltaY * pixelsPerUnit / 100);
             const zoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX, requestedZoom));
-            if (zoom === workspaceZoom) return;
+            if (zoom === view.zoom) return;
 
-            const bounds = svgContainer.getBoundingClientRect();
+            const bounds = viewport.getBoundingClientRect();
             const x = event.clientX - bounds.left;
             const y = event.clientY - bounds.top;
-            const ratio = zoom / workspaceZoom;
-            workspaceZoom = zoom;
-            workspaceViewManuallyPanned = true;
-            applyWorkspaceZoomSizing();
-            setWorkspacePan(x - (x - workspacePanX) * ratio, y - (y - workspacePanY) * ratio);
+            const ratio = zoom / view.zoom;
+            if (!rewriteMatchingRun) workspaceViewManuallyPanned = true;
+            setWorkspaceGestureView(x - (x - view.x) * ratio, y - (y - view.y) * ratio, zoom);
         }
 
         workspaceSvg.addEventListener("keydown", event => {
@@ -13780,11 +13865,10 @@ function renderToolArea() {
             if (event.detail === 0 && event.target.closest(".workspace-rewrite-next")) playNextWorkspaceRewrite();
         });
 
-        svgContainer.addEventListener("wheel", handleWorkspaceWheel, { passive: false });
-
-        svgContainer.addEventListener("pointerdown", event => {
-            if (workspaceRewriteFlight || !currentExpressionRoot ||
-                (event.target !== svgContainer && !workspaceSvg.contains(event.target))) {
+        function beginWorkspacePointer(event) {
+            if (!currentExpressionRoot || (rewriteMatchingRun
+                ? rewriteMatchingRun.busy
+                : workspaceRewriteFlight || (event.target !== svgContainer && !workspaceSvg.contains(event.target)))) {
                 return;
             }
             if ((event.pointerType === "mouse" && event.button !== 0) ||
@@ -13799,26 +13883,40 @@ function renderToolArea() {
                 clientX: event.clientX,
                 clientY: event.clientY,
                 time: event.timeStamp,
-                pointerType: event.pointerType || "mouse"
+                pointerType: event.pointerType || "mouse",
+                matchingCard: rewriteMatchingRun && rewriteMatchingCardsByButton.get(event.target.closest(".rewrite-matching-card"))
             };
             workspacePointers.set(event.pointerId, pointer);
             if (workspacePointers.size >= 2) beginWorkspacePinch();
             else startWorkspacePointer(pointer, wasCoasting || event.defaultPrevented);
             try {
-                svgContainer.setPointerCapture(event.pointerId);
+                getWorkspaceGestureViewport().setPointerCapture(event.pointerId);
             } catch (error) {
                 // The document listeners can still track the gesture.
             }
-        });
+        }
 
+        for (const viewport of [svgContainer, rewriteMatchingViewport]) {
+            viewport.addEventListener("wheel", handleWorkspaceWheel, { passive: false });
+            viewport.addEventListener("pointerdown", beginWorkspacePointer);
+            viewport.addEventListener("lostpointercapture", cancelWorkspacePointer);
+        }
         document.addEventListener("pointermove", updateWorkspacePan);
         document.addEventListener("pointerup", finishWorkspacePointer);
         document.addEventListener("pointercancel", cancelWorkspacePointer);
-        svgContainer.addEventListener("lostpointercapture", cancelWorkspacePointer);
         document.addEventListener("pointerdown", event => {
-            if (!svgContainer.contains(event.target)) stopWorkspaceMomentum();
+            if (!getWorkspaceGestureViewport().contains(event.target)) stopWorkspaceMomentum();
         }, true);
         window.addEventListener("blur", stopWorkspaceMomentum);
+        window.addEventListener("resize", () => {
+            if (rewriteMatchingRun) {
+                const { x, y, zoom } = rewriteMatchingRun.view;
+                setRewriteMatchingView(x, y, zoom);
+            }
+        });
+        rewriteMatchingCards.addEventListener("focusin", event => {
+            if (rewriteMatchingRun && !workspacePointers.size) revealRewriteMatchingCard(event.target);
+        });
 
         document.addEventListener("pointerdown", e => {
             if (dismissNumericalRewriteError()) {

@@ -3881,6 +3881,7 @@
             position: relative;
             z-index: 1;
         }
+        #expressionWorkspaceSvg:focus { outline: none; }
         #expressionWorkspaceSvg[data-playback-layout] { overflow: visible; }
         .workspace-commute-slot,
         .workspace-rewrite-slot {
@@ -3963,10 +3964,23 @@
             line-height: 1.4;
         }
         #rewriteMatchingStatus { min-height: 2.8em; }
-        .rewrite-matching-scroll {
-            overflow: auto;
-            overflow-anchor: none;
-            overscroll-behavior: contain;
+        .rewrite-matching-viewport {
+            position: relative;
+            overflow: clip;
+            touch-action: none;
+            cursor: grab;
+            user-select: none;
+        }
+        .rewrite-matching-board {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: min(100%, 55rem);
+            transform-origin: top left;
+        }
+        body.workspace-panning .rewrite-matching-viewport,
+        body.workspace-panning .rewrite-matching-card {
+            cursor: grabbing;
         }
         .rewrite-matching-columns,
         .rewrite-matching-cards {
@@ -3974,13 +3988,13 @@
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px clamp(10px, 4vw, 36px);
-            width: min(100%, 55rem);
-            margin-inline: auto;
+            padding-inline: 14px;
         }
         .rewrite-matching-columns {
             margin-top: 4px;
             font-size: 0.875rem;
             font-weight: bold;
+            text-align: center;
         }
         .rewrite-matching-cards {
             align-items: center;
@@ -4393,7 +4407,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T13:19:21-05:00">12/21/26, 1:19 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T14:30:06-05:00">12/21/26, 2:30 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4496,10 +4510,12 @@
             <h1 id="rewriteMatchingTitle" tabindex="-1">Match the rewrites</h1>
             <p>Choose a before card and its matching after card.</p>
             <p id="rewriteMatchingStatus" role="status" aria-atomic="true"></p>
-            <div class="rewrite-matching-columns" aria-hidden="true"><span>Before</span><span>After</span></div>
         </header>
-        <div id="rewriteMatchingScroll" class="rewrite-matching-scroll">
-            <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
+        <div id="rewriteMatchingViewport" class="rewrite-matching-viewport">
+            <div id="rewriteMatchingBoard" class="rewrite-matching-board">
+                <div class="rewrite-matching-columns" aria-hidden="true"><span>Before</span><span>After</span></div>
+                <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
+            </div>
         </div>
     </section>
     <dialog id="notationSpacingDialog" class="workspace-dialog" aria-labelledby="notationSpacingTitle">
@@ -4549,7 +4565,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261221-match-rewrites"></script>
+    <script src="exploded-algebra-tool.js?v=20261221-match-gestures"></script>
 
 </body>
 </html>

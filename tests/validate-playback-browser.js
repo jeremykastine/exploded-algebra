@@ -17,7 +17,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             get matching() {
                 if (!rewriteMatchingRun) return null;
                 const buttons = [...rewriteMatchingCards.children];
-                return { busy: rewriteMatchingRun.busy, pairs: [...rewriteMatchingRun.remaining].map(({ before, after }) => ({
+                return { busy: rewriteMatchingRun.busy, view: { ...rewriteMatchingRun.view },
+                    pairs: [...rewriteMatchingRun.remaining].map(({ before, after }) => ({
                     from: before.key, to: after.key, before: buttons.indexOf(before.button), after: buttons.indexOf(after.button)
                 })) };
             },
@@ -49,11 +50,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const matchingStatus = page.locator('#rewriteMatchingStatus');
         const matchingState = () => page.evaluate(() => testEA.matching);
         const matchingSettled = () => page.waitForFunction(() => !testEA.matching?.busy);
+        const clickMatchingCard = async index => {
+            const card = matchingCards.nth(index);
+            await page.locator('#rewriteMatchingTitle').focus();
+            await card.focus();
+            await card.click();
+        };
         const completeMatching = async () => {
             for (let run = await matchingState(); run; run = await matchingState()) {
                 const { before, after } = run.pairs[0];
-                await matchingCards.nth(before).click();
-                await matchingCards.nth(after).click();
+                await clickMatchingCard(before);
+                await clickMatchingCard(after);
                 await matchingSettled();
             }
         };
@@ -121,6 +128,61 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await page.locator('.app-container').evaluate(element => element.inert), true);
         assert.equal(await matchingCards.count(), 16);
         await assertMatchingLayout();
+        const matchingViewport = page.locator('#rewriteMatchingViewport');
+        const viewport = await matchingViewport.boundingBox();
+        const initialView = (await matchingState()).view;
+        const cardBox = await matchingCards.first().boundingBox();
+        const cardX = cardBox.x + cardBox.width / 2;
+        const cardY = cardBox.y + cardBox.height / 2;
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.mouse.move(cardX, cardY);
+        await page.mouse.down();
+        await page.mouse.move(cardX + 24, cardY - 38, { steps: 4 });
+        await page.mouse.up();
+        const panned = (await matchingState()).view;
+        assert.equal(panned.x, initialView.x + 24);
+        assert.equal(panned.y, initialView.y - 38);
+        assert.equal(await matchingStage.locator('[aria-pressed="true"]').count(), 0, 'Dragging from a card does not select it');
+        await page.mouse.move(195, viewport.y + 140);
+        await page.mouse.wheel(0, -100);
+        await page.waitForFunction(() => testEA.matching.view.zoom > 1);
+        const wheelZoom = (await matchingState()).view;
+        assert.equal(wheelZoom.zoom, 1.25);
+        assert.equal((195 - wheelZoom.x) / wheelZoom.zoom, 195 - panned.x);
+        assert(Math.abs((140 - wheelZoom.y) / wheelZoom.zoom - (140 - panned.y)) < 1);
+
+        const matchingTouch = await page.context().newCDPSession(page);
+        await matchingTouch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+        const pinch = (type, points) => matchingTouch.send('Input.dispatchTouchEvent', {
+            type, touchPoints: points.map(({ x, y, id }) => ({ x, y: viewport.y + y, id }))
+        });
+        await pinch('touchStart', [{ id: 0, x: 145, y: 140 }, { id: 1, x: 245, y: 140 }]);
+        await pinch('touchMove', [{ id: 0, x: 95, y: 140 }, { id: 1, x: 295, y: 140 }]);
+        await pinch('touchEnd', []);
+        const pinched = (await matchingState()).view;
+        assert.equal(pinched.zoom, 2.5);
+        assert.equal((195 - pinched.x) / pinched.zoom, 195 - panned.x);
+        assert.equal(await matchingStage.locator('[aria-pressed="true"]').count(), 0, 'Pinching does not activate a card');
+        const tappedCard = matchingCards.first();
+        await page.locator('#rewriteMatchingTitle').focus();
+        await tappedCard.focus();
+        const tapBox = await tappedCard.boundingBox();
+        assert(await tappedCard.evaluate(button => {
+            const box = button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        }), 'Keyboard focus reveals a card after zooming');
+        await pinch('touchStart', [{ id: 0, x: tapBox.x + tapBox.width / 2, y: tapBox.y + tapBox.height / 2 - viewport.y }]);
+        await pinch('touchEnd', []);
+        assert.equal(await tappedCard.getAttribute('aria-pressed'), 'true');
+        await matchingTouch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+        await matchingTouch.detach();
+        const zoomedPair = (await matchingState()).pairs.find(pair => pair.before === 0);
+        await clickMatchingCard(zoomedPair.after);
+        await matchingSettled();
+        assert.equal(await matchingCards.count(), 14);
+        assert.equal((await matchingState()).view.zoom, 2.5, 'Matching keeps the current zoom');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await open(matchingExercise, undefined, false);
         const { pairs } = await matchingState();
         const oneToTwo = pairs.find(pair => pair.from === '(1)' && pair.to.includes('(2)'));
         const oneToThree = pairs.find(pair => pair.from === '(1)' && pair !== oneToTwo);
@@ -128,31 +190,34 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const otherFour = pairs.find(pair => pair.from === '((2)*(2))');
         await matchingCards.nth(four.before).press('Space');
         assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'true');
-        await matchingCards.nth(oneToTwo.after).click();
+        await clickMatchingCard(oneToTwo.after);
         assert.match(await matchingStatus.textContent(), /not equivalent/);
-        await matchingCards.nth(otherFour.after).click();
+        await clickMatchingCard(otherFour.after);
         assert.match(await matchingStatus.textContent(), /expressions are equivalent/);
         assert.equal(await matchingCards.count(), 16);
         await page.keyboard.press('Escape');
         assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'false');
 
         // Either copy of a repeated before or after card should consume one valid pair.
-        await matchingCards.nth(oneToThree.after).click();
-        await matchingCards.nth(oneToTwo.before).click();
+        await clickMatchingCard(oneToThree.after);
+        await clickMatchingCard(oneToTwo.before);
         assert.equal(await matchingStage.locator('[data-match-feedback="matched"]').count(), 2);
         await matchingSettled();
         assert.equal(await matchingCards.count(), 14);
         assert.match(await matchingStatus.textContent(), /7 pairs left/);
         await assertMatchingLayout();
         const sixes = (await matchingState()).pairs.filter(pair => pair.to === '(6)');
-        await matchingCards.nth(sixes[0].before).click();
-        await matchingCards.nth(sixes[1].after).click();
+        await clickMatchingCard(sixes[0].before);
+        await clickMatchingCard(sixes[1].after);
         await matchingSettled();
         assert.equal(await matchingCards.count(), 12);
         await assertMatchingLayout();
         await completeMatching();
         assert.equal(await matchingStage.isVisible(), false);
         assert.equal(await page.locator('.app-container').evaluate(element => element.inert), false);
+        assert.deepEqual(await page.locator('#expressionWorkspaceSvg').evaluate(svg =>
+            [svg === document.activeElement, getComputedStyle(svg).outlineStyle]), [true, 'none']);
+        assert.equal(await page.evaluate(() => testEA.getZoom()), 1, 'Matching-stage gestures do not change playback zoom');
         assert.equal((await state()).text, matchingExercise.s);
         assert.equal((await state()).index, 0);
         assert.deepEqual((await state()).data.r, matchingExercise.r);
@@ -290,6 +355,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 
         close((await currentOutline.boundingBox()).x, exploded.x);
         const touchSession = await page.context().newCDPSession(page);
+        await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
         await touchSession.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 620, y: 430 }] });
         for (const x of [570, 520]) {
             await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 430 }] });
@@ -302,6 +368,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await resetView();
         await page.waitForTimeout(100);
         close((await currentOutline.boundingBox()).x, exploded.x);
+        await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: false });
         await touchSession.detach();
 
         await menuToggle.click();
