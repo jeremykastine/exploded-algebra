@@ -6338,6 +6338,25 @@ ctx.font = SETTINGS.textFont;
 
         const REWRITE_LIST_GAP = 8;
         const REWRITE_EXPRESSION_GAP = 20;
+        const WORKSPACE_EXPRESSION_LABEL_FONT = "600 12px system-ui, sans-serif";
+        const WORKSPACE_EXPRESSION_LABEL_HEIGHT = 18;
+
+        function createWorkspaceExpressionLabel(text) {
+            const element = document.createElementNS(SVG_NS, "g");
+            element.setAttribute("class", "workspace-expression-label");
+            element.setAttribute("aria-hidden", "true");
+            const label = document.createElementNS(SVG_NS, "text");
+            label.style.font = WORKSPACE_EXPRESSION_LABEL_FONT;
+            label.setAttribute("y", "14");
+            label.textContent = text;
+            element.appendChild(label);
+
+            ctx.save();
+            ctx.font = WORKSPACE_EXPRESSION_LABEL_FONT;
+            const width = ctx.measureText(text).width;
+            ctx.restore();
+            return { element, width };
+        }
 
         function createWorkspaceEndpoint(text, name, label, outline) {
             const parsed = textToExpression(text);
@@ -6360,7 +6379,10 @@ ctx.font = SETTINGS.textFont;
             face.setAttribute("height", height);
             element.appendChild(face);
             drawNodeRecursiveToContext(root, createSvgContext(element), SETTINGS, isCommuteSeparatorHidden);
-            return { element, width, height };
+            const caption = createWorkspaceExpressionLabel(label);
+            caption.element.setAttribute("transform", `translate(0 ${height})`);
+            element.appendChild(caption.element);
+            return { element, width, height, labelWidth: caption.width };
         }
 
         const REWRITE_CARD_PADDING = 10;
@@ -6652,10 +6674,11 @@ ctx.font = SETTINGS.textFont;
                     offsetY += card.height + REWRITE_LIST_GAP;
                     return card;
                 });
-                const original = createWorkspaceEndpoint(playback.s, "original", "Original expression", outline);
-                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination expression", outline);
+                const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline);
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline);
+                const currentLabel = createWorkspaceExpressionLabel("Current Position");
                 workspaceRewriteLists = { playback, sumGap, productGap, outline, used, remaining, cards,
-                    original, destination, startIndex: -1 };
+                    original, destination, currentLabel, startIndex: -1 };
             }
 
             const { used, remaining, cards, startIndex } = workspaceRewriteLists;
@@ -6754,7 +6777,7 @@ ctx.font = SETTINGS.textFont;
             workspaceHomeTop = bounds.top;
             const lists = getWorkspaceRewriteLists(playback, outline);
             lists.bounds = bounds;
-            const { used, remaining, cards, original, destination } = lists;
+            const { used, remaining, cards, original, destination, currentLabel } = lists;
             const scene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex, bounds);
             lists.scene = scene;
             const next = cards[numericalRewriteIndex];
@@ -6781,9 +6804,11 @@ ctx.font = SETTINGS.textFont;
             if (numericalRewriteIndex > 0) workspaceSvg.appendChild(used);
             if (next) workspaceSvg.appendChild(remaining);
             workspaceSvg.appendChild(destination.element);
+            currentLabel.element.setAttribute("transform", `translate(${bounds.left} ${bounds.bottom})`);
+            workspaceSvg.appendChild(currentLabel.element);
             shiftWorkspaceRewriteLists();
 
-            let label = `Current expression: ${currentText}`;
+            let label = `Current Position: ${currentText}`;
             if (next) {
                 const [from, to] = playback.r[numericalRewriteIndex];
                 label += `. Next rewrite: ${from} to ${to}`;
@@ -6793,7 +6818,8 @@ ctx.font = SETTINGS.textFont;
             const gap = REWRITE_EXPRESSION_GAP;
             return {
                 left: scene.left - gap - original.width, top: scene.top - gap - original.height,
-                right: scene.right + gap + destination.width, bottom: scene.bottom + gap + destination.height
+                right: Math.max(bounds.left + currentLabel.width, scene.right + gap + Math.max(destination.width, destination.labelWidth)),
+                bottom: scene.bottom + gap + destination.height + WORKSPACE_EXPRESSION_LABEL_HEIGHT
             };
         }
 
