@@ -41,7 +41,7 @@ scope.isDemoModeActive = () => true;
 // A restore must replay only the prefix, retain the view, and keep the original recording untouched.
 scope.compilingMoves = false;
 scope.workspaceZoom = 1.5; scope.workspacePanX = 70; scope.workspacePanY = 40; scope.workspaceViewManuallyPanned = true;
-scope.currentLevelIndex = 0; scope.buildFirstEnabled = true;
+scope.currentLevelIndex = 0;
 scope.originalRecording = 'unchanged';
 scope.loadLevel = () => {
   assert(scope.restoringGuidedUndo && scope.compilingMoves);

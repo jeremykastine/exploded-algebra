@@ -36,7 +36,7 @@ const ExplodedAlgebraMoves = (() => {
 
   function decode(input) {
     const text = String(input || "").trim();
-    if (text.startsWith("3.")) return decodeExercise(text);
+    if (text.startsWith("3.") || text.startsWith("4.")) return decodeExercise(text);
     if (text.length > maxLength + 20) throw new Error("This recording is too long to open.");
     const parts = text.split(".");
     if (parts.length !== 4 || !["1", "2"].includes(parts[0])) throw new Error("This is not a supported moves recording.");
@@ -61,7 +61,7 @@ const ExplodedAlgebraMoves = (() => {
         events.push({ type: "button", command });
       }
     }
-    return { version: Number(version), build: build === "1", events, text };
+    return { version: Number(version), events };
   }
 
   // Number values left to right. An inverse gets a position before its input.
@@ -190,27 +190,31 @@ const ExplodedAlgebraMoves = (() => {
     return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(result, char => char.charCodeAt(0)));
   }
 
-  function encodeExercise(data, build = false) {
+  function encodeExercise(data) {
     const json = JSON.stringify(validateExercise(data));
     const bytes = compressExercise(json);
     const binary = bytes.map(byte => String.fromCharCode(byte)).join("");
     const body = (typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64"))
       .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (body.length > maxLength) throw new Error("This exercise is too large to share.");
-    const content = `3.${build ? 1 : 0}.${body}`;
+    const content = `4.${body}`;
     return `${content}.${checksum(content)}`;
   }
 
   function decodeExercise(text) {
     if (text.length > maxLength + 20) throw new Error("This exercise is too large to open.");
     const parts = text.split(".");
-    const [version, build, body, check] = parts;
-    if (parts.length !== 4 || version !== "3" || !/^[01]$/.test(build) || !/^[A-Za-z0-9_-]+$/.test(body) ||
-        checksum(`${version}.${build}.${body}`) !== check) throw new Error("The exercise is incomplete or has been changed. Copy the full link again.");
+    const version = Number(parts[0]);
+    const legacy = version === 3;
+    const body = parts.at(-2);
+    if (parts.length !== (legacy ? 4 : 3) || (legacy && !/^[01]$/.test(parts[1])) ||
+        !/^[A-Za-z0-9_-]+$/.test(body) || checksum(parts.slice(0, -1).join(".")) !== parts.at(-1)) {
+      throw new Error("The exercise is incomplete or has been changed. Copy the full link again.");
+    }
     try {
       const base64 = body.replace(/-/g, "+").replace(/_/g, "/");
       const bytes = typeof atob === "function" ? Uint8Array.from(atob(base64), char => char.charCodeAt(0)) : Buffer.from(base64, "base64");
-      return { version: 3, build: build === "1", exercise: validateExercise(JSON.parse(expandExercise(bytes))), text };
+      return { version, exercise: validateExercise(JSON.parse(expandExercise(bytes))) };
     } catch (error) { throw new Error(`The exercise could not be decoded: ${error.message}`); }
   }
 

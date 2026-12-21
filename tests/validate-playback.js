@@ -65,7 +65,8 @@ for (const [from, to] of [
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 
 for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceRewriteBounds', 'shiftWorkspaceRewriteLists',
-  'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite']) load(name);
+  'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite', 'makeWorkspaceRewriteDisplayRoot',
+  'findPathToNode', 'getNodeAtPath']) load(name);
 vm.runInContext(source.match(/const REWRITE_(?:LIST|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
 const frames = new Map();
 let frameId = 0;
@@ -78,16 +79,12 @@ const tick = elapsed => {
 };
 let commits = 0;
 let reducedMotion = false;
-let spriteRemoved = false;
+let spritesRemoved = 0;
 const card = {
-  x: 400, y: 20, width: 100, height: 40, offsetX: 0, offsetY: 0, beforeCenter: 20, afterCenter: 80,
-  element: {
-    classList: { remove() {} },
-    cloneNode() {
-      return { removeAttribute() {}, setAttribute() {}, remove() { spriteRemoved = true; },
-        classList: { add() {}, remove() {} } };
-    }
-  }
+  x: 400, y: 20, width: 100, height: 40, offsetX: 0, offsetY: 0,
+  beforeSide: { name: 'before', x: 0, width: 40, height: 40, root: { layout: { width: 20, height: 20 } } },
+  afterSide: { name: 'after', x: 60, width: 40, height: 40, root: { layout: { width: 80, height: 20 } } },
+  element: { classList: { remove() {} } }
 };
 const positions = {};
 const next = { x: 500, y: 100, width: 90, height: 60, offsetX: 108, offsetY: 48 };
@@ -110,7 +107,15 @@ Object.assign(scope, {
   svgContainer: { clientWidth: 600 },
   selection: { node: scope.textToExpression('(6)'), firstPart: 0, lastPart: 0 },
   compilingMoves: false,
-  getSelectionRectangleForNodeRange: () => ({ x: 210, y: 20, width: 40, height: 40 }),
+  drawWorkspaceRewriteSide: side => ({
+    setAttribute(name, value) { if (name === 'transform') positions[side.name] = value; },
+    remove() { spritesRemoved++; },
+    classList: { add() {}, remove() {} }
+  }),
+  ctx: { measureText: value => ({ width: 10 * String(value).length, actualBoundingBoxAscent: 14 }) },
+  layoutExpression(root) {
+    vm.runInContext('layoutExpressionWithSettings', scope)(root, scope.ctx, vm.runInContext('SETTINGS', scope), 210, 20);
+  },
   stopWorkspaceMomentum() {},
   setWorkspacePan() { assert.fail('A rewrite must never move the current viewport'); },
   drawExpression() {},
@@ -141,27 +146,39 @@ assert.equal(positions.original, 'translate(180 100)');
 assert.equal(positions.destination, 'translate(638 388)');
 const selectedSix = scope.textToExpression('(6)');
 assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
+scope.expressionRoot = scope.textToExpression(data.s);
+scope.selection.node = scope.expressionRoot.args[0];
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), false, 'The same card cannot start twice');
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach');
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-before');
 tick(0); tick(450);
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'replace');
-assert.equal(commits, 0, 'The pre expression survives until the slide finishes');
-tick(0); tick(220);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-before');
+assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
+tick(0); tick(225);
+assert.deepEqual([positions.used, positions.remaining], ['translate(-54 -24)', 'translate(0 0)']);
+assert.equal(positions.after, 'translate(460 20)', 'The replacement card waits while the original leaves');
+assert.equal(positions.original, 'translate(120 70)');
+assert.equal(positions.destination, 'translate(638 388)');
+tick(225);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
+assert.equal(positions.before, 'translate(130 90)');
+const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
+assert.equal(blank.animationWidth, 20);
+tick(0); tick(160);
+assert.equal(blank.animationWidth, 50);
+tick(160);
+assert.equal(blank.animationWidth, 80);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-after');
 assert.equal(commits, 0);
-assert.deepEqual([positions.used, positions.remaining], ['translate(-54 -24)', 'translate(-54 -24)'],
-  'Both lists move while the active card slides from before to after');
-assert.equal(positions.original, 'translate(120 70)', 'The original makes room for the newly completed card');
-assert.equal(positions.destination, 'translate(584 364)', 'The destination follows the last upcoming card');
-tick(220);
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive');
+tick(0); tick(450);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-after');
 assert.equal(commits, 1);
 tick(0);
-assert.equal(positions.remaining, 'translate(20 20)', 'The upcoming list settles smoothly when the expression resizes');
-tick(520);
+assert.equal(positions.remaining, 'translate(128 68)', 'Upcoming cards slide into place after the replacement is deposited');
+tick(470);
 assert.equal(scope.workspaceRewriteFlight, null);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
-assert.equal(spriteRemoved, true);
+assert.equal(spritesRemoved, 2);
 assert.deepEqual([positions.used, positions.remaining], ['translate(0 0)', 'translate(0 0)']);
 assert.equal(positions.original, 'translate(60 40)');
 assert.equal(positions.destination, 'translate(510 320)');

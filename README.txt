@@ -12,20 +12,18 @@ exactly, including expressions with variables and fractions. Expressions with
 variables in denominators are compared wherever both sides are defined. A
 denominator that is identically zero is rejected.
 
-Playback keeps the original expression at the far left and the goal at the
-far right. Used rewrite cards sit between the original and the working
-expression. Remaining cards sit between the working expression and the goal.
-At completion, the final expression and the goal are side by side. Pan left
-or right to explore the row. A quick swipe coasts to a stop. Touch or click
-the workspace to interrupt it. Playback opens with the working expression in
-the upper-left corner. Choosing any preset under Zoom returns it there at
-the selected scale.
+Playback opens with the starting expression already in place at the upper left
+of the visible workspace. Completed rewrite cards lead diagonally up and left
+toward the original expression. Upcoming cards lead diagonally down and right
+toward the goal. Pan to see the rest of the workspace. A quick swipe coasts to
+a stop. Touch or click the workspace to interrupt it. Choosing a Zoom preset
+returns the working expression to the upper left at the selected scale.
 
-Each rewrite card shows the exploded expression before the rewrite, a down
-arrow, and the exploded result. The card immediately right of the working
-expression shows the next rewrite. The icon at the tail of its arrow shows
-the Manual Rewrite pencil. Select a matching part and press the pencil
-to apply the next recorded rewrite.
+Each rewrite card shows the original piece on the left and its replacement on
+the right. Select a matching part and click the first upcoming card or press
+the Manual Rewrite pencil. The left half moves over the selection and leaves
+for the upper left, opening a blank in the expression. The blank resizes, then
+the right half fills it and joins the left half in the completed list.
 
 A recorded rewrite for 2*3 requires that ordered expression structure.
 The equivalent forms 3*2 and 1+5 require their own pairs. The expression engine's existing flattening of a sum within a sum
@@ -43,24 +41,17 @@ and rewrite sequence. Pan and zoom are independent of mathematical Undo.
 
 SHARING AND OPENING EXERCISES
 
-Share / Download Moves opens one dialog with Copy Link, Download Moves (.txt),
-and a checkbox to have the learner build the starting expression. Finish the
+Share / Download Moves offers Copy Link and Download Moves (.txt). Finish the
 initial entry and any active transformation before sharing from Free Play.
 The current completed expression becomes the goal. Only the surviving completed
-manual rewrites are retained; abandoned entries and undone transformations
-are omitted. Sharing an exercise already in Playback preserves its authored
-start, rewrite sequence, and goal.
+manual rewrites are retained. Sharing an exercise already in Playback preserves
+its authored start, rewrite sequence, and goal.
 
-Links carry ?moves=<exercise>&build=1 or build=0. The text file contains precisely
-the moves parameter value, including its build preference. A separate build
-parameter on a link overrides that preference. With build=0 the start appears
-automatically. With build=1 students construct it without click prompts; the
-conventional starting expression appears above the entry. Enter checks it
-against the authored start before beginning transformations.
-
+Links carry ?moves=<exercise>. The text file contains the same recording.
 Choose Playback in the workspace menu to open a text exercise or an older JSON
-recording. The file's build preference is shown and can be overridden. Every
-loaded recording opens the new Playback mode, including earlier guided links.
+recording. Exercises open with their starting expression already in place.
+Older recordings also open this way, regardless of their saved opening preference.
+
 Legacy version-1/version-2 action streams are reconstructed silently using the
 same builder and transformation engine, then reduced to their start, ordered
 manual rewrites, and final expression. Completed legacy JSON histories are
@@ -72,10 +63,10 @@ mode=creative links also open Free Play. The former Problem Editor URL forwards
 to Free Play. The editor=1 parameter is retired. Each tab has its own state.
 Legacy hosted recordings can still use exploded-algebra.html?level=path.json.
 
-MINIMAL EXERCISE FORMAT (VERSION 3)
+MINIMAL EXERCISE FORMAT (VERSION 4)
 
 moves-codec.js defines the versioned wire format. New exercise exports have:
-3.<build-default-0-or-1>.<compressed-payload>.<eight-hex-digit-checksum>
+4.<compressed-payload>.<eight-hex-digit-checksum>
 
 The payload is compact JSON with exactly three fields:
   s: starting expression, in existing fully parenthesized expression text
@@ -88,16 +79,20 @@ preserves pair direction, order and duplicates.
 Neither display notation nor button presses, selections, intermediate states,
 animation settings or the learner's current progress enter this payload.
 
-Version 3 compression is fixed: UTF-8 JSON is compressed with LZW, whose initial
+Versions 3 and 4 use the same compression. UTF-8 JSON is compressed with LZW, whose initial
 dictionary is the 256 possible byte values. New phrases receive consecutive
 codes starting at 256. Each code is an unsigned LEB128 integer. The resulting
 bytes use unpadded Base64url. The checksum is the existing 32-bit FNV-1a of the
-ASCII version, build preference, and encoded payload separated by periods. It
+ASCII version and encoded payload separated by a period. It
 detects accidental corruption, not authenticity. Size limits apply both to the
 encoded input and expanded content. The codec is synchronous and needs no CDN,
 compression library or browser compression API, including from file://.
 
 LEGACY MOVES FORMAT (READ COMPATIBILITY)
+
+Version 3 has an additional field between the version and the compressed
+payload. The checksum covers that field, and Playback ignores its value
+when opening the exercise.
 
 Versions 1 and 2 retain their original interpretation:
 <version>.<build-default-0-or-1>.<action-stream>.<eight-hex-digit-checksum>
@@ -112,7 +107,7 @@ Positions 0-31 use one character. Positions 32-1023 use V and two base-32 digits
 
 Version 1 numbers values and inverse headers. Version 2 also numbers operation
 separators in expression reading order. Existing button codes and both target
-numberings must remain stable for migration. New exports always use version 3.
+numberings must remain stable for migration. New exports always use version 4.
 
 DISTRIBUTION ANIMATION
 

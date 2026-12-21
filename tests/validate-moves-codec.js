@@ -3,13 +3,13 @@ const moves = require('../moves-codec.js');
 const button = command => ({ type: 'button', command });
 const position = index => ({ type: 'position', index });
 
-// A saved file is precisely the moves value; build=0/1 changes only its default.
+// A saved file contains the moves value. Older flags have no effect on decoding.
 const events = [button('digit:6'), button('submit'), position(0), button('numericalRewrite'),
   button('digit:2'), button('prod'), button('digit:3'), button('submit')];
 for (const build of [false, true]) {
   const text = moves.encode(events, build);
   assert.deepEqual(moves.decode(text).events, events);
-  assert.equal(moves.decode(text + '\n').build, build);
+  assert.deepEqual(moves.decode(text + '\n'), { version: 2, events });
   assert.equal(new URLSearchParams({ moves: text }).get('moves'), text);
   assert.match(text, /^[A-Za-z0-9._-]+$/);
   assert.equal(text.split('.')[2].length, events.length);
@@ -27,7 +27,7 @@ const text = moves.encode(events);
 assert.throws(() => moves.decode(text.slice(0, -1)), /incomplete/);
 assert.throws(() => moves.decode(text.replace('.0.', '.1.')), /incomplete/);
 assert.throws(() => moves.decode(text.replace('6I', '7I')), /incomplete/);
-assert.throws(() => moves.decode('4.1.0.12345678'), /not a supported/);
+assert.throws(() => moves.decode('5.1.0.12345678'), /not a supported/);
 
 const value = value => ({ type: 'value', value, args: [] });
 const inv = child => ({ type: 'inv', args: [child] });
@@ -39,7 +39,7 @@ assert.deepEqual(moves.selectionPositions(root, { path: [0, 0, 0], firstPart: 0,
 assert.deepEqual(moves.selectionPositions(root, { path: [], firstPart: 0, lastPart: 1 }), [0, 3]);
 const denominator = { type: 'sum', args: [value('x'), value('2')] };
 assert.deepEqual(moves.selectionPositions(inv(denominator), { path: [0], firstPart: 0, lastPart: 1 }), [1, 2]);
-console.log('Compact moves: action codes, extended positions, file defaults, round trips, inverse targets and corruption detection passed.');
+console.log('Compact moves: action codes, extended positions, round trips, inverse targets and corruption detection passed.');
 
 // Current recordings preserve individual value, inverse-header and separator hits.
 const orderedRoot = { type: 'sum', args: [value('2'), value('3'), value('4')] };
@@ -60,17 +60,12 @@ console.log('Selection click order, separator targets and both recording version
 const exercise = { s: '((6)+(6))', r: [
   ['(6)', '((2)*(3))'], ['(6)', '((2)*(3))']
 ], g: '(((2)*(3))+((2)*(3)))' };
-for (const build of [false, true]) {
-  const encoded = moves.encodeExercise(exercise, build);
-  const decoded = moves.decode(encoded);
-  assert.equal(decoded.version, 3);
-  assert.equal(decoded.build, build);
-  assert.deepEqual(decoded.exercise, exercise);
-  assert.equal(decoded.events, undefined);
-  assert.match(encoded, /^[A-Za-z0-9._-]+$/);
-  assert.throws(() => moves.decode(encoded.replace('.' + Number(build) + '.', '.' + Number(!build) + '.')), /incomplete/);
-  assert.throws(() => moves.decode(encoded.slice(0, -1)), /incomplete/);
-}
+const encoded = moves.encodeExercise(exercise);
+assert.deepEqual(moves.decode(encoded), { version: 4, exercise });
+assert.match(encoded, /^4\.[A-Za-z0-9_-]+\.[0-9a-f]{8}$/);
+assert.throws(() => moves.decode(encoded.slice(0, -1)), /incomplete/);
+assert.deepEqual(moves.decode('3.1.eyJzIjoiKCg2KSuHAikpIiwicoMCW1uFAogCjgKFAigyKSooM4wCIl0slAKLApcChgKaApwCngKNAl2hAiJngwKYApkCmwKdAowCigKxAqgCjAKNAn0.fcef7451'),
+  { version: 3, exercise }, 'Older version 3 exports open with only the exercise data');
 assert.throws(() => moves.encodeExercise({ s: '(1)', r: [['(1)']], g: '(1)' }), /rewrite pairs/);
 assert.throws(() => moves.encodeExercise({ s: '(1)', r: [], g: '' }), /goal/);
 assert.throws(() => moves.encodeExercise({ s: 'x'.repeat(100001), r: [], g: '(1)' }), /too large/);
@@ -78,4 +73,4 @@ for (let n = 0; n < 100; n++) {
   const d = { s: `(${n})`, r: Array.from({ length: n }, () => [`(${n})`, `((0)+(${n}))`]), g: `(${n})` };
   assert.deepEqual(moves.decode(moves.encodeExercise(d)).exercise, d);
 }
-console.log('Version 3 minimal exercises: compression, repeated ordered pairs, empty sequences, build preference, size limits and corruption checks passed.');
+console.log('Minimal exercises: compression, repeated ordered pairs, version 3 imports, size limits and corruption checks passed.');

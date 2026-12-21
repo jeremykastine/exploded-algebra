@@ -23,7 +23,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             getAnimation: () => uiState.distributionAnimation,
             getZoom: () => workspaceZoom,
             getHighlightColors: () => uiState.previewColors,
-            restart: () => loadLevel(currentLevelIndex, buildFirstEnabled),
+            restart: resetCurrentRun,
             getModel: direction => makeDistributionAnimation(direction)
         };
         let expressionRoot = null;`);
@@ -37,8 +37,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.route('**/exploded-algebra-tool.js*', route => route.fulfill({ contentType: 'application/javascript', body: instrumented }));
         // External notation styling is optional; make offline checks deterministic.
         await page.route('https://**', route => route.abort());
-        const open = async (data, build = false, override) => {
-            const recording = typeof data === 'string' ? data : codec.encodeExercise(data, build);
+        const open = async (data, override) => {
+            const recording = typeof data === 'string' ? data : codec.encodeExercise(data);
             await page.goto(`${url}?moves=${recording}${override === undefined ? '' : '&build=' + override}`);
             await page.waitForFunction(() => !!window.testEA?.state.data);
             assert.deepEqual(errors, []);
@@ -374,12 +374,27 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             window.rewritePhases = [];
             new MutationObserver(() => {
                 const phase = svg.dataset.rewritePhase;
-                if (phase && phase !== rewritePhases.at(-1)?.phase) rewritePhases.push({ phase, index: testEA.state.index });
+                if (!phase || phase === rewritePhases.at(-1)?.phase) return;
+                const slot = svg.querySelector('.workspace-rewrite-slot');
+                rewritePhases.push({
+                    phase, index: testEA.state.index,
+                    current: [...svg.querySelectorAll(':scope > text')].map(value => value.textContent),
+                    blankWidth: slot ? Number(slot.getAttribute('width')) : null
+                });
             }).observe(svg, { attributes: true, attributeFilter: ['data-rewrite-phase'] });
         });
         await numerical();
-        assert.deepEqual(await page.evaluate(() => rewritePhases),
-            [{ phase: 'approach', index: 0 }, { phase: 'replace', index: 0 }, { phase: 'archive', index: 1 }]);
+        const rewritePhases = await page.evaluate(() => window.rewritePhases);
+        assert.deepEqual(rewritePhases.map(({ phase, index }) => [phase, index]), [
+            ['approach-before', 0], ['archive-before', 0], ['resize-blank', 0],
+            ['approach-after', 0], ['archive-after', 1]
+        ]);
+        assert.deepEqual(rewritePhases.map(({ current }) => current),
+            [['2', '3', '2', 'x'], ['2', 'x'], ['2', 'x'], ['2', 'x'], ['6', '2', 'x']],
+            'Only the selected copy goes blank and the replacement stays behind when its card leaves');
+        assert(rewritePhases[2].blankWidth > rewritePhases[3].blankWidth,
+            'The blank finishes shrinking before the replacement approaches');
+        assert.equal(rewritePhases[4].blankWidth, null);
         assert.equal((await state()).index, 1);
         assert.equal((await state()).complete, false, 'Finishing arithmetic still requires the target arrangement');
         assert.deepEqual(await cardIndices(usedCards), [0]);
@@ -512,17 +527,26 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.evaluate(() => testEA.undoExpressionStep());
             assert.equal((await state()).text, from);
         }
-        // Optional initial construction is free of guided clicks and matches the start.
-        await open(repeated, true);
-        assert.equal((await state()).building, true);
-        await assertExplodedOnly();
-        await page.evaluate(() => {
-            testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('pendingOperation', 'sum');
-            testEA.performBuilderAction('digit', '6'); testEA.performBuilderAction('submit');
+        // Old build flags on links and in moves files have no effect.
+        const legacyExercise = '3.1.eyJzIjoiKCg2KSuHAikpIiwicoMCW1uFAogCjgKFAigyKSooM4wCIl0slAKLApcChgKaApwCngKNAl2hAiJngwKYApkCmwKdAowCigKxAqgCjAKNAn0.fcef7451';
+        for (const recording of [repeated, legacyExercise]) {
+            await open(recording, 1);
+            assert.equal((await state()).building, false);
+            assert.equal((await state()).text, repeated.s);
+            await page.evaluate(() => testEA.restart());
+            assert.equal((await state()).building, false);
+            assert.equal((await state()).text, repeated.s);
+            await assertExplodedOnly();
+        }
+        await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
+        await page.locator('#levelFileInput').setInputFiles({
+            name: 'legacy-exercise.txt', mimeType: 'text/plain', buffer: Buffer.from(legacyExercise)
         });
+        assert.equal(await page.locator('#openExerciseDialog input[type="checkbox"]').count(), 0);
+        await page.locator('#openExerciseSubmit').click();
         assert.equal((await state()).building, false);
-        await open(repeated, true, 0);
-        assert.equal((await state()).building, false, 'Explicit link flag overrides the saved build preference');
+        assert.equal((await state()).text, repeated.s);
+
         // Legacy action streams migrate to the same minimal mode, with no guide.
         const button = command => ({ type: 'button', command });
         const events = [button('digit:6'), button('submit'), { type: 'position', index: 0 }, button('numericalRewrite'),
@@ -533,7 +557,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.deepEqual((await state()).data.r, [['(6)', '((2)*(3))']]);
             await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
             const shared = new URL(await page.locator('#shareMovesLink').inputValue());
-            assert.equal(codec.decode(shared.searchParams.get('moves')).version, 3);
+            assert.deepEqual([...shared.searchParams.keys()], ['moves']);
+            assert.equal(await page.locator('#shareMovesDialog input[type="checkbox"]').count(), 0);
+            assert.equal(codec.decode(shared.searchParams.get('moves')).version, 4);
             assert.deepEqual(codec.decode(shared.searchParams.get('moves')).exercise, (await state()).data);
             await page.locator('#shareMovesDialog form button').click();
         }

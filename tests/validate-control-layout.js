@@ -45,7 +45,7 @@ assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomP
 assert(!/data-workspace-action="(?:zoomIn|zoomOut|resetZoom)"/.test(playerHtml));
 assert(!playerHtml.includes('id="restartProblemDialog"') && !playerHtml.includes('id="settingsPanel"'));
 assert(!playerHtml.includes('id="exerciseCompletionPanel"') && !playerHtml.includes('id="modeChoiceBackdrop"'));
-assert(playerJs.includes('startLoadedLevel(assistanceModeFromQueryString());'));
+assert(playerJs.includes('startLoadedLevel(ASSISTANCE_MODES.playback);'));
 assert(
     !playerHtml.includes('id="preSelectionControlsPanel"') && playerHtml.includes('id="bottomControlsPanel"') &&
         playerHtml.includes('class="palette-content"') &&
