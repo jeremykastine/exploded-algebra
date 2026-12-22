@@ -6458,10 +6458,9 @@ ctx.font = SETTINGS.textFont;
             const label = ExplodedAlgebraRenderer.expressionToCompactText(side.root, true).replace(/\s+/g, " ");
             button.setAttribute("aria-label", `${name === "before" ? "Before" : "After"}: ${label}`);
             const svg = document.createElementNS(SVG_NS, "svg");
-            const scale = Math.min(1, 100 / side.height);
             svg.setAttribute("viewBox", `0 0 ${side.width} ${side.height}`);
-            svg.setAttribute("width", side.width * scale);
-            svg.setAttribute("height", side.height * scale);
+            svg.setAttribute("width", side.width);
+            svg.setAttribute("height", side.height);
             svg.setAttribute("aria-hidden", "true");
             drawWorkspaceRewriteNotation(side, svg);
             button.appendChild(svg);
@@ -6489,8 +6488,7 @@ ctx.font = SETTINGS.textFont;
                 after: makeRewriteMatchingCard("after", to)
             })));
             const groups = [];
-            // Shared rows and a height cap on the cards keep every authored pair
-            // within three rows (at most 372 CSS px between their centers).
+            // Shared rows keep every authored pair within three rows.
             const groupSize = 4;
             for (let i = 0; i < pairs.length; i += groupSize) {
                 const before = pairs.slice(i, i + groupSize);
@@ -6507,7 +6505,8 @@ ctx.font = SETTINGS.textFont;
             renderRewriteMatchingCards(run);
             appContainer.inert = true;
             rewriteMatchingStage.hidden = false;
-            setRewriteMatchingView((rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2, 0, 1);
+            const centeredX = (rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2;
+            setRewriteMatchingView(Math.max(0, centeredX), 0, 1);
             rewriteMatchingStage.focus({ preventScroll: true });
         }
 
@@ -6628,7 +6627,7 @@ ctx.font = SETTINGS.textFont;
                 return;
             }
             const positions = animate ? new Map(cards.filter(button => button !== left && button !== right)
-                .map(button => [button, button.getBoundingClientRect().top])) : null;
+                .map(button => [button, button.getBoundingClientRect()])) : null;
             renderRewriteMatchingCards(run);
             setRewriteMatchingView(run.view.x, run.view.y, zoom);
             if (keyboard) {
@@ -6638,9 +6637,14 @@ ctx.font = SETTINGS.textFont;
             }
             if (positions) {
                 run.animations = [...rewriteMatchingCards.children].flatMap(button => {
-                    const offset = positions.get(button) - button.getBoundingClientRect().top;
-                    return offset && Math.abs(offset) <= rewriteMatchingViewport.clientHeight
-                        ? [button.animate({ transform: [`translateY(${offset / zoom}px)`, "none"] },
+                    const previous = positions.get(button);
+                    const current = button.getBoundingClientRect();
+                    const x = previous.left - current.left;
+                    const y = previous.top - current.top;
+                    const nearby = Math.abs(x) <= rewriteMatchingViewport.clientWidth &&
+                        Math.abs(y) <= rewriteMatchingViewport.clientHeight;
+                    return (x || y) && nearby
+                        ? [button.animate({ transform: [`translate(${x / zoom}px, ${y / zoom}px)`, "none"] },
                             { duration: 180, easing: "ease-out" })] : [];
                 });
                 await Promise.allSettled(run.animations.map(animation => animation.finished));

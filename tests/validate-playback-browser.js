@@ -112,15 +112,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const { pairs } = await matchingState();
             const boxes = await matchingCards.evaluateAll(cards => cards.map(card => {
                 const box = card.getBoundingClientRect();
-                return { x: box.left, right: box.right, y: box.top + box.height / 2 };
+                const svg = card.querySelector('svg');
+                const { width, height } = svg.getBoundingClientRect();
+                return { left: box.left, right: box.right, width, height,
+                    nativeWidth: svg.viewBox.baseVal.width, nativeHeight: svg.viewBox.baseVal.height };
             }));
-            const width = await page.evaluate(() => innerWidth);
             for (const { before, after } of pairs) {
                 assert(Math.abs(before - after + 1) / 2 <= 3, 'Intended cards stay within three rows');
-                assert(Math.abs(boxes[before].y - boxes[after].y) <= 373, 'Tall cards stay within the pixel limit');
             }
-            assert(boxes.every((box, index) => index % 2 === 0
-                ? box.x >= 0 && box.right < width / 2 : box.x > width / 2 && box.right <= width));
+            const leftEdge = Math.max(...boxes.filter((_, i) => i % 2 === 0).map(box => box.right));
+            const rightEdge = Math.min(...boxes.filter((_, i) => i % 2 === 1).map(box => box.left));
+            assert(leftEdge < rightEdge, 'Matching columns stay separate');
+            for (const box of boxes) {
+                assert(Math.abs(box.width - box.nativeWidth) < 0.1, 'Each card keeps its full width at 100% zoom');
+                assert(Math.abs(box.height - box.nativeHeight) < 0.1, 'Each card keeps its full height at 100% zoom');
+            }
         };
         await page.setViewportSize({ width: 390, height: 640 });
         await open(matchingExercise, undefined, false);
@@ -226,6 +232,23 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).text, matchingExercise.s);
         assert.equal((await state()).index, 0);
         assert.deepEqual((await state()).data.r, matchingExercise.r);
+
+        const tall = `(${Array(12).fill('(2)').join('+')})`;
+        const wide = `(${Array(12).fill('(2)').join('*')})`;
+        await open({ s: '(0)', r: [[tall, '(24)'], ['(24)', tall], [wide, '(4096)'], ['(4096)', wide]], g: '(0)' },
+            undefined, false);
+        await assertMatchingLayout();
+        const board = page.locator('#rewriteMatchingBoard');
+        assert((await board.boundingBox()).width > viewport.width, 'The board expands past the viewport for wide cards');
+        const widePair = (await matchingState()).pairs.find(pair => pair.to === wide);
+        await clickMatchingCard(widePair.before);
+        await clickMatchingCard(widePair.after);
+        await matchingSettled();
+        assert.equal(await matchingCards.count(), 6);
+        await assertMatchingLayout();
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await completeMatching();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.setViewportSize({ width: 1100, height: 800 });
         await open(distribution);
         assert.equal((await state()).mode, 'playback');
@@ -944,12 +967,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 
         // The entire upcoming diagonal is reachable by panning.
         const catalog = Array.from({ length: 12 }, (_, i) => [`((${i + 2})+(3))`, `(${i + 5})`]);
-        const tall = `(${Array(12).fill('(2)').join('+')})`;
-        const wide = `(${Array(12).fill('(2)').join('*')})`;
-        await open({ s: '(0)', r: [...catalog, [tall, '(24)'], [wide, '(4096)']], g: '(0)' }, undefined, false);
-        assert.equal(await matchingCards.count(), 28);
-        await assertMatchingLayout();
-        await completeMatching();
         await open({ s: '((0)+(1)+(x))', r: catalog, g: '((0)+(1)+(x))' });
         assert.deepEqual(await cardIndices(), catalog.map((_, index) => index));
         await assertPlaybackLayout();

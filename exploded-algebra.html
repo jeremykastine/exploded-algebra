@@ -3983,7 +3983,8 @@
             position: absolute;
             top: 0;
             left: 0;
-            width: min(100%, 55rem);
+            width: max-content;
+            min-width: min(100%, 55rem);
             transform-origin: top left;
         }
         body.workspace-panning .rewrite-matching-viewport,
@@ -3993,7 +3994,7 @@
         .rewrite-matching-cards {
             box-sizing: border-box;
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(max-content, auto));
             gap: 10px clamp(10px, 4vw, 36px);
             align-items: center;
             justify-items: center;
@@ -4004,7 +4005,6 @@
             box-sizing: border-box;
             min-width: 44px;
             min-height: 44px;
-            max-width: 100%;
             display: grid;
             place-items: center;
             padding: 5px;
@@ -4015,8 +4015,6 @@
         }
         .rewrite-matching-card svg {
             display: block;
-            max-width: 100%;
-            height: auto;
             pointer-events: none;
         }
         .rewrite-matching-card[aria-pressed="true"] {
@@ -4405,7 +4403,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T19:49:47-05:00">12/21/26, 7:49 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T23:03:19-05:00">12/21/26, 11:03 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4558,7 +4556,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261221-matching-cards"></script>
+    <script src="exploded-algebra-tool.js?v=20261221-full-size-matching-cards"></script>
 
 </body>
 </html>
