@@ -97,7 +97,7 @@ function checkImportAndExport() {
     "commitRestrictedNumericalRewrite", "playNextWorkspaceRewrite", "applyPrescribedNumericalRewrite", "isDemoActionAllowed",
     "builderAllowsVariables", "builderValidationFailed", "fillBuilderPlaceholders",
     "submitExpressionBuilder", "replaceSelectedRange", "recordBuilderForSolution",
-    "updateShareMovesPreview", "installCompactMoves", "makeMinimalPlaybackLevel", "clonePlainData"
+    "getExerciseUrl", "getMovesFromRecordingText", "installCompactMoves", "makeMinimalPlaybackLevel", "clonePlainData"
   ];
   vm.runInContext(names.map(name => extract(player, name, "        ")).join("\n"), scope);
   scope.captureGuidedUndoPoint = () => null;
@@ -241,22 +241,20 @@ function checkImportAndExport() {
   scope.recordBuilderForSolution("submit", "", start, builder.flowVersion, builder.completedNumericalRewrite);
   scope.LEVELS = [{ startExpression: start, creative: true }];
   scope.getCurrentLevel = () => scope.LEVELS[0];
-  scope.shareBuildInput = { checked: false };
-  scope.shareMovesLink = {};
-  scope.shareMovesStatus = {};
-  scope.document = { getElementById: () => ({}) };
   scope.window.location = { href: "https://example.com/exploded-algebra.html" };
   scope.URL = URL;
-  scope.URLSearchParams = URLSearchParams;
   scope.ExplodedAlgebraMoves = codec;
-  scope.updateShareMovesPreview();
-  const query = new URL(scope.shareMovesLink.value).searchParams;
+  const exerciseUrl = scope.getExerciseUrl();
+  const query = exerciseUrl.searchParams;
   assert.deepEqual(codec.decode(query.get("moves")).exercise, { s: start, r: [[start, goal]], g: goal });
+  assert.deepEqual([...query.keys()], ["moves"]);
+  assert.equal(scope.getMovesFromRecordingText(query.get("moves")), query.get("moves"));
+  assert.throws(() => scope.getMovesFromRecordingText("https://example.com/"), /needs a moves recording/);
 
   scope.BUILDER_VARIABLES = ["x", "y", "z"];
   scope.ASSISTANCE_MODES = { playback: "playback" };
   scope.startLoadedLevel = () => {};
-  const reopened = scope.installCompactMoves(query.get("moves"), query.get("build"));
+  const reopened = scope.installCompactMoves(exerciseUrl.href + "\n");
   scope.prescribedGuide = scope.makePrescribedNumericalGuide(reopened);
   scope.prescribedRewritesEnabled = true;
   scope.numericalRewriteIndex = 0;

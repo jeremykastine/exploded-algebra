@@ -37,7 +37,7 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
-for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Playback…", "Share / Download Moves…", "Exploded Operation Spacing…"]) {
+for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Playback…", "Open as an Exercise"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
 assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomPreset" data-zoom="([^"]+)" role="menuitem">(\d+)%/g),

@@ -1267,14 +1267,13 @@ Promise.resolve().then(() => {
         const builderVariableButton = document.getElementById("builderVariableButton");
         const builderExtraValues = document.getElementById("builderExtraValues");
         const builderDigitRail = document.getElementById("builderDigitRail");
-        const numericalRewriteError = document.getElementById("numericalRewriteError");
+        const workspaceError = document.getElementById("workspaceError");
         const workspaceToolbar = document.getElementById("workspaceToolbar");
         const workspaceUtilityMenu = document.getElementById("workspaceUtilityMenu");
         const workspaceUtilityMenuToggle = document.getElementById("workspaceUtilityMenuToggle");
         const workspaceUtilityMenuItems = document.getElementById("workspaceUtilityMenuItems");
         const workspaceZoomMenuToggle = document.getElementById("workspaceZoomMenuToggle");
         const workspaceZoomMenuOptions = document.getElementById("workspaceZoomMenuOptions");
-        const notationSpacingDialog = document.getElementById("notationSpacingDialog");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
         const openExerciseDialog = document.getElementById("openExerciseDialog");
         const openExerciseForm = document.getElementById("openExerciseForm");
@@ -1289,13 +1288,9 @@ Promise.resolve().then(() => {
         const rewriteMatchingCardsByButton = new WeakMap();
         let rewriteMatchingRun = null;
         const mainActionPanel = document.getElementById("mainActionPanel");
-        const moveHistoryButton = document.querySelector('[data-workspace-action="shareMoves"]');
-        const shareMovesDialog = document.getElementById("shareMovesDialog");
-        const shareMovesLink = document.getElementById("shareMovesLink");
-        const shareMovesStatus = document.getElementById("shareMovesStatus");
+        const openAsExerciseButton = document.querySelector('[data-workspace-action="openAsExercise"]');
         let compilingMoves = false;
         let compactReplayVersion = 1;
-        let sharePayload = "";
         const toolOptionMenu = document.getElementById("toolOptionMenu");
         const leftPanel = document.getElementById("leftPanel");
         const appContainer = document.querySelector(".app-container");
@@ -1369,8 +1364,6 @@ Promise.resolve().then(() => {
         const STEPS_TEXT_SIZE_OPTIONS = ["large", "medium", "small"];
         const STEPS_TEXT_SIZE_STORAGE_KEY = "explodedAlgebraStepsTextSizeV1";
         const STEPS_LINE_HEIGHT_RATIO = 1.2;
-        const NOTATION_SPACING_STORAGE_KEY = "explodedAlgebraOperationSpacingV1";
-        let notationSpacingPreference = { plus: 16, times: 16 };
 
         function isLandscapePanelLayout() {
             return window.matchMedia
@@ -3396,11 +3389,7 @@ Promise.resolve().then(() => {
             try {
                 const text = (await file.text()).trim();
                 if (!openExerciseDialog.open || levelFileInput.files[0] !== file) return;
-                if (text.startsWith("{")) {
-                    installLevelFromParsedJson(JSON.parse(text), file.name);
-                } else {
-                    installCompactMoves(text);
-                }
+                installRecordingText(text, file.name);
                 // The file replaces any recording supplied by the previous URL.
                 try { history.replaceState(null, "", window.location.pathname); } catch {}
                 openExerciseDialog.close();
@@ -4198,8 +4187,16 @@ Promise.resolve().then(() => {
             };
         }
 
+        function getMovesFromRecordingText(text) {
+            const recording = text.trim();
+            if (!/^(https?:\/\/|file:\/\/)/i.test(recording)) return recording;
+            const moves = new URL(recording).searchParams.get("moves");
+            if (!moves) throw new Error("The exercise link needs a moves recording.");
+            return moves;
+        }
+
         function installCompactMoves(text) {
-            const decoded = ExplodedAlgebraMoves.decode(text);
+            const decoded = ExplodedAlgebraMoves.decode(getMovesFromRecordingText(text));
             const level = decoded.exercise ? makeMinimalPlaybackLevel(decoded.exercise) : compileCompactMoves(decoded);
             LEVELS.splice(0, LEVELS.length, level);
             currentLevelIndex = 0;
@@ -4207,66 +4204,26 @@ Promise.resolve().then(() => {
             return getCurrentLevel();
         }
 
-        function updateShareMovesPreview() {
-            sharePayload = "";
-            try {
-                const level = getCurrentLevel();
-                let data = level.playbackData;
-                if (!data) {
-                    if (buildingStartingExpression || uiState.expressionBuilder || uiState.stage !== "idle") {
-                        throw new Error("Finish the expression and current transformation before sharing an exercise.");
-                    }
-                    const { moves } = inspectMoveHistory({
-                        startExpression: level.startExpression, finalExpression: getExpressionTextForTrace(),
-                        recordedActions: solutionRecorder?.actions || [], demo: { steps: solutionRecorder?.demoSteps || [] }
-                    }, true);
-                    data = { s: level.startExpression,
-                        r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
-                            .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
-                        g: getExpressionTextForTrace() };
+        function getExerciseUrl() {
+            const level = getCurrentLevel();
+            let data = level.playbackData;
+            if (!data) {
+                if (buildingStartingExpression || uiState.expressionBuilder || uiState.stage !== "idle") {
+                    throw new Error("Finish the expression and current transformation before opening it as an exercise.");
                 }
-                sharePayload = ExplodedAlgebraMoves.encodeExercise(data);
-                const url = new URL("exploded-algebra.html", window.location.href);
-                url.search = new URLSearchParams({ moves: sharePayload });
-                url.hash = "";
-                shareMovesLink.value = url.href;
-                shareMovesStatus.textContent = `${url.href.length.toLocaleString()} characters in the link. The text file contains the same recording.`;
-            } catch (error) {
-                shareMovesLink.value = "";
-                shareMovesStatus.textContent = error.message;
+                const goal = getExpressionTextForTrace();
+                const { moves } = inspectMoveHistory({
+                    startExpression: level.startExpression, finalExpression: goal,
+                    recordedActions: solutionRecorder?.actions || [], demo: { steps: solutionRecorder?.demoSteps || [] }
+                }, true);
+                data = { s: level.startExpression,
+                    r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
+                        .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
+                    g: goal };
             }
-            document.getElementById("copyMovesLinkButton").disabled = !sharePayload;
-            document.getElementById("downloadMovesTextButton").disabled = !sharePayload;
-        }
-
-        function openShareMovesDialog() {
-            updateShareMovesPreview();
-            shareMovesDialog.showModal();
-        }
-
-        async function copyMovesLink() {
-            if (!sharePayload) return;
-            const link = shareMovesLink.value;
-            try {
-                await navigator.clipboard.writeText(link);
-                shareMovesStatus.textContent = "Link copied.";
-            } catch {
-                shareMovesLink.focus();
-                shareMovesLink.select();
-                shareMovesStatus.textContent = document.execCommand("copy") ? "Link copied." : "Copy the selected link.";
-            }
-        }
-
-        function downloadMovesText() {
-            if (!sharePayload) return;
-            const blob = new Blob([sharePayload + "\n"], { type: "text/plain;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = "exploded-algebra-moves.txt";
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            shareMovesStatus.textContent = "Moves downloaded.";
+            const url = new URL("exploded-algebra.html", window.location.href);
+            url.searchParams.set("moves", ExplodedAlgebraMoves.encodeExercise(data));
+            return url;
         }
 
         function getCurrentMoveHistory() {
@@ -4276,7 +4233,7 @@ Promise.resolve().then(() => {
 
         function updateExerciseMenu(level) {
             resetRunButton.disabled = !level;
-            moveHistoryButton.disabled = !level || (!level.creative && !level.playbackData && !level.compactMoves);
+            openAsExerciseButton.disabled = !level || (!level.creative && !level.playbackData && !level.compactMoves);
         }
 
         const STEP_PANEL_SCROLL_DURATION_MS = 2000;
@@ -4624,49 +4581,6 @@ Promise.resolve().then(() => {
             return true;
         }
 
-        function loadNotationSpacingPreference() {
-            try {
-                const saved = JSON.parse(window.localStorage.getItem(NOTATION_SPACING_STORAGE_KEY));
-                for (const operation of ["plus", "times"]) {
-                    if (Number.isInteger(saved?.[operation]) && saved[operation] >= 0 && saved[operation] <= 100) {
-                        notationSpacingPreference[operation] = saved[operation];
-                    }
-                }
-            } catch {} // Defaults also work when storage is unavailable.
-        }
-
-        function updateNotationSpacingControls() {
-            for (const operation of ["plus", "times"]) {
-                const value = notationSpacingPreference[operation];
-                document.getElementById(`${operation}SpacingInput`).value = String(value);
-                document.getElementById(`${operation}SpacingValue`).textContent = `${value} px per side`;
-            }
-            SETTINGS.sumGap = notationSpacingPreference.plus;
-            SETTINGS.productGap = notationSpacingPreference.times;
-            ExplodedAlgebraRenderer.renderExpressionInto(document.getElementById("notationSpacingPreview"),
-                new ExprNode("sum", [new ExprNode("prod", [
-                    new ExprNode("value", [], "a"), new ExprNode("value", [], "b")
-                ]), new ExprNode("value", [], "c")]), { ariaLabel: "Exploded spacing preview" });
-        }
-
-        function initializeNotationSpacing() {
-            loadNotationSpacingPreference();
-            updateNotationSpacingControls();
-            notationSpacingDialog.addEventListener("input", event => {
-                const operation = event.target.dataset.notationSpacing;
-                const value = Number(event.target.value);
-                if (!["plus", "times"].includes(operation) || !Number.isInteger(value) || value < 0 || value > 100) return;
-                notationSpacingPreference[operation] = value;
-                try {
-                    window.localStorage.setItem(NOTATION_SPACING_STORAGE_KEY, JSON.stringify(notationSpacingPreference));
-                } catch {} // Apply the setting even when it cannot be remembered.
-                updateNotationSpacingControls();
-                drawExpression();
-                setWorkspacePan(workspacePanX, workspacePanY);
-            });
-            notationSpacingDialog.addEventListener("close", () => workspaceUtilityMenuToggle.focus({ preventScroll: true }));
-        }
-
         function setWorkspaceUtilityMenuOpen(open) {
             if (!workspaceUtilityMenuToggle || !workspaceUtilityMenuItems) {
                 return;
@@ -4704,7 +4618,8 @@ Promise.resolve().then(() => {
         }
 
         function initializeExplodedAlgebra() {
-            initializeNotationSpacing();
+            SETTINGS.sumGap = 14;
+            SETTINGS.productGap = 14;
             document.body.classList.toggle("preview-comparison-disabled", STEP_PREVIEW_COMPARISON_DISABLED_FOR_NOW);
             layoutFloatingPalette();
             setStepsTextSizePreference("medium");
@@ -4728,7 +4643,7 @@ Promise.resolve().then(() => {
                 try {
                     const text = (await file.text()).trim();
                     if (levelFileInput.files[0] !== file) return;
-                    if (!text.startsWith("{")) ExplodedAlgebraMoves.decode(text);
+                    if (!text.startsWith("{")) ExplodedAlgebraMoves.decode(getMovesFromRecordingText(text));
                 } catch (error) {
                     openExerciseError.textContent = error.message;
                     openExerciseError.hidden = false;
@@ -4736,9 +4651,6 @@ Promise.resolve().then(() => {
                     if (levelFileInput.files[0] === file) openExerciseSubmit.disabled = false;
                 }
             });
-            document.getElementById("copyMovesLinkButton").addEventListener("click", copyMovesLink);
-            document.getElementById("downloadMovesTextButton").addEventListener("click", downloadMovesText);
-            shareMovesDialog.addEventListener("close", () => workspaceUtilityMenuToggle.focus({ preventScroll: true }));
             if (workspaceToolbar) {
                 workspaceToolbar.addEventListener("click", event => {
                     const button = event.target.closest("button");
@@ -4798,10 +4710,13 @@ Promise.resolve().then(() => {
                         openExerciseForm.reset();
                         openExerciseError.hidden = true;
                         openExerciseDialog.showModal();
-                    } else if (button.dataset.workspaceAction === "shareMoves") {
-                        openShareMovesDialog();
-                    } else if (button.dataset.workspaceAction === "notationSpacing") {
-                        notationSpacingDialog.showModal();
+                    } else if (button.dataset.workspaceAction === "openAsExercise") {
+                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
+                        try {
+                            window.open(getExerciseUrl().href, "_blank", "noopener");
+                        } catch (error) {
+                            showWorkspaceError(error.message);
+                        }
                     }
                     event.stopPropagation();
                 });
@@ -4914,7 +4829,7 @@ Promise.resolve().then(() => {
             });
 
             document.addEventListener("keydown", event => {
-                if (event.defaultPrevented || openExerciseDialog.open || shareMovesDialog.open || notationSpacingDialog.open ||
+                if (event.defaultPrevented || openExerciseDialog.open ||
                     (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
                     return;
                 }
@@ -7706,7 +7621,7 @@ ctx.font = SETTINGS.textFont;
             uiState.commuteSelectedIndex = -1;
             uiState.commuteOrder = [];
             uiState.previewColors = null;
-            dismissNumericalRewriteError();
+            dismissWorkspaceError();
             hideBuilderRewritePreview();
             renderToolArea();
         }
@@ -11050,20 +10965,20 @@ ctx.font = SETTINGS.textFont;
             return false;
         }
 
-        function showNumericalRewriteError(message) {
-            if (!numericalRewriteError) {
+        function showWorkspaceError(message) {
+            if (!workspaceError) {
                 return;
             }
-            numericalRewriteError.textContent = message;
-            numericalRewriteError.classList.remove("hidden");
+            workspaceError.textContent = message;
+            workspaceError.classList.remove("hidden");
         }
 
-        function dismissNumericalRewriteError() {
-            if (!numericalRewriteError || numericalRewriteError.classList.contains("hidden")) {
+        function dismissWorkspaceError() {
+            if (!workspaceError || workspaceError.classList.contains("hidden")) {
                 return false;
             }
-            numericalRewriteError.classList.add("hidden");
-            numericalRewriteError.textContent = "";
+            workspaceError.classList.add("hidden");
+            workspaceError.textContent = "";
             return true;
         }
 
@@ -13955,7 +13870,7 @@ function renderToolArea() {
         });
 
         document.addEventListener("pointerdown", e => {
-            if (dismissNumericalRewriteError()) {
+            if (dismissWorkspaceError()) {
                 e.preventDefault();
                 if (e.target !== svgContainer && !workspaceSvg.contains(e.target)) {
                     e.stopImmediatePropagation();

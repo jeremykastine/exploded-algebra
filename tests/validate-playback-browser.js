@@ -42,9 +42,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('**/exploded-algebra-tool.js*', route => route.fulfill({ contentType: 'application/javascript', body: instrumented }));
+        await page.context().route('**/exploded-algebra-tool.js*', route => route.fulfill({ contentType: 'application/javascript', body: instrumented }));
         // External notation styling is optional; make offline checks deterministic.
-        await page.route('https://**', route => route.abort());
+        await page.context().route('https://**', route => route.abort());
         const matchingStage = page.locator('#rewriteMatchingStage');
         const matchingCards = matchingStage.locator('.rewrite-matching-card');
         const matchingStatus = page.locator('#rewriteMatchingStatus');
@@ -264,6 +264,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const currentOutline = workspace.locator(':scope > rect[stroke="#444444"]');
         const menuToggle = page.locator('#workspaceToolbar #workspaceUtilityMenuToggle');
         const menu = page.locator('#workspaceUtilityMenuItems');
+        const openAsExercise = async () => {
+            await menuToggle.click();
+            const [exercise] = await Promise.all([
+                page.context().waitForEvent('page'),
+                menu.getByRole('menuitem', { name: 'Open as an Exercise', exact: true }).click()
+            ]);
+            try {
+                await exercise.waitForURL(exerciseUrl => exerciseUrl.searchParams.has('moves'));
+                await exercise.waitForFunction(() => !!window.testEA?.state.data);
+                assert.equal(await exercise.evaluate(() => window.opener), null);
+                return new URL(exercise.url());
+            } finally {
+                await exercise.close();
+            }
+        };
         const chooseZoom = async percentage => {
             await menuToggle.click();
             await menu.getByRole('menuitem', { name: 'Zoom', exact: true }).click();
@@ -767,13 +782,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await open(codec.encode(events, false, version));
             assert.equal((await state()).mode, 'playback');
             assert.deepEqual((await state()).data.r, [['(6)', '((2)*(3))']]);
-            await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
-            const shared = new URL(await page.locator('#shareMovesLink').inputValue());
+            const shared = await openAsExercise();
             assert.deepEqual([...shared.searchParams.keys()], ['moves']);
-            assert.equal(await page.locator('#shareMovesDialog input[type="checkbox"]').count(), 0);
             assert.equal(codec.decode(shared.searchParams.get('moves')).version, 4);
             assert.deepEqual(codec.decode(shared.searchParams.get('moves')).exercise, (await state()).data);
-            await page.locator('#shareMovesDialog form button').click();
         }
         // Tall factors: expand vertically, then copy, then align, in both directions.
         for (const direction of ['left', 'right']) {
@@ -893,12 +905,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([], 0, 1);
         await page.evaluate(() => testEA.activateTool('commuteFactors'));
         await settled();
-        await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
-        const authorLink = new URL(await page.locator('#shareMovesLink').inputValue());
+        const authorLink = await openAsExercise();
         const authorData = codec.decode(authorLink.searchParams.get('moves')).exercise;
         assert.deepEqual(authorData, { s: '(6)', r: [['(6)', '((2)*(3))']], g: '((3)*(2))' });
+        assert.equal((await state()).mode, 'free');
+        assert.equal((await state()).text, authorData.g);
         const legacyHistory = await page.evaluate(() => testEA.getCurrentMoveHistory());
-        await page.locator('#shareMovesDialog form button').click();
         await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
         await page.locator('#levelFileInput').setInputFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacyHistory)) });
         await page.locator('#openExerciseSubmit').click();
@@ -906,7 +918,15 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await matchingStage.waitFor({ state: 'visible' });
         await completeMatching();
         assert.deepEqual((await state()).data, authorData, 'Older JSON histories migrate without keeping the guide');
-        // Author an algebraic rewrite through the pencil and replay the actual shared URL.
+        await page.locator('[data-workspace-action=openExercise]').evaluate(button => button.click());
+        await page.locator('#levelFileInput').setInputFiles({
+            name: 'exercise-link.txt', mimeType: 'text/plain', buffer: Buffer.from(authorLink.href + '\n')
+        });
+        await page.locator('#openExerciseSubmit').click();
+        await matchingStage.waitFor({ state: 'visible' });
+        await completeMatching();
+        assert.deepEqual((await state()).data, authorData, 'Playback imports a text file containing the copied exercise URL');
+        // Author an algebraic rewrite through the pencil and replay the URL from the new tab.
         await page.goto(url);
         await page.waitForFunction(() => window.testEA?.state.building);
         for (const key of ['x', '+', 'x', 'Enter']) await page.keyboard.press(key);
@@ -920,8 +940,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (const key of ['x', 'Enter']) await page.keyboard.press(key);
         assert.equal((await state()).stage, 'idle');
         assert.equal((await state()).text, '((2)*(x))');
-        await page.locator('[data-workspace-action=shareMoves]').evaluate(button => button.click());
-        const symbolicLink = new URL(await page.locator('#shareMovesLink').inputValue());
+        const symbolicLink = await openAsExercise();
         const symbolicData = { s: '((x)+(x))', r: [['((x)+(x))', '((2)*(x))']], g: '((2)*(x))' };
         assert.deepEqual(codec.decode(symbolicLink.searchParams.get('moves')).exercise, symbolicData);
         await page.goto(symbolicLink.href);

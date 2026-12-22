@@ -2013,7 +2013,7 @@
         .intent-category-icon { width: min(44px, 100%); height: 28px; }
         .intent-category-math { font-size: clamp(12px, 2.7vw, 17px); }
 
-        .numerical-rewrite-error {
+        .workspace-error {
             position: absolute;
             z-index: 145;
             top: 50%;
@@ -2032,7 +2032,7 @@
             text-align: center;
             transform: translate(-50%, -50%);
         }
-        .numerical-rewrite-error.hidden { display: none; }
+        .workspace-error.hidden { display: none; }
         .expression-builder-panel, .builder-controls { width: 100%; height: 100%; min-height: 0; }
         .expression-builder-panel { justify-content: center; }
         .builder-digit-rail {
@@ -2712,7 +2712,7 @@
         body.settings-active #svgContainer,
         body.settings-active .main-action-panel,
         body.settings-active .builder-keypad-panel,
-        body.settings-active .numerical-rewrite-error { display: none; }
+        body.settings-active .workspace-error { display: none; }
         body.settings-active .quadrant-menu { z-index: 130; }
 
         .main-action-panel {
@@ -3240,7 +3240,7 @@
         body.settings-active .builder-keypad-panel,
         body.settings-active .right-top-bar,
         body.settings-active #svgContainer,
-        body.settings-active .numerical-rewrite-error {
+        body.settings-active .workspace-error {
             display: none !important;
         }
         .level-menu-panel {
@@ -4303,15 +4303,6 @@
             margin-top: 1rem;
         }
         .workspace-dialog-actions button { min-height: 2.75rem; padding: 0.35rem 0.85rem; }
-        .notation-spacing-control { margin: 1rem 0; }
-        .notation-spacing-control input { width: 100%; min-height: 2rem; margin: 0; }
-        .notation-spacing-control output { display: block; color: #555; }
-        #notationSpacingPreview {
-            margin: 1rem 0;
-            padding: 0.5rem 0;
-            max-height: 18rem;
-            overflow: auto;
-        }
         body.settings-active .workspace-utility-menu { display: none !important; }
         .main-action-panel .intent-category-actions > button[data-contextual-rule-pair^="distribute-"] {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4352,12 +4343,6 @@
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu { grid-row: 1 / 3; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu-toggle { width: 100%; height: 100%; }
         body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-row: 3 / 5 !important; }
-        .workspace-dialog .moves-build-option { display: flex; align-items: flex-start; gap: 0.65rem; margin: 1rem 0; font-weight: bold; }
-        .workspace-dialog .moves-build-option input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin: 0.15rem 0 0; }
-        #shareMovesLink { display: block; box-sizing: border-box; width: 100%; font: 0.9rem/1.4 monospace; margin-top: 0.5rem; resize: vertical; }
-        #shareMovesStatus { overflow-wrap: anywhere; min-height: 1.5em; }
-        .share-moves-dialog .workspace-dialog-actions { flex-wrap: wrap; }
-        .share-moves-dialog .workspace-dialog-actions form { margin: 0; }
         .main-action-panel :is(.branch-rule-connector, .double-inverse-icon) {
             position: absolute;
             inset: 0;
@@ -4387,7 +4372,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-22T13:34:19-05:00">12/22/26, 1:34 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-22T14:12:11-05:00">12/22/26, 2:12 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4437,8 +4422,7 @@
                                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
                                 <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
                                 <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
-                                <button type="button" data-workspace-action="shareMoves" role="menuitem" aria-haspopup="dialog" disabled>Share / Download Moves…</button>
-                                <button type="button" data-workspace-action="notationSpacing" role="menuitem" aria-haspopup="dialog">Exploded Operation Spacing…</button>
+                                <button type="button" data-workspace-action="openAsExercise" role="menuitem" disabled>Open as an Exercise</button>
                             </div>
                         </div>
                         <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
@@ -4473,7 +4457,7 @@
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
                 <div id="builderRewritePreview" class="builder-rewrite-preview hidden" aria-live="polite" aria-label="Proposed replacement"></div>
             </div>
-            <div id="numericalRewriteError" class="numerical-rewrite-error hidden" role="alert" aria-live="assertive"></div>
+            <div id="workspaceError" class="workspace-error hidden" role="alert" aria-live="assertive"></div>
         </div>
     </div>
     <section id="rewriteMatchingStage" class="rewrite-matching" aria-label="Match the rewrites" tabindex="-1" hidden>
@@ -4484,28 +4468,10 @@
         </div>
         <p id="rewriteMatchingStatus" class="rewrite-matching-status" role="status" aria-atomic="true"></p>
     </section>
-    <dialog id="notationSpacingDialog" class="workspace-dialog" aria-labelledby="notationSpacingTitle">
-        <form method="dialog">
-            <h2 id="notationSpacingTitle">Exploded Operation Spacing</h2>
-            <p>Adjust the gaps around addition and multiplication bars in exploded notation.</p>
-            <div class="notation-spacing-control">
-                <label for="plusSpacingInput">Plus (+): vertical spacing</label>
-                <input id="plusSpacingInput" type="range" min="0" max="100" step="1" value="16" data-notation-spacing="plus" aria-describedby="plusSpacingValue">
-                <output id="plusSpacingValue" for="plusSpacingInput">16 px per side</output>
-            </div>
-            <div class="notation-spacing-control">
-                <label for="timesSpacingInput">Times (×): horizontal spacing</label>
-                <input id="timesSpacingInput" type="range" min="0" max="100" step="1" value="16" data-notation-spacing="times" aria-describedby="timesSpacingValue">
-                <output id="timesSpacingValue" for="timesSpacingInput">16 px per side</output>
-            </div>
-            <div id="notationSpacingPreview" aria-label="Exploded spacing preview"></div>
-            <div class="workspace-dialog-actions"><button>Done</button></div>
-        </form>
-    </dialog>
     <dialog id="openExerciseDialog" class="workspace-dialog" aria-labelledby="openExerciseTitle">
         <form id="openExerciseForm">
             <h2 id="openExerciseTitle">Playback</h2>
-            <label for="levelFileInput">Moves text file (older JSON files also work)</label>
+            <label for="levelFileInput">Text file with an exercise link or moves recording, or a legacy JSON file</label>
             <input id="levelFileInput" class="level-file-input" type="file" accept=".txt,text/plain,.json,application/json" required>
             <p id="openExerciseError" role="alert" hidden></p>
             <div class="workspace-dialog-actions">
@@ -4514,24 +4480,13 @@
             </div>
         </form>
     </dialog>
-    <dialog id="shareMovesDialog" class="workspace-dialog share-moves-dialog" aria-labelledby="shareMovesTitle">
-        <h2 id="shareMovesTitle">Share / Download Moves</h2>
-        <label for="shareMovesLink">Exercise link</label>
-        <textarea id="shareMovesLink" readonly rows="3" spellcheck="false"></textarea>
-        <p id="shareMovesStatus" role="status" aria-live="polite"></p>
-        <div class="workspace-dialog-actions">
-            <button id="copyMovesLinkButton" type="button">Copy Link</button>
-            <button id="downloadMovesTextButton" type="button">Download Moves (.txt)</button>
-            <form method="dialog"><button>Close</button></form>
-        </div>
-    </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261220-symbol-cutouts"></script>
     <script src="conventional-notation.js?v=20261219-manual-rewrite"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261222-side-resize-handles"></script>
+    <script src="exploded-algebra-tool.js?v=20261222-open-as-exercise"></script>
 
 </body>
 </html>

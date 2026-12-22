@@ -41,15 +41,16 @@ and rewrite sequence. Pan and zoom are independent of mathematical Undo.
 
 SHARING AND OPENING EXERCISES
 
-Share / Download Moves offers Copy Link and Download Moves (.txt). Finish the
-initial entry and any active transformation before sharing from Free Play.
+Open as an Exercise starts playback in a new browser tab. Finish the initial
+entry and any active transformation before opening an exercise from Free Play.
 The current completed expression becomes the goal. Only the surviving completed
-manual rewrites are retained. Sharing an exercise already in Playback preserves
+manual rewrites are retained. Opening an exercise already in Playback preserves
 its authored start, rewrite sequence, and goal.
 
-Links carry ?moves=<exercise>. The text file contains the same recording.
-Choose Playback in the workspace menu to open a text exercise or an older JSON
-recording. Exercises open with their starting expression already in place.
+Copy the URL from the exercise tab to share it. You can also save the URL in a
+plain-text file. Choose Playback in the workspace menu to open that file, a
+plain moves recording, or an older JSON recording. Exercises open with their
+starting expression already in place.
 Older recordings also open this way, regardless of their saved opening preference.
 
 Legacy version-1/version-2 action streams are reconstructed silently using the

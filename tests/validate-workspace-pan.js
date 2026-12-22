@@ -82,7 +82,7 @@ for (const name of ["releaseWorkspacePointer", "isWorkspaceTap", "applyWorkspace
 }
 vm.runInContext(playerJs.slice(
     playerJs.indexOf("        function stopWorkspaceMomentum("),
-    playerJs.indexOf('        document.addEventListener("pointerdown", e => {\n            if (dismissNumericalRewriteError())')
+    playerJs.indexOf('        document.addEventListener("pointerdown", e => {\n            if (dismissWorkspaceError())')
 ), context);
 
 function pointer(clientX, clientY, options = {}) {
