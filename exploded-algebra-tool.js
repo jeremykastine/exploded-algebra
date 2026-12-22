@@ -6695,7 +6695,7 @@ ctx.font = SETTINGS.textFont;
                 const latest = cards[step - 1];
                 return {
                     x: bounds.left - gap - latest.width + card.offsetX - latest.offsetX,
-                    y: bounds.bottom - latest.height + card.offsetY - latest.offsetY
+                    y: bounds.top + latest.offsetY + latest.height - card.offsetY - card.height
                 };
             }
             return {
@@ -6706,12 +6706,12 @@ ctx.font = SETTINGS.textFont;
 
         function getWorkspaceEndpointPositions({ cards, bounds, original }, step) {
             const gap = REWRITE_EXPRESSION_GAP;
-            const origin = { x: bounds.left - gap - original.width, y: bounds.bottom - original.height };
+            const origin = { x: bounds.left - gap - original.width, y: bounds.top };
             const destination = { x: bounds.right + gap, y: bounds.top };
             if (step > 0) {
                 const first = positionWorkspaceRewriteCard(cards[0], 0, cards, step, bounds);
                 origin.x = first.x - gap - original.width;
-                origin.y = first.y - gap - original.height;
+                origin.y = first.y + cards[0].height + gap;
             }
             if (step < cards.length) {
                 const lastIndex = cards.length - 1;
@@ -6738,7 +6738,7 @@ ctx.font = SETTINGS.textFont;
                 if (flight.index === numericalRewriteIndex) {
                     const progress = flight.archiveProgress;
                     usedX = -(card.width + REWRITE_LIST_GAP) * progress;
-                    usedY = -(card.height + REWRITE_LIST_GAP) * progress;
+                    usedY = (card.height + REWRITE_LIST_GAP) * progress;
                     const { origin } = getWorkspaceEndpointPositions(workspaceRewriteLists, numericalRewriteIndex + 1);
                     originX += (origin.x - originX) * progress;
                     originY += (origin.y - originY) * progress;
@@ -6817,9 +6817,9 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
             return {
-                left: endpoints.origin.x, top: Math.min(bounds.top, endpoints.origin.y),
+                left: endpoints.origin.x, top: bounds.top,
                 right: endpoints.destination.x + destination.width,
-                bottom: Math.max(bounds.bottom, endpoints.destination.y + destination.height)
+                bottom: Math.max(bounds.bottom, endpoints.origin.y + original.height, endpoints.destination.y + destination.height)
             };
         }
 
