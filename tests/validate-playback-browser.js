@@ -335,17 +335,23 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const rightmost = await remainingCards.count() ? await remainingCards.last().boundingBox() : current;
             const original = await originalBox.boundingBox();
             const destination = await destinationBox.boundingBox();
-            assert(original.x + original.width < leftmost.x && original.y + original.height < leftmost.y);
-            assert(destination.x > rightmost.x + rightmost.width && destination.y > rightmost.y + rightmost.height);
+            assert(original.x + original.width < leftmost.x);
+            assert(destination.x > rightmost.x + rightmost.width);
             if (await usedCards.count()) {
+                assert(original.y + original.height < leftmost.y);
                 const latest = await usedCards.last().boundingBox();
                 assert(latest.x + latest.width < current.x);
-                assert(latest.y + latest.height < current.y);
+                close(latest.y + latest.height, current.y + current.height);
+            } else {
+                close(original.y + original.height, current.y + current.height);
             }
             if (await nextCard.count()) {
+                assert(destination.y > rightmost.y + rightmost.height);
                 const next = await nextCard.boundingBox();
                 assert(next.x > current.x + current.width);
-                assert(next.y > current.y + current.height);
+                close(next.y, current.y);
+            } else {
+                close(destination.y, current.y);
             }
             await assertDiagonalOrder(usedCards);
             await assertDiagonalOrder(remainingCards);

@@ -6695,37 +6695,40 @@ ctx.font = SETTINGS.textFont;
                 const latest = cards[step - 1];
                 return {
                     x: bounds.left - gap - latest.width + card.offsetX - latest.offsetX,
-                    y: bounds.top - gap - latest.height + card.offsetY - latest.offsetY
+                    y: bounds.bottom - latest.height + card.offsetY - latest.offsetY
                 };
             }
             return {
                 x: bounds.right + gap + card.offsetX - cards[step].offsetX,
-                y: bounds.bottom + gap + card.offsetY - cards[step].offsetY
+                y: bounds.top + card.offsetY - cards[step].offsetY
             };
         }
 
-        function getWorkspaceRewriteBounds(cards, step, bounds) {
-            const scene = { ...bounds };
+        function getWorkspaceEndpointPositions({ cards, bounds, original }, step) {
+            const gap = REWRITE_EXPRESSION_GAP;
+            const origin = { x: bounds.left - gap - original.width, y: bounds.bottom - original.height };
+            const destination = { x: bounds.right + gap, y: bounds.top };
             if (step > 0) {
                 const first = positionWorkspaceRewriteCard(cards[0], 0, cards, step, bounds);
-                scene.left = first.x;
-                scene.top = first.y;
+                origin.x = first.x - gap - original.width;
+                origin.y = first.y - gap - original.height;
             }
             if (step < cards.length) {
                 const lastIndex = cards.length - 1;
                 const last = cards[lastIndex];
                 const position = positionWorkspaceRewriteCard(last, lastIndex, cards, step, bounds);
-                scene.right = position.x + last.width;
-                scene.bottom = position.y + last.height;
+                destination.x = position.x + last.width + gap;
+                destination.y = position.y + last.height + gap;
             }
-            return scene;
+            return { origin, destination };
         }
 
         function shiftWorkspaceRewriteLists() {
             if (!workspaceRewriteLists) return;
-            const { used, remaining, cards, bounds, scene, original, destination } = workspaceRewriteLists;
+            const { used, remaining, cards, bounds, endpoints, original, destination } = workspaceRewriteLists;
             const flight = workspaceRewriteFlight;
-            let { left, top, right, bottom } = scene;
+            let { x: originX, y: originY } = endpoints.origin;
+            let { x: destinationX, y: destinationY } = endpoints.destination;
             let usedX = 0;
             let usedY = 0;
             let upcomingX = 0;
@@ -6736,22 +6739,21 @@ ctx.font = SETTINGS.textFont;
                     const progress = flight.archiveProgress;
                     usedX = -(card.width + REWRITE_LIST_GAP) * progress;
                     usedY = -(card.height + REWRITE_LIST_GAP) * progress;
-                    const nextScene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex + 1, bounds);
-                    left += (nextScene.left - left) * progress;
-                    top += (nextScene.top - top) * progress;
+                    const { origin } = getWorkspaceEndpointPositions(workspaceRewriteLists, numericalRewriteIndex + 1);
+                    originX += (origin.x - originX) * progress;
+                    originY += (origin.y - originY) * progress;
                 } else {
                     const progress = 1 - flight.upcomingProgress;
                     upcomingX = (flight.previousBounds.right + card.width + REWRITE_LIST_GAP - bounds.right) * progress;
-                    upcomingY = (flight.previousBounds.bottom + card.height + REWRITE_LIST_GAP - bounds.bottom) * progress;
-                    right += (flight.previousScene.right - right) * progress;
-                    bottom += (flight.previousScene.bottom - bottom) * progress;
+                    upcomingY = (flight.previousBounds.top + card.height + REWRITE_LIST_GAP - bounds.top) * progress;
+                    destinationX += (flight.previousDestination.x - destinationX) * progress;
+                    destinationY += (flight.previousDestination.y - destinationY) * progress;
                 }
             }
             used.setAttribute("transform", `translate(${usedX} ${usedY})`);
             remaining.setAttribute("transform", `translate(${upcomingX} ${upcomingY})`);
-            const gap = REWRITE_EXPRESSION_GAP;
-            original.element.setAttribute("transform", `translate(${left - gap - original.width} ${top - gap - original.height})`);
-            destination.element.setAttribute("transform", `translate(${right + gap} ${bottom + gap})`);
+            original.element.setAttribute("transform", `translate(${originX} ${originY})`);
+            destination.element.setAttribute("transform", `translate(${destinationX} ${destinationY})`);
         }
 
         function drawWorkspaceExpressions(current, accessibleRoot, outline) {
@@ -6779,8 +6781,8 @@ ctx.font = SETTINGS.textFont;
             workspaceHomeLeft = bounds.left;
             workspaceHomeTop = bounds.top;
             lists.bounds = bounds;
-            const scene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex, bounds);
-            lists.scene = scene;
+            const endpoints = getWorkspaceEndpointPositions(lists, numericalRewriteIndex);
+            lists.endpoints = endpoints;
             const next = cards[numericalRewriteIndex];
             const canRewrite = next && !workspaceRewriteFlight && uiState.stage === "idle" &&
                 selection.node && getMatchingPlaybackRewrite(cloneSelectedRangeNode());
@@ -6814,10 +6816,10 @@ ctx.font = SETTINGS.textFont;
             }
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
-            const gap = REWRITE_EXPRESSION_GAP;
             return {
-                left: scene.left - gap - original.width, top: scene.top - gap - original.height,
-                right: scene.right + gap + destination.width, bottom: scene.bottom + gap + destination.height
+                left: endpoints.origin.x, top: Math.min(bounds.top, endpoints.origin.y),
+                right: endpoints.destination.x + destination.width,
+                bottom: Math.max(bounds.bottom, endpoints.destination.y + destination.height)
             };
         }
 
@@ -6923,7 +6925,7 @@ ctx.font = SETTINGS.textFont;
 
             const archiveAfter = afterTarget => {
                 flight.previousBounds = workspaceRewriteLists.bounds;
-                flight.previousScene = workspaceRewriteLists.scene;
+                flight.previousDestination = workspaceRewriteLists.endpoints.destination;
                 flight.displayRoot = null;
                 if (!commitRestrictedNumericalRewrite(selected, { preserveWorkspaceRewrite: true })) {
                     clearWorkspaceRewriteFlight();

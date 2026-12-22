@@ -64,7 +64,7 @@ for (const [from, to] of [
 }
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 
-for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceRewriteBounds', 'shiftWorkspaceRewriteLists',
+for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceEndpointPositions', 'shiftWorkspaceRewriteLists',
   'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite', 'makeWorkspaceRewriteDisplayRoot',
   'findPathToNode', 'getNodeAtPath']) load(name);
 vm.runInContext(source.match(/const REWRITE_(?:LIST|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
@@ -95,7 +95,7 @@ scope.window.matchMedia = () => ({ matches: reducedMotion });
 Object.assign(scope, {
   workspaceRewriteFlight: null,
   workspaceRewriteLists: {
-    cards, bounds, scene: scope.getWorkspaceRewriteBounds(cards, 0, bounds),
+    cards, bounds,
     used: group('used'), remaining: group('remaining'),
     original: { width: 50, height: 30, element: group('original') }, destination: { width: 35, height: 35, element: group('destination') }
   },
@@ -127,23 +127,23 @@ Object.assign(scope, {
     assert.equal(options?.preserveWorkspaceRewrite, reducedMotion ? undefined : true);
     scope.numericalRewriteIndex++;
     scope.workspaceRewriteLists.bounds = { ...bounds, right: 380, bottom: 220 };
-    scope.workspaceRewriteLists.scene = scope.getWorkspaceRewriteBounds(cards, scope.numericalRewriteIndex,
-      scope.workspaceRewriteLists.bounds);
+    scope.workspaceRewriteLists.endpoints = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, scope.numericalRewriteIndex);
     commits++;
     return true;
   }
 });
 const cardPosition = (index, step) => JSON.parse(JSON.stringify(
   scope.positionWorkspaceRewriteCard(scope.workspaceRewriteLists.cards[index], index, scope.workspaceRewriteLists.cards, step, bounds)));
-assert.deepEqual(cardPosition(0, 0), { x: 420, y: 260 });
-assert.deepEqual(cardPosition(1, 0), { x: 528, y: 308 });
-assert.deepEqual(cardPosition(0, 1), { x: 130, y: 90 });
-assert.deepEqual(cardPosition(1, 1), { x: 420, y: 260 });
-assert.deepEqual(cardPosition(0, 2), { x: 32, y: 22 });
-assert.deepEqual(cardPosition(1, 2), { x: 140, y: 70 });
+assert.deepEqual(cardPosition(0, 0), { x: 420, y: 150 });
+assert.deepEqual(cardPosition(1, 0), { x: 528, y: 198 });
+assert.deepEqual(cardPosition(0, 1), { x: 130, y: 200 });
+assert.deepEqual(cardPosition(1, 1), { x: 420, y: 150 });
+assert.deepEqual(cardPosition(0, 2), { x: 32, y: 132 });
+assert.deepEqual(cardPosition(1, 2), { x: 140, y: 180 });
+scope.workspaceRewriteLists.endpoints = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, 0);
 scope.shiftWorkspaceRewriteLists();
-assert.equal(positions.original, 'translate(180 100)');
-assert.equal(positions.destination, 'translate(638 388)');
+assert.equal(positions.original, 'translate(180 210)');
+assert.equal(positions.destination, 'translate(638 278)');
 const selectedSix = scope.textToExpression('(6)');
 assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
 scope.expressionRoot = scope.textToExpression(data.s);
@@ -157,11 +157,11 @@ assert.equal(commits, 0, 'The expression changes only when the second half reach
 tick(0); tick(225);
 assert.deepEqual([positions.used, positions.remaining], ['translate(-54 -24)', 'translate(0 0)']);
 assert.equal(positions.after, 'translate(448 28)', 'The replacement card stays centered while the original leaves');
-assert.equal(positions.original, 'translate(120 70)');
-assert.equal(positions.destination, 'translate(638 388)');
+assert.equal(positions.original, 'translate(120 180)');
+assert.equal(positions.destination, 'translate(638 278)');
 tick(225);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
-assert.equal(positions.before, 'translate(130 90)');
+assert.equal(positions.before, 'translate(130 200)');
 const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
 assert.equal(blank.animationWidth, 20);
 tick(0); tick(160);
@@ -176,14 +176,16 @@ tick(0); tick(450);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-after');
 assert.equal(commits, 1);
 tick(0);
-assert.equal(positions.remaining, 'translate(128 68)', 'Upcoming cards slide into place after the replacement is deposited');
+assert.equal(positions.remaining, 'translate(128 48)', 'Upcoming cards slide into place after the replacement is deposited');
 tick(470);
 assert.equal(scope.workspaceRewriteFlight, null);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
 assert.equal(spritesRemoved, 2);
 assert.deepEqual([positions.used, positions.remaining], ['translate(0 0)', 'translate(0 0)']);
-assert.equal(positions.original, 'translate(60 40)');
-assert.equal(positions.destination, 'translate(510 320)');
+assert.equal(positions.original, 'translate(60 130)');
+assert.equal(positions.destination, 'translate(510 230)');
+const end = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, cards.length);
+assert.equal(end.destination.y, scope.workspaceRewriteLists.bounds.top, 'Destination aligns with the top when it is the nearest box');
 scope.numericalRewriteIndex = 0;
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 scope.clearWorkspaceRewriteFlight();
