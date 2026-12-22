@@ -1282,7 +1282,6 @@ Promise.resolve().then(() => {
         const openExerciseSubmit = document.getElementById("openExerciseSubmit");
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
-        const rewriteMatchingTitle = document.getElementById("rewriteMatchingTitle");
         const rewriteMatchingStatus = document.getElementById("rewriteMatchingStatus");
         const rewriteMatchingViewport = document.getElementById("rewriteMatchingViewport");
         const rewriteMatchingBoard = document.getElementById("rewriteMatchingBoard");
@@ -4723,7 +4722,7 @@ Promise.resolve().then(() => {
                 loadChosenLevelFile(levelFileInput.files[0]);
             });
             openExerciseDialog.addEventListener("close", () => {
-                const target = rewriteMatchingRun ? rewriteMatchingTitle : workspaceUtilityMenuToggle;
+                const target = rewriteMatchingRun ? rewriteMatchingStage : workspaceUtilityMenuToggle;
                 target.focus({ preventScroll: true });
             });
             levelFileInput.addEventListener("change", async () => {
@@ -4927,7 +4926,6 @@ Promise.resolve().then(() => {
                 if (rewriteMatchingRun) {
                     if (event.key === "Escape" && !rewriteMatchingRun.busy) {
                         setRewriteMatchingSelection(rewriteMatchingRun, null);
-                        refreshRewriteMatchingStatus(rewriteMatchingRun);
                     }
                     return;
                 }
@@ -6485,12 +6483,6 @@ ctx.font = SETTINGS.textFont;
             rewriteMatchingCards.replaceChildren(cards);
         }
 
-        function refreshRewriteMatchingStatus(run, message = "") {
-            const remaining = run.remaining.size;
-            const count = `${remaining} ${remaining === 1 ? "pair" : "pairs"} left.`;
-            rewriteMatchingStatus.textContent = message ? `${message} ${count}` : count;
-        }
-
         function startRewriteMatching(rewrites) {
             const pairs = shuffleRewriteMatchingItems(rewrites.map(([from, to]) => ({
                 before: makeRewriteMatchingCard("before", from),
@@ -6513,11 +6505,10 @@ ctx.font = SETTINGS.textFont;
                 view: { x: 0, y: 0, zoom: 1 } };
             rewriteMatchingRun = run;
             renderRewriteMatchingCards(run);
-            refreshRewriteMatchingStatus(run);
             appContainer.inert = true;
             rewriteMatchingStage.hidden = false;
             setRewriteMatchingView((rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2, 0, 1);
-            rewriteMatchingTitle.focus({ preventScroll: true });
+            rewriteMatchingStage.focus({ preventScroll: true });
         }
 
         function closeRewriteMatching() {
@@ -6527,6 +6518,7 @@ ctx.font = SETTINGS.textFont;
             rewriteMatchingRun = null;
             for (const animation of animations) animation.cancel();
             rewriteMatchingStage.hidden = true;
+            rewriteMatchingStatus.textContent = "";
             rewriteMatchingCards.replaceChildren();
             appContainer.inert = false;
         }
@@ -6563,6 +6555,7 @@ ctx.font = SETTINGS.textFont;
         function setRewriteMatchingSelection(run, card) {
             if (run.feedback) delete run.feedback.button.dataset.matchFeedback;
             run.feedback = null;
+            rewriteMatchingStatus.textContent = "";
             run.selected?.button.setAttribute("aria-pressed", "false");
             run.selected = card;
             card?.button.setAttribute("aria-pressed", "true");
@@ -6574,7 +6567,6 @@ ctx.font = SETTINGS.textFont;
             const first = run.selected;
             if (!first || first.name === card.name) {
                 setRewriteMatchingSelection(run, first === card ? null : card);
-                refreshRewriteMatchingStatus(run);
                 return;
             }
 
@@ -6598,9 +6590,9 @@ ctx.font = SETTINGS.textFont;
             if (run.feedback) delete run.feedback.button.dataset.matchFeedback;
             run.feedback = card;
             card.button.dataset.matchFeedback = equivalent ? "equivalent" : "different";
-            refreshRewriteMatchingStatus(run, equivalent
-                ? "These expressions are equivalent. Try the pair intended for this exercise."
-                : "These expressions are not equivalent. Try another card.");
+            rewriteMatchingStatus.textContent = equivalent
+                ? "Equivalent. This exercise pairs these cards differently."
+                : "These expressions have different values.";
         }
 
         async function finishRewriteMatch(run, match, clicked, keyboard) {
@@ -6639,7 +6631,6 @@ ctx.font = SETTINGS.textFont;
                 .map(button => [button, button.getBoundingClientRect().top])) : null;
             renderRewriteMatchingCards(run);
             setRewriteMatchingView(run.view.x, run.view.y, zoom);
-            refreshRewriteMatchingStatus(run, "Match found.");
             if (keyboard) {
                 const column = rewriteMatchingCards.querySelectorAll(`[data-match-side="${clicked.name}"]`);
                 const nextRow = Math.min(Math.floor(clickedIndex / 2), column.length - 1);

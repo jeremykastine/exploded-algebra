@@ -3948,26 +3948,30 @@
             inset: 0;
             z-index: 150;
             display: grid;
-            grid-template-rows: auto minmax(0, 1fr);
+            grid-template-rows: minmax(0, 1fr);
             background: #d8cdb9;
             color: #242529;
         }
-        .rewrite-matching-header {
-            padding: max(12px, env(safe-area-inset-top)) 14px 8px;
-            background: #f9f6ef;
-            border-bottom: 1px solid #afa38e;
+        .rewrite-matching:focus { outline: none; }
+        .rewrite-matching-status {
+            position: absolute;
+            z-index: 1;
+            inset: auto 14px max(12px, env(safe-area-inset-bottom));
+            box-sizing: border-box;
+            width: fit-content;
+            max-width: calc(100% - 28px);
+            margin: 0 auto;
             text-align: center;
-        }
-        .rewrite-matching-header h1 {
-            margin: 0;
-            font-size: clamp(1.15rem, 3vw, 1.45rem);
-        }
-        .rewrite-matching-header p {
-            margin: 6px 0 0;
             font-size: 0.875rem;
             line-height: 1.4;
+            pointer-events: none;
         }
-        #rewriteMatchingStatus { min-height: 2.8em; }
+        .rewrite-matching-status:not(:empty) {
+            padding: 8px 12px;
+            background: #f9f6ef;
+            border: 1px solid #afa38e;
+            border-radius: 8px;
+        }
         .rewrite-matching-viewport {
             position: relative;
             overflow: clip;
@@ -3986,24 +3990,14 @@
         body.workspace-panning .rewrite-matching-card {
             cursor: grabbing;
         }
-        .rewrite-matching-columns,
         .rewrite-matching-cards {
             box-sizing: border-box;
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px clamp(10px, 4vw, 36px);
-            padding-inline: 14px;
-        }
-        .rewrite-matching-columns {
-            margin-top: 4px;
-            font-size: 0.875rem;
-            font-weight: bold;
-            text-align: center;
-        }
-        .rewrite-matching-cards {
             align-items: center;
             justify-items: center;
-            padding: 10px 14px max(24px, env(safe-area-inset-bottom));
+            padding: max(10px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
         }
         .rewrite-matching-card {
             appearance: none;
@@ -4051,7 +4045,7 @@
             bottom: max(3px, env(safe-area-inset-bottom), calc(100% - var(--palette-top, 100%) + 4px));
         }
         body:has(.rewrite-matching:not([hidden])) > .page-last-updated {
-            bottom: max(3px, env(safe-area-inset-bottom));
+            display: none;
         }
 
         .bottom-controls-panel {
@@ -4411,7 +4405,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T19:44:44-05:00">12/21/26, 7:44 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-21T19:49:47-05:00">12/21/26, 7:49 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4509,18 +4503,13 @@
             <div id="numericalRewriteError" class="numerical-rewrite-error hidden" role="alert" aria-live="assertive"></div>
         </div>
     </div>
-    <section id="rewriteMatchingStage" class="rewrite-matching" aria-labelledby="rewriteMatchingTitle" hidden>
-        <header class="rewrite-matching-header">
-            <h1 id="rewriteMatchingTitle" tabindex="-1">Match the rewrites</h1>
-            <p>Choose a before card and its matching after card.</p>
-            <p id="rewriteMatchingStatus" role="status" aria-atomic="true"></p>
-        </header>
+    <section id="rewriteMatchingStage" class="rewrite-matching" aria-label="Match the rewrites" tabindex="-1" hidden>
         <div id="rewriteMatchingViewport" class="rewrite-matching-viewport">
             <div id="rewriteMatchingBoard" class="rewrite-matching-board">
-                <div class="rewrite-matching-columns" aria-hidden="true"><span>Before</span><span>After</span></div>
                 <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
             </div>
         </div>
+        <p id="rewriteMatchingStatus" class="rewrite-matching-status" role="status" aria-atomic="true"></p>
     </section>
     <dialog id="notationSpacingDialog" class="workspace-dialog" aria-labelledby="notationSpacingTitle">
         <form method="dialog">
@@ -4569,7 +4558,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261221-expression-headers"></script>
+    <script src="exploded-algebra-tool.js?v=20261221-matching-cards"></script>
 
 </body>
 </html>

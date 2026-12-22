@@ -52,7 +52,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const matchingSettled = () => page.waitForFunction(() => !testEA.matching?.busy);
         const clickMatchingCard = async index => {
             const card = matchingCards.nth(index);
-            await page.locator('#rewriteMatchingTitle').focus();
+            await matchingStage.focus();
             await card.focus();
             await card.click();
         };
@@ -127,6 +127,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await matchingStage.isVisible(), true);
         assert.equal(await page.locator('.app-container').evaluate(element => element.inert), true);
         assert.equal(await matchingCards.count(), 16);
+        assert.equal(await matchingStage.locator('h1, header, .rewrite-matching-columns').count(), 0);
+        assert.equal(await matchingStatus.textContent(), '');
+        assert.equal(await page.locator('body > .page-last-updated').isVisible(), false);
         await assertMatchingLayout();
         const matchingViewport = page.locator('#rewriteMatchingViewport');
         const viewport = await matchingViewport.boundingBox();
@@ -164,7 +167,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((195 - pinched.x) / pinched.zoom, 195 - panned.x);
         assert.equal(await matchingStage.locator('[aria-pressed="true"]').count(), 0, 'Pinching does not activate a card');
         const tappedCard = matchingCards.first();
-        await page.locator('#rewriteMatchingTitle').focus();
+        await matchingStage.focus();
         await tappedCard.focus();
         const tapBox = await tappedCard.boundingBox();
         assert(await tappedCard.evaluate(button => {
@@ -191,11 +194,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await matchingCards.nth(four.before).press('Space');
         assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'true');
         await clickMatchingCard(oneToTwo.after);
-        assert.match(await matchingStatus.textContent(), /not equivalent/);
+        assert.match(await matchingStatus.textContent(), /different values/);
         await clickMatchingCard(otherFour.after);
-        assert.match(await matchingStatus.textContent(), /expressions are equivalent/);
+        assert.match(await matchingStatus.textContent(), /Equivalent/);
         assert.equal(await matchingCards.count(), 16);
         await page.keyboard.press('Escape');
+        assert.equal(await matchingStatus.textContent(), '');
         assert.equal(await matchingCards.nth(four.before).getAttribute('aria-pressed'), 'false');
 
         // Either copy of a repeated before or after card should consume one valid pair.
@@ -204,7 +208,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await matchingStage.locator('[data-match-feedback="matched"]').count(), 2);
         await matchingSettled();
         assert.equal(await matchingCards.count(), 14);
-        assert.match(await matchingStatus.textContent(), /7 pairs left/);
+        assert.equal(await matchingStatus.textContent(), '');
         await assertMatchingLayout();
         const sixes = (await matchingState()).pairs.filter(pair => pair.to === '(6)');
         await clickMatchingCard(sixes[0].before);
@@ -214,6 +218,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertMatchingLayout();
         await completeMatching();
         assert.equal(await matchingStage.isVisible(), false);
+        assert.equal(await page.locator('body > .page-last-updated').isVisible(), true);
         assert.equal(await page.locator('.app-container').evaluate(element => element.inert), false);
         assert.deepEqual(await page.locator('#expressionWorkspaceSvg').evaluate(svg =>
             [svg === document.activeElement, getComputedStyle(svg).outlineStyle]), [true, 'none']);
