@@ -6364,13 +6364,10 @@ ctx.font = SETTINGS.textFont;
             measureNodeWithContext(root, ctx, SETTINGS);
             const caption = createWorkspaceExpressionLabel(label);
             const padding = name === "original" ? outline : 8;
-            const contentWidth = Math.max(root.layout.width + 2 * padding, caption.width, minWidth);
-            const contentHeight = root.layout.height + 2 * padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT;
-            const square = name === "goal" ? Math.max(contentWidth, contentHeight) : null;
-            const width = square ?? contentWidth;
-            const height = square ?? contentHeight;
+            const width = Math.max(root.layout.width + 2 * padding, caption.width, minWidth);
+            const height = root.layout.height + 2 * padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT;
             placeNodeWithSettings(root, (width - root.layout.width) / 2,
-                (height - root.layout.height + WORKSPACE_EXPRESSION_LABEL_HEIGHT) / 2, SETTINGS);
+                padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT, SETTINGS);
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.workspaceExploded = name;

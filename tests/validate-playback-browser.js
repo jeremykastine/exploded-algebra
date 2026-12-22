@@ -296,7 +296,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(await endpoint.getAttribute('rx'), null);
         }
         assert.deepEqual((await rectDimensions(originalBox)).slice(2), (await rectDimensions(currentOutline)).slice(2));
-        assert.equal(await destinationBox.getAttribute('width'), await destinationBox.getAttribute('height'));
+        assert.notEqual(await destinationBox.getAttribute('width'), await destinationBox.getAttribute('height'),
+            'The Destination box fits the expression and its label');
         await assertExplodedOnly();
         assert.equal(await page.locator('#workspaceRewriteBackground, #nextNumericalRewrite').count(), 0);
         assert.deepEqual(await cardIndices(), [0]);
