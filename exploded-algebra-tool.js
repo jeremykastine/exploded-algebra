@@ -6340,6 +6340,7 @@ ctx.font = SETTINGS.textFont;
         const REWRITE_EXPRESSION_GAP = 20;
         const WORKSPACE_EXPRESSION_LABEL_FONT = "600 12px system-ui, sans-serif";
         const WORKSPACE_EXPRESSION_LABEL_HEIGHT = 18;
+        const WORKSPACE_EXPRESSION_LABEL_INSET = 8;
 
         function createWorkspaceExpressionLabel(text) {
             const element = document.createElementNS(SVG_NS, "g");
@@ -6347,26 +6348,31 @@ ctx.font = SETTINGS.textFont;
             element.setAttribute("aria-hidden", "true");
             const label = document.createElementNS(SVG_NS, "text");
             label.style.font = WORKSPACE_EXPRESSION_LABEL_FONT;
+            label.setAttribute("x", WORKSPACE_EXPRESSION_LABEL_INSET);
             label.setAttribute("y", "14");
             label.textContent = text;
             element.appendChild(label);
 
             ctx.save();
             ctx.font = WORKSPACE_EXPRESSION_LABEL_FONT;
-            const width = ctx.measureText(text).width;
+            const width = Math.ceil(ctx.measureText(text).width) + 2 * WORKSPACE_EXPRESSION_LABEL_INSET;
             ctx.restore();
             return { element, width };
         }
 
-        function createWorkspaceEndpoint(text, name, label, outline) {
+        function createWorkspaceEndpoint(text, name, label, outline, minWidth = 0) {
             const parsed = textToExpression(text);
             const root = name === "original" ? normalizeExpressionTree(parsed) : parsed;
             measureNodeWithContext(root, ctx, SETTINGS);
-            const square = name === "goal" ? Math.max(root.layout.width, root.layout.height) : null;
+            const caption = createWorkspaceExpressionLabel(label);
             const padding = name === "original" ? outline : 8;
-            const width = (square ?? root.layout.width) + 2 * padding;
-            const height = (square ?? root.layout.height) + 2 * padding;
-            placeNodeWithSettings(root, (width - root.layout.width) / 2, (height - root.layout.height) / 2, SETTINGS);
+            const contentWidth = Math.max(root.layout.width + 2 * padding, caption.width, minWidth);
+            const contentHeight = root.layout.height + 2 * padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT;
+            const square = name === "goal" ? Math.max(contentWidth, contentHeight) : null;
+            const width = square ?? contentWidth;
+            const height = square ?? contentHeight;
+            placeNodeWithSettings(root, (width - root.layout.width) / 2,
+                (height - root.layout.height + WORKSPACE_EXPRESSION_LABEL_HEIGHT) / 2, SETTINGS);
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.workspaceExploded = name;
@@ -6379,10 +6385,8 @@ ctx.font = SETTINGS.textFont;
             face.setAttribute("height", height);
             element.appendChild(face);
             drawNodeRecursiveToContext(root, createSvgContext(element), SETTINGS, isCommuteSeparatorHidden);
-            const caption = createWorkspaceExpressionLabel(label);
-            caption.element.setAttribute("transform", `translate(0 ${height})`);
             element.appendChild(caption.element);
-            return { element, width, height, labelWidth: caption.width };
+            return { element, width, height };
         }
 
         const REWRITE_CARD_PADDING = 10;
@@ -6674,9 +6678,9 @@ ctx.font = SETTINGS.textFont;
                     offsetY += card.height + REWRITE_LIST_GAP;
                     return card;
                 });
-                const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline);
-                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline);
                 const currentLabel = createWorkspaceExpressionLabel("Current Position");
+                const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline, currentLabel.width);
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline);
                 workspaceRewriteLists = { playback, sumGap, productGap, outline, used, remaining, cards,
                     original, destination, currentLabel, startIndex: -1 };
             }
@@ -6769,15 +6773,17 @@ ctx.font = SETTINGS.textFont;
                 return currentBounds;
             }
 
+            const lists = getWorkspaceRewriteLists(playback, outline);
+            const { used, remaining, cards, original, destination, currentLabel } = lists;
+            const left = currentBounds.left - outline;
             const bounds = {
-                left: currentBounds.left - outline, top: currentBounds.top - outline,
-                right: currentBounds.right + outline, bottom: currentBounds.bottom + outline
+                left, top: currentBounds.top - outline - WORKSPACE_EXPRESSION_LABEL_HEIGHT,
+                right: Math.max(currentBounds.right + outline, left + currentLabel.width),
+                bottom: currentBounds.bottom + outline
             };
             workspaceHomeLeft = bounds.left;
             workspaceHomeTop = bounds.top;
-            const lists = getWorkspaceRewriteLists(playback, outline);
             lists.bounds = bounds;
-            const { used, remaining, cards, original, destination, currentLabel } = lists;
             const scene = getWorkspaceRewriteBounds(cards, numericalRewriteIndex, bounds);
             lists.scene = scene;
             const next = cards[numericalRewriteIndex];
@@ -6804,8 +6810,6 @@ ctx.font = SETTINGS.textFont;
             if (numericalRewriteIndex > 0) workspaceSvg.appendChild(used);
             if (next) workspaceSvg.appendChild(remaining);
             workspaceSvg.appendChild(destination.element);
-            currentLabel.element.setAttribute("transform", `translate(${bounds.left} ${bounds.bottom})`);
-            workspaceSvg.appendChild(currentLabel.element);
             shiftWorkspaceRewriteLists();
 
             let label = `Current Position: ${currentText}`;
@@ -6818,8 +6822,7 @@ ctx.font = SETTINGS.textFont;
             const gap = REWRITE_EXPRESSION_GAP;
             return {
                 left: scene.left - gap - original.width, top: scene.top - gap - original.height,
-                right: Math.max(bounds.left + currentLabel.width, scene.right + gap + Math.max(destination.width, destination.labelWidth)),
-                bottom: scene.bottom + gap + destination.height + WORKSPACE_EXPRESSION_LABEL_HEIGHT
+                right: scene.right + gap + destination.width, bottom: scene.bottom + gap + destination.height
             };
         }
 
@@ -7006,12 +7009,28 @@ ctx.font = SETTINGS.textFont;
             const outline = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
             workspaceSceneBounds = drawWorkspaceExpressions(explodedDisplayRoot,
                 animatedRoot ? expressionRoot : explodedDisplayRoot, outline);
+            const box = workspaceRewriteLists?.bounds ?? {
+                left: explodedDisplayRoot.left() - outline, top: explodedDisplayRoot.top() - outline,
+                right: explodedDisplayRoot.right() + outline, bottom: explodedDisplayRoot.bottom() + outline
+            };
+            const boxWidth = box.right - box.left;
+            const boxHeight = box.bottom - box.top;
             ctx.save();
             ctx.fillStyle = "#ffffff";
             ctx.globalAlpha = 1;
-            ctx.fillRect(explodedDisplayRoot.left() - outline, explodedDisplayRoot.top() - outline,
-                explodedDisplayRoot.layout.width + 2 * outline, explodedDisplayRoot.layout.height + 2 * outline);
+            ctx.fillRect(box.left, box.top, boxWidth, boxHeight);
+            if (workspaceRewriteLists && SETTINGS.expressionOutline !== false) {
+                ctx.strokeStyle = "#444444";
+                ctx.lineWidth = getStructuralStrokeWidth(SETTINGS);
+                ctx.setLineDash([]);
+                ctx.strokeRect(box.left, box.top, boxWidth, boxHeight);
+            }
             ctx.restore();
+            if (workspaceRewriteLists) {
+                const { element } = workspaceRewriteLists.currentLabel;
+                element.setAttribute("transform", `translate(${box.left} ${box.top})`);
+                workspaceSvg.appendChild(element);
+            }
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
@@ -7053,7 +7072,9 @@ ctx.font = SETTINGS.textFont;
                 drawSelectionAndPreview();
             }
 
-            drawExpressionOutlineToContext(explodedDisplayRoot, ctx, { ...SETTINGS, expressionOutlineColor: "#444444" });
+            if (!workspaceRewriteLists) {
+                drawExpressionOutlineToContext(explodedDisplayRoot, ctx, { ...SETTINGS, expressionOutlineColor: "#444444" });
+            }
             drawDemoSelectionPrompt();
             drawWorkspaceRewriteFlight();
             if (!workspaceViewManuallyPanned && builder) {
