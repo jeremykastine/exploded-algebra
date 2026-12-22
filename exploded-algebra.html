@@ -4086,10 +4086,20 @@
             gap: 0;
             min-width: 0;
             min-height: 0;
+            box-sizing: border-box;
             overflow: hidden;
-            border-radius: 0.45rem;
-            background: rgba(255, 255, 255, 0.96);
-            box-shadow: inset 0 0 0 1px rgba(45, 55, 70, 0.5), 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 8px 19px rgba(54, 45, 32, 0.12), 0 2px 4px rgba(54, 45, 32, 0.08);
+        }
+        .palette-content::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 12;
+            border: 1px solid #77746c;
+            border-radius: inherit;
+            pointer-events: none;
         }
         .palette-content:has(.workspace-utility-menu-toggle[aria-expanded="true"]) {
             overflow: visible;
@@ -4303,25 +4313,6 @@
             overflow: auto;
         }
         body.settings-active .workspace-utility-menu { display: none !important; }
-        .bottom-controls-panel {
-            border-radius: 0.45rem 0.45rem 0 0;
-            background: #fff;
-            box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
-        }
-        .bottom-controls-panel::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 21;
-            border: 1px solid rgba(45, 55, 70, 0.5);
-            border-radius: inherit;
-            pointer-events: none;
-        }
-        .bottom-controls-panel .palette-content {
-            border-radius: 0;
-            box-shadow: none;
-            box-sizing: border-box;
-        }
         .main-action-panel .intent-category-actions > button[data-contextual-rule-pair^="distribute-"] {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -4336,35 +4327,28 @@
             min-height: 0;
             padding: 0;
             border: 0;
-            background: #fff;
-            color: #444;
+            background: transparent;
+            color: #645b4d;
             cursor: ew-resize;
             touch-action: none;
             user-select: none;
         }
-        .palette-resize-handle-left {
-            grid-column: 1;
-            border-radius: 0.45rem 0 0 0;
-            box-shadow: inset -1px 0 #d5d9de;
-        }
-        .palette-resize-handle-right {
-            grid-column: -2 / -1;
-            border-radius: 0 0.45rem 0 0;
-            box-shadow: inset 1px 0 #d5d9de;
-        }
-        .palette-handle svg {
-            width: min(65%, 1.5rem);
-            height: auto;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 1.6;
-            stroke-linecap: round;
-            stroke-linejoin: round;
+        .palette-resize-handle-left { grid-column: 1; }
+        .palette-resize-handle-right { grid-column: -2 / -1; }
+        .palette-handle::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            transform: translate(-4.5px, -10px);
+            box-shadow: 9px 0 currentColor, 0 10px currentColor, 9px 10px currentColor,
+                0 20px currentColor, 9px 20px currentColor;
             pointer-events: none;
         }
         .palette-handle:hover,
-        .palette-handle:focus-visible { background: rgba(32, 95, 168, 0.16); }
-        .palette-handle:focus-visible { outline: 2px solid #205fa8; outline-offset: -2px; }
+        .palette-handle:focus-visible { color: #205fa8; }
+        .palette-handle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu { grid-row: 1 / 3; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu-toggle { width: 100%; height: 100%; }
         body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-row: 3 / 5 !important; }
@@ -4403,7 +4387,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-22T12:59:31-05:00">12/22/26, 12:59 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-22T13:34:19-05:00">12/22/26, 1:34 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4468,12 +4452,8 @@
                     </div>
                 </div>
             </div>
-            <button type="button" class="palette-handle palette-resize-handle-left" data-palette-handle="resize-left" aria-label="Resize controls from left edge" aria-keyshortcuts="ArrowLeft ArrowRight">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6 V18 M7 12 H21 M11 8 L7 12 L11 16 M17 8 L21 12 L17 16"/></svg>
-            </button>
-            <button type="button" class="palette-handle palette-resize-handle-right" data-palette-handle="resize-right" aria-label="Resize controls from right edge" aria-keyshortcuts="ArrowLeft ArrowRight">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 6 V18 M3 12 H17 M7 8 L3 12 L7 16 M13 8 L17 12 L13 16"/></svg>
-            </button>
+            <button type="button" class="palette-handle palette-resize-handle-left" data-palette-handle="resize-left" aria-label="Resize controls from left edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
+            <button type="button" class="palette-handle palette-resize-handle-right" data-palette-handle="resize-right" aria-label="Resize controls from right edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
         </div>
         <div class="main" id="mainArea">
             <div id="rightTopBar" class="right-top-bar">
