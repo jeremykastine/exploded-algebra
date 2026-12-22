@@ -419,17 +419,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const box = await palette.locator('.palette-content').boundingBox();
             const cell = box.width / 7;
             close(box.height / rows, cell);
-            const handleRow = palette.locator('.palette-handle-row');
-            const row = await handleRow.boundingBox();
-            close(row.y, box.y + box.height);
-            close(row.height, cell);
-            close(row.y + row.height, page.viewportSize().height);
-            for (const [action, column, columns] of [['resize-left', 0, 1], ['move', 1, 5], ['resize-right', 6, 1]]) {
-                const handle = await handleRow.locator(`[data-palette-handle="${action}"]`).boundingBox();
-                close(handle.x, box.x + column * cell);
-                close(handle.width, columns * cell);
-                close(handle.y, row.y);
-                close(handle.height, row.height);
+            const panel = await palette.boundingBox();
+            close(panel.y, box.y);
+            close(panel.height, box.height);
+            close(panel.y + panel.height, page.viewportSize().height);
+            assert.equal(await palette.locator('[data-palette-handle]').count(), 2);
+            for (const [action, x] of [['resize-left', box.x - cell], ['resize-right', box.x + box.width]]) {
+                const handle = await palette.locator(`[data-palette-handle="${action}"]`).boundingBox();
+                close(handle.x, x);
+                close(handle.width, cell);
+                close(handle.y, box.y);
+                close(handle.height, box.height);
             }
             return box;
         };
@@ -505,7 +505,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(timestamp.y + timestamp.height <= paletteBox.y, 'The timestamp sits above the toolbar');
         const dragHandle = async (action, dx, dy = 0) => {
             const handle = await palette.locator(`[data-palette-handle="${action}"]`).boundingBox();
-            const x = handle.x + handle.width / 2, y = handle.y + handle.height - 3;
+            const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
             assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.dataset.paletteHandle, [x, y]), action);
             await page.mouse.move(x, y);
             await page.mouse.down();
@@ -514,16 +514,16 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return palette.boundingBox();
         };
         const originalPalette = await palette.boundingBox();
-        const fromLeft = await dragHandle('resize-left', -35);
-        close(fromLeft.x, originalPalette.x - 35);
+        const fromLeft = await dragHandle('resize-left', -70);
+        close(fromLeft.x, originalPalette.x - 70);
         close(fromLeft.x + fromLeft.width, originalPalette.x + originalPalette.width);
         close(fromLeft.y + fromLeft.height, originalPalette.y + originalPalette.height);
         await assertSquareCells();
-        const moved = await dragHandle('move', -80, -20);
-        close(moved.x, fromLeft.x - 80);
-        close(moved.y, fromLeft.y);
-        close(moved.width, fromLeft.width);
-        close(moved.height, fromLeft.height);
+        const moved = await dragHandle('resize-right', -70, -20);
+        close(moved.x, fromLeft.x);
+        close(moved.y, originalPalette.y);
+        close(moved.width, originalPalette.width);
+        close(moved.height, originalPalette.height);
         const fromRight = await dragHandle('resize-right', 45);
         close(fromRight.x, moved.x);
         close(fromRight.width, moved.width + 45);

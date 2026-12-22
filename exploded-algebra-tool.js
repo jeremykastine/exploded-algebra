@@ -2078,7 +2078,7 @@ Promise.resolve().then(() => {
             const style = window.getComputedStyle(bottomControlsPanel);
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
-            const gridRatio = columns / (rows + 1);
+            const gridRatio = (columns + 2) / rows;
             const heightAvailable = bounds.bottom - bounds.top;
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
             return {
@@ -2389,11 +2389,6 @@ Promise.resolve().then(() => {
 
         function adjustFloatingPalette(action, offsetX, startRect, bounds) {
             const limits = getFloatingPaletteLimits(bounds);
-            if (action === "move") {
-                setFloatingPaletteRect({ left: startRect.left + offsetX, width: startRect.width }, bounds, limits);
-                return;
-            }
-
             const resizeLeft = action === "resize-left";
             const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
             const requestedWidth = startRect.width + (resizeLeft ? -offsetX : offsetX);
