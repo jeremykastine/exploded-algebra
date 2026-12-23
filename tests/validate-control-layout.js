@@ -290,7 +290,6 @@ const palette = { style: {} };
 let paletteRows = 3;
 const paletteContext = vm.createContext({
     bottomControlsPanel: palette,
-    workspaceViewManuallyPanned: false, resetWorkspacePanToDefault() {},
     workspaceUtilityMenuToggle: null,
     applyResponsiveMainButtonSize() {},
     document: { documentElement: {}, body: { style: { setProperty() {} } } },

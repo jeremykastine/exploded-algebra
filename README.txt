@@ -12,14 +12,12 @@ exactly, including expressions with variables and fractions. Expressions with
 variables in denominators are compared wherever both sides are defined. A
 denominator that is identically zero is rejected.
 
-Playback opens with the starting expression centered horizontally just above
-the tools. Completed rewrite cards lead diagonally up and left toward the
-original expression. Upcoming cards lead diagonally up and right toward the
-goal, forming an upright V around the current expression. Pan to see the rest of the workspace. A quick swipe coasts to
+Playback opens with the starting expression already in place at the upper left
+of the visible workspace. Completed rewrite cards lead diagonally up and left
+toward the original expression. Upcoming cards lead diagonally down and right
+toward the goal. Pan to see the rest of the workspace. A quick swipe coasts to
 a stop. Touch or click the workspace to interrupt it. Choosing a Zoom preset
-returns the working expression to its centered position above the tools at the
-selected scale. This position follows changes in expression and tool size until
-you pan or zoom the workspace manually.
+returns the working expression to the upper left at the selected scale.
 
 Each rewrite card shows the original piece on the left and its replacement on
 the right. Select a matching part and click the first upcoming card or press

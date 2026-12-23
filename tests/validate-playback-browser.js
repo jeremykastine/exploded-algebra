@@ -355,32 +355,27 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert(original.x + original.width < leftmost.x);
             assert(destination.x > rightmost.x + rightmost.width);
             if (await usedCards.count()) {
-                assert(original.y + original.height < leftmost.y);
+                assert(original.y > leftmost.y + leftmost.height);
                 const latest = await usedCards.last().boundingBox();
                 assert(latest.x + latest.width < current.x);
-                assert(latest.y + latest.height < current.y);
+                close(latest.y, current.y);
             } else {
-                assert(original.y + original.height < current.y);
+                close(original.y, current.y);
             }
             if (await nextCard.count()) {
-                assert(destination.y + destination.height < rightmost.y);
+                assert(destination.y > rightmost.y + rightmost.height);
                 const next = await nextCard.boundingBox();
                 assert(next.x > current.x + current.width);
-                assert(next.y + next.height < current.y);
+                close(next.y, current.y);
             } else {
-                assert(destination.y + destination.height < current.y);
+                close(destination.y, current.y);
             }
-            await assertDiagonalOrder(usedCards);
-            await assertDiagonalOrder(remainingCards, true);
+            await assertDiagonalOrder(usedCards, true);
+            await assertDiagonalOrder(remainingCards);
         };
         await assertPlaybackLayout();
-        const assertDefaultPosition = async () => {
-            const current = await currentOutline.boundingBox();
-            const tools = await page.locator('#bottomControlsPanel').boundingBox();
-            close(current.x + current.width / 2, page.viewportSize().width / 2);
-            close(current.y + current.height, tools.y - 20);
-        };
-        await assertDefaultPosition();
+        close(exploded.x, 10);
+        close(exploded.y, 10);
 
         const drag = async (x, y, dx, dy) => {
             await page.mouse.move(x, y);
@@ -405,7 +400,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(await page.evaluate(() => testEA.getZoom()), percentage / 100);
             const current = await currentOutline.boundingBox();
             close(current.width, exploded.width * percentage / 100);
-            await assertDefaultPosition();
+            close(current.x, exploded.x);
+            close(current.y, exploded.y);
         }
 
         close((await currentOutline.boundingBox()).x, exploded.x);
@@ -665,7 +661,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             r: [['((2)+(3))', '(5)'], ['((4)+(5))', '(9)'], ['((5)+(9))', '(14)']], g: '(14)' };
         await open(ordered);
         assert.deepEqual(await cardIndices(remainingCards), [0, 1, 2]);
-        await assertDiagonalOrder(remainingCards, true);
+        await assertDiagonalOrder(remainingCards);
         const cardStrokes = await remainingCards.locator('.workspace-rewrite-card-face')
             .evaluateAll(faces => faces.map(face => getComputedStyle(face).stroke));
         assert.deepEqual(cardStrokes, Array(6).fill('rgb(125, 131, 137)'), 'Each rewrite has two outlined boxes');
@@ -681,7 +677,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(remainingCards), [1, 2]);
         assert.equal(await nextCard.getAttribute('data-rewrite-index'), '1');
         await assertPlaybackLayout();
-        await assertDiagonalOrder(remainingCards, true);
+        await assertDiagonalOrder(remainingCards);
         const beforeHistoryPan = await usedCards.first().boundingBox();
         await drag(550, 400, 120, 100);
         assert((await usedCards.first().boundingBox()).x > beforeHistoryPan.x, 'Panning reaches completed rewrites to the left');
@@ -708,7 +704,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await cardIndices(usedCards), [0, 1, 2]);
         assert.equal(await remainingCards.count(), 0);
         await assertPlaybackLayout();
-        await assertDiagonalOrder(usedCards);
+        await assertDiagonalOrder(usedCards, true);
         await page.evaluate(() => testEA.restart());
         assert.equal(await matchingStage.isVisible(), true);
         assert.equal(await matchingCards.count(), 6);
@@ -1001,12 +997,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await open({ s: '((0)+(1)+(x))', r: catalog, g: '((0)+(1)+(x))' });
         assert.deepEqual(await cardIndices(), catalog.map((_, index) => index));
         await assertPlaybackLayout();
-        await assertDiagonalOrder(remainingCards, true);
+        await assertDiagonalOrder(remainingCards);
         let lastCard = await cards.last().boundingBox();
-        assert(lastCard.y < 0);
-        for (let dragCount = 0; (lastCard.y < 10 || lastCard.x + lastCard.width > 390) && dragCount < 12; dragCount++) {
+        assert(lastCard.y > 844);
+        for (let dragCount = 0; (lastCard.y + lastCard.height > 600 || lastCard.x + lastCard.width > 390) && dragCount < 12; dragCount++) {
             await drag(180, 590, -Math.min(140, Math.max(0, lastCard.x + lastCard.width - 375)),
-                Math.min(450, Math.max(0, 10 - lastCard.y)));
+                -Math.min(450, Math.max(0, lastCard.y + lastCard.height - 590)));
             lastCard = await cards.last().boundingBox();
         }
         assert(lastCard.x >= 0 && lastCard.x + lastCard.width <= 390);
