@@ -2199,6 +2199,7 @@ Promise.resolve().then(() => {
             bottomControlsPanel.style.width = `${width}px`;
             document.body.style.setProperty("--palette-top", `${top}px`);
             applyResponsiveMainButtonSize();
+            if (!workspaceViewManuallyPanned) resetWorkspacePanToDefault();
             if (workspaceUtilityMenuToggle?.getAttribute("aria-expanded") === "true") {
                 positionWorkspaceUtilityMenu();
             }
@@ -4986,8 +4987,6 @@ ctx.font = SETTINGS.textFont;
         let workspacePanY = 0;
         let workspaceDisplayBounds = null;
         let workspaceSceneBounds = null;
-        let workspaceHomeLeft = null;
-        let workspaceHomeTop = null;
         let workspaceRewriteLists = null;
         let workspaceRewriteFlight = null;
         let workspaceViewManuallyPanned = false;
@@ -5097,14 +5096,17 @@ ctx.font = SETTINGS.textFont;
             if (!expressionRoot || !svgContainer) {
                 return { x: 0, y: 0 };
             }
-            const contentBounds = getWorkspaceContentBounds();
+            const current = workspaceRewriteLists?.bounds ?? getExpressionBounds();
+            const outline = workspaceRewriteLists || SETTINGS.expressionOutline === false ? 0
+                : Number.isFinite(SETTINGS.expressionOutlinePadding) ? SETTINGS.expressionOutlinePadding : getSelectionMargin();
             const containerBounds = svgContainer.getBoundingClientRect();
             const viewportBounds = getFloatingPaletteViewportBounds();
-            const viewLeft = workspaceHomeLeft ?? contentBounds.left;
-            const viewTop = workspaceHomeTop ?? contentBounds.top;
+            const toolsTop = bottomControlsPanel?.getBoundingClientRect().top ?? viewportBounds.bottom;
+            const centerX = (viewportBounds.left + viewportBounds.right) / 2;
+            const bottom = toolsTop - REWRITE_EXPRESSION_GAP;
             return clampWorkspacePan(
-                viewportBounds.left - containerBounds.left - viewLeft * workspaceZoom,
-                viewportBounds.top - containerBounds.top - viewTop * workspaceZoom
+                centerX - containerBounds.left - (current.left + current.right) / 2 * workspaceZoom,
+                bottom - containerBounds.top - (current.bottom + outline) * workspaceZoom
             );
         }
 
@@ -6602,30 +6604,30 @@ ctx.font = SETTINGS.textFont;
                 const latest = cards[step - 1];
                 return {
                     x: bounds.left - gap - latest.width + card.offsetX - latest.offsetX,
-                    y: bounds.top + latest.offsetY + latest.height - card.offsetY - card.height
+                    y: bounds.top - gap - latest.height + card.offsetY - latest.offsetY
                 };
             }
             return {
                 x: bounds.right + gap + card.offsetX - cards[step].offsetX,
-                y: bounds.top + card.offsetY - cards[step].offsetY
+                y: bounds.top - gap - card.offsetY + cards[step].offsetY - card.height
             };
         }
 
-        function getWorkspaceEndpointPositions({ cards, bounds, original }, step) {
+        function getWorkspaceEndpointPositions({ cards, bounds, original, destination: goal }, step) {
             const gap = REWRITE_EXPRESSION_GAP;
-            const origin = { x: bounds.left - gap - original.width, y: bounds.top };
-            const destination = { x: bounds.right + gap, y: bounds.top };
+            const origin = { x: bounds.left - gap - original.width, y: bounds.top - gap - original.height };
+            const destination = { x: bounds.right + gap, y: bounds.top - gap - goal.height };
             if (step > 0) {
                 const first = positionWorkspaceRewriteCard(cards[0], 0, cards, step, bounds);
                 origin.x = first.x - gap - original.width;
-                origin.y = first.y + cards[0].height + gap;
+                origin.y = first.y - gap - original.height;
             }
             if (step < cards.length) {
                 const lastIndex = cards.length - 1;
                 const last = cards[lastIndex];
                 const position = positionWorkspaceRewriteCard(last, lastIndex, cards, step, bounds);
                 destination.x = position.x + last.width + gap;
-                destination.y = position.y + last.height + gap;
+                destination.y = position.y - gap - goal.height;
             }
             return { origin, destination };
         }
@@ -6645,14 +6647,14 @@ ctx.font = SETTINGS.textFont;
                 if (flight.index === numericalRewriteIndex) {
                     const progress = flight.archiveProgress;
                     usedX = -(card.width + REWRITE_LIST_GAP) * progress;
-                    usedY = (card.height + REWRITE_LIST_GAP) * progress;
+                    usedY = -(card.height + REWRITE_LIST_GAP) * progress;
                     const { origin } = getWorkspaceEndpointPositions(workspaceRewriteLists, numericalRewriteIndex + 1);
                     originX += (origin.x - originX) * progress;
                     originY += (origin.y - originY) * progress;
                 } else {
                     const progress = 1 - flight.upcomingProgress;
                     upcomingX = (flight.previousBounds.right + card.width + REWRITE_LIST_GAP - bounds.right) * progress;
-                    upcomingY = (flight.previousBounds.top + card.height + REWRITE_LIST_GAP - bounds.top) * progress;
+                    upcomingY = (flight.previousBounds.top - card.height - REWRITE_LIST_GAP - bounds.top) * progress;
                     destinationX += (flight.previousDestination.x - destinationX) * progress;
                     destinationY += (flight.previousDestination.y - destinationY) * progress;
                 }
@@ -6670,8 +6672,6 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.toggleAttribute("data-playback-layout", !!playback);
             if (!playback) {
                 workspaceRewriteLists = null;
-                workspaceHomeLeft = null;
-                workspaceHomeTop = null;
                 workspaceSvg.setAttribute("role", "img");
                 workspaceSvg.setAttribute("aria-label", `Current expression: ${currentText}`);
                 return currentBounds;
@@ -6685,8 +6685,6 @@ ctx.font = SETTINGS.textFont;
                 right: Math.max(currentBounds.right + outline, left + currentLabel.width),
                 bottom: currentBounds.bottom + outline
             };
-            workspaceHomeLeft = bounds.left;
-            workspaceHomeTop = bounds.top;
             lists.bounds = bounds;
             const endpoints = getWorkspaceEndpointPositions(lists, numericalRewriteIndex);
             lists.endpoints = endpoints;
@@ -6724,7 +6722,7 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
             return {
-                left: endpoints.origin.x, top: bounds.top,
+                left: endpoints.origin.x, top: Math.min(bounds.top, endpoints.origin.y, endpoints.destination.y),
                 right: endpoints.destination.x + destination.width,
                 bottom: Math.max(bounds.bottom, endpoints.origin.y + original.height, endpoints.destination.y + destination.height)
             };
@@ -6890,8 +6888,6 @@ ctx.font = SETTINGS.textFont;
             if (!expressionRoot) {
                 workspaceDisplayBounds = null;
                 workspaceSceneBounds = null;
-                workspaceHomeLeft = null;
-                workspaceHomeTop = null;
                 workspaceRewriteLists = null;
                 workspaceSvg.replaceChildren();
                 return;
@@ -6981,7 +6977,7 @@ ctx.font = SETTINGS.textFont;
             }
             drawDemoSelectionPrompt();
             drawWorkspaceRewriteFlight();
-            if (!workspaceViewManuallyPanned && builder) {
+            if (!workspaceViewManuallyPanned) {
                 resetWorkspacePanToDefault();
             }
 
