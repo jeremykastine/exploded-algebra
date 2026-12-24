@@ -4605,6 +4605,11 @@ Promise.resolve().then(() => {
         function positionWorkspaceUtilityMenu() {
             const button = workspaceUtilityMenuToggle.getBoundingClientRect();
             const bounds = getFloatingPaletteViewportBounds();
+            workspaceUtilityMenuItems.style.maxWidth = `${bounds.right - bounds.left}px`;
+            workspaceUtilityMenuItems.style.right = "0px";
+            const menu = workspaceUtilityMenuItems.getBoundingClientRect();
+            const left = Math.max(bounds.left, Math.min(menu.left, bounds.right - menu.width));
+            workspaceUtilityMenuItems.style.right = `${menu.left - left}px`;
             const gap = 8;
             const above = button.top - bounds.top - gap;
             const below = bounds.bottom - button.bottom - gap;

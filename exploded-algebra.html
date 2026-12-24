@@ -4244,8 +4244,10 @@
             bottom: calc(100% + 8px);
             right: 0;
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            box-sizing: border-box;
             width: max-content;
-            min-width: 11rem;
+            min-width: min(11rem, calc(100dvw - 1.3rem));
             overflow: auto;
             border: 1px solid rgba(45, 55, 70, 0.5);
             border-radius: 0.45rem;
@@ -4274,6 +4276,14 @@
         .workspace-utility-menu-items button:not(:disabled):hover,
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
+        .workspace-utility-menu-items:has(.workspace-zoom-menu-options:not([hidden])) {
+            min-width: min(7rem, calc(100dvw - 1.3rem));
+        }
+        .workspace-zoom-menu-options {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            min-width: 0;
+        }
         .workspace-zoom-menu-options:not([hidden]) ~ button { display: none; }
         .workspace-toolbar .workspace-zoom-menu-options button { padding-left: 1.7rem; }
         #workspaceZoomMenuToggle::after {
@@ -4372,7 +4382,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-23T17:23:05-05:00">12/23/26, 5:23 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-24T11:14:03-05:00">12/24/26, 11:14 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4486,7 +4496,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261222-open-as-exercise"></script>
+    <script src="exploded-algebra-tool.js?v=20261224-zoom-menu"></script>
 
 </body>
 </html>
