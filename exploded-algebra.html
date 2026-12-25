@@ -3973,7 +3973,7 @@
             border-radius: 8px;
         }
         .rewrite-matching-viewport {
-            margin-top: max(64px, calc(env(safe-area-inset-top) + 54px));
+            margin-top: max(calc(64px * var(--workspace-menu-scale, 1)), calc(env(safe-area-inset-top) + 54px * var(--workspace-menu-scale, 1)));
             position: relative;
             overflow: clip;
             touch-action: none;
@@ -4242,34 +4242,34 @@
         }
         .workspace-utility-menu-items {
             position: absolute;
-            bottom: calc(100% + 8px);
+            bottom: calc(100% + 8px * var(--workspace-menu-scale, 1));
             right: 0;
             display: grid;
             grid-template-columns: minmax(0, 1fr);
             box-sizing: border-box;
             width: max-content;
-            min-width: min(11rem, calc(100dvw - 1.3rem));
+            min-width: min(calc(11rem * var(--workspace-menu-scale, 1)), var(--workspace-menu-max-width, calc(100dvw - 1.3rem)));
             overflow: auto;
             border: 1px solid rgba(45, 55, 70, 0.5);
-            border-radius: 0.45rem;
+            border-radius: calc(0.45rem * var(--workspace-menu-scale, 1));
             background: rgba(255, 255, 255, 0.98);
             box-shadow: 0 0.3rem 1rem rgba(25, 35, 50, 0.22);
         }
         .workspace-utility-menu-items.opens-down {
             bottom: auto;
-            top: calc(100% + 8px);
+            top: calc(100% + 8px * var(--workspace-menu-scale, 1));
         }
         .workspace-utility-menu-items.hidden,
         .workspace-utility-menu-items [hidden] { display: none; }
         .workspace-toolbar .workspace-utility-menu-items button {
             height: auto;
-            min-height: 2.75rem;
-            padding: 0.6rem 0.85rem;
+            min-height: calc(2.75rem * var(--workspace-menu-scale, 1));
+            padding: calc(0.6rem * var(--workspace-menu-scale, 1)) calc(0.85rem * var(--workspace-menu-scale, 1));
             border: 0;
             border-bottom: 1px solid #d5d9de;
             background: transparent;
             color: #202020;
-            font: 700 0.95rem/1.2 Verdana, Arial, Helvetica, sans-serif;
+            font: 700 calc(0.95rem * var(--workspace-menu-scale, 1))/1.2 Verdana, Arial, Helvetica, sans-serif;
             text-align: left;
             cursor: pointer;
         }
@@ -4278,7 +4278,7 @@
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
         .workspace-utility-menu-items:has(.workspace-zoom-menu-options:not([hidden])) {
-            min-width: min(7rem, calc(100dvw - 1.3rem));
+            min-width: min(calc(7rem * var(--workspace-menu-scale, 1)), var(--workspace-menu-max-width, calc(100dvw - 1.3rem)));
         }
         .workspace-zoom-menu-options {
             display: grid;
@@ -4286,7 +4286,7 @@
             min-width: 0;
         }
         .workspace-zoom-menu-options:not([hidden]) ~ button { display: none; }
-        .workspace-toolbar .workspace-zoom-menu-options button { padding-left: 1.7rem; }
+        .workspace-toolbar .workspace-zoom-menu-options button { padding-left: calc(1.7rem * var(--workspace-menu-scale, 1)); }
         #workspaceZoomMenuToggle::after {
             content: "▸";
             float: right;
@@ -4304,7 +4304,8 @@
         }
         .matching-playback-menu { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
         .matching-playback-menu summary {
-            display: grid; place-items: center; list-style: none; width: 44px; height: 44px;
+            display: grid; place-items: center; list-style: none; width: calc(44px * var(--workspace-menu-scale, 1)); height: calc(44px * var(--workspace-menu-scale, 1));
+            font-size: calc(1rem * var(--workspace-menu-scale, 1));
             border: 1px solid #77746c; border-radius: 6px; background: #fff; cursor: pointer;
         }
         .matching-playback-menu summary::-webkit-details-marker { display: none; }
@@ -4313,7 +4314,7 @@
             max-width: calc(100dvw - 20px); background: #fff; border: 1px solid #77746c;
             border-radius: 6px; box-shadow: 0 4px 12px #0003;
         }
-        .matching-playback-menu button { font: inherit; padding: 0.75rem; border: 0; background: transparent; cursor: pointer; }
+        .matching-playback-menu button { font: inherit; font-size: calc(1rem * var(--workspace-menu-scale, 1)); padding: calc(0.75rem * var(--workspace-menu-scale, 1)); border: 0; background: transparent; cursor: pointer; }
         .workspace-dialog select { max-width: 100%; font: inherit; padding: 0.4rem; }
         .rewrite-matching-card.demo-target-button {
             background: #fff3bf;
@@ -4402,7 +4403,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T12:51:33-05:00">12/25/26, 12:51 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T13:09:01-05:00">12/25/26, 1:09 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4532,13 +4533,13 @@
         </form>
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
-    <script src="exploded-algebra-renderer.js?v=20261220-symbol-cutouts"></script>
+    <script src="exploded-algebra-renderer.js?v=20261225-rewrite-gradient"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
     <script src="exercise-session.js?v=20261225-six-playback-modes"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261225-six-playback-modes"></script>
+    <script src="exploded-algebra-tool.js?v=20261225-box-menu-sizing"></script>
 
 </body>
 </html>

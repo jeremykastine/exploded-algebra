@@ -1394,7 +1394,10 @@ Promise.resolve().then(() => {
             panel.style.setProperty("--main-key-size", `${effectiveSize}px`);
             panel.style.setProperty("--main-icon-size", `${1.7 * contentScale}rem`);
             panel.style.setProperty("--palette-content-scale", contentScale.toFixed(3));
-            return { effectiveSize, contentScale };
+            // Match the menu's original size at the default 23rem / 9-cell toolbar.
+            const menuScale = effectiveSize / (rootFontSize * 23 / 9);
+            panel.style.setProperty("--workspace-menu-scale", menuScale.toFixed(3));
+            return { effectiveSize, contentScale, menuScale };
         }
 
         function applyResponsiveMainButtonSize() {
@@ -1405,6 +1408,7 @@ Promise.resolve().then(() => {
             if (bottomSizing) {
                 appContainer.style.setProperty("--main-key-size", `${bottomSizing.effectiveSize}px`);
                 appContainer.style.setProperty("--main-icon-size", `${1.7 * bottomSizing.contentScale}rem`);
+                document.body.style.setProperty("--workspace-menu-scale", bottomSizing.menuScale.toFixed(3));
             }
         }
 
@@ -4736,11 +4740,13 @@ Promise.resolve().then(() => {
             const button = workspaceUtilityMenuToggle.getBoundingClientRect();
             const bounds = getFloatingPaletteViewportBounds();
             workspaceUtilityMenuItems.style.maxWidth = `${bounds.right - bounds.left}px`;
+            workspaceUtilityMenuItems.style.setProperty("--workspace-menu-max-width", `${bounds.right - bounds.left}px`);
             workspaceUtilityMenuItems.style.right = "0px";
             const menu = workspaceUtilityMenuItems.getBoundingClientRect();
             const left = Math.max(bounds.left, Math.min(menu.left, bounds.right - menu.width));
             workspaceUtilityMenuItems.style.right = `${menu.left - left}px`;
-            const gap = 8;
+            const scale = parseFloat(window.getComputedStyle(workspaceUtilityMenuItems).getPropertyValue("--workspace-menu-scale")) || 1;
+            const gap = 8 * scale;
             const above = button.top - bounds.top - gap;
             const below = bounds.bottom - button.bottom - gap;
             const opensDown = above < workspaceUtilityMenuItems.scrollHeight && below > above;
@@ -6446,10 +6452,10 @@ ctx.font = SETTINGS.textFont;
 
         function createWorkspaceEndpoint(text, name, label, outline, minWidth = 0) {
             const parsed = textToExpression(text);
-            const root = name === "original" ? normalizeExpressionTree(parsed) : parsed;
+            const root = normalizeExpressionTree(parsed);
             measureNodeWithContext(root, ctx, SETTINGS);
             const caption = createWorkspaceExpressionLabel(label);
-            const padding = name === "original" ? outline : 8;
+            const padding = outline;
             const width = Math.max(root.layout.width + 2 * padding, caption.width, minWidth);
             const height = root.layout.height + 2 * padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT;
             placeNodeWithSettings(root, (width - root.layout.width) / 2,
@@ -6462,6 +6468,7 @@ ctx.font = SETTINGS.textFont;
             element.setAttribute("aria-label", `${label}: ${ExplodedAlgebraRenderer.expressionToCompactText(root, true).replace(/\s+/g, " ")}`);
             const face = document.createElementNS(SVG_NS, "rect");
             face.setAttribute("class", "workspace-playback-endpoint-face");
+            face.style.strokeWidth = String(getStructuralStrokeWidth(SETTINGS));
             face.setAttribute("width", width);
             face.setAttribute("height", height);
             element.appendChild(face);
@@ -6588,8 +6595,8 @@ ctx.font = SETTINGS.textFont;
                 after: makeRewriteMatchingCard("after", to)
             })));
             const groups = [];
-            // Shared rows keep every authored pair within three rows.
-            const groupSize = 4;
+            // Shared rows keep every authored pair within six rows.
+            const groupSize = 7;
             for (let i = 0; i < pairs.length; i += groupSize) {
                 const before = pairs.slice(i, i + groupSize);
                 const after = shuffleRewriteMatchingItems(before);
@@ -6780,7 +6787,7 @@ ctx.font = SETTINGS.textFont;
                 });
                 const currentLabel = createWorkspaceExpressionLabel("Current Position");
                 const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline, currentLabel.width);
-                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline);
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline, currentLabel.width);
                 workspaceRewriteLists = { playback, sumGap, productGap, outline, used, remaining, cards,
                     original, destination, currentLabel, startIndex: -1 };
             }

@@ -1233,7 +1233,7 @@ function drawNodeRecursiveToContext(
             node.layout.width + outsidePadding * 2, node.layout.height + outsidePadding * 2);
         drawingContext.globalAlpha = 1;
         drawNodeRecursiveToContext(replacement, drawingContext, {
-            ...settings, expressionStrokeFill: "black", operationBarShading: "black"
+            ...settings, expressionStrokeFill: "black"
         });
         drawingContext.restore();
         return;
