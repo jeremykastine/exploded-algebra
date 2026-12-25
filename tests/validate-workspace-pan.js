@@ -281,7 +281,7 @@ assert.equal(frames.size, 0, "Reduced-motion preferences suppress the glide");
 assert(
     /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?viewLeft \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
         && /scheduleResponsiveLayoutRecalculation\(\)[\s\S]*?workspaceViewManuallyPanned[\s\S]*?resetWorkspacePanToDefault\(\)/.test(playerJs),
-    "Responsive mode changes must keep the working expression anchored at the upper-left"
+    "Responsive mode changes must keep the working expression anchored beside the default toolbar"
 );
 assert(
     /#svgContainer, #expressionWorkspaceSvg\s*\{[^}]*touch-action: none;/.test(playerHtml),
@@ -309,6 +309,7 @@ const boundsScope = vm.createContext({
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
+    getFloatingPaletteLimits: () => ({ defaultWidth: 200 }),
     clampWorkspacePan: (x, y) => ({ x, y })
 });
 for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
@@ -316,7 +317,7 @@ for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
     vm.runInContext(match[0], boundsScope);
 }
 assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds())), { left: 4, top: 4, right: 76, bottom: 96 });
-assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: 6, y: 6 });
+assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: 222, y: 6 });
 boundsScope.SETTINGS.expressionOutline = false;
 assert.equal(boundsScope.getWorkspaceContentBounds().left, 20);
 boundsScope.workspaceSceneBounds = { left: 20, top: 20, right: 850, bottom: 900 };
@@ -327,10 +328,10 @@ assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
 boundsScope.workspaceHomeLeft = 700;
 boundsScope.workspaceHomeTop = 200;
 boundsScope.workspaceSceneBounds.top = -400;
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -474,
     "Playback starts and resets at the working expression");
 assert.equal(boundsScope.getDefaultWorkspacePan().y, -190,
     "Completed cards above the expression do not change the reset position");
 boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -690,
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -474,
     "A narrow workspace also starts at the working expression");

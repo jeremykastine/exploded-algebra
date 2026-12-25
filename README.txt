@@ -45,23 +45,24 @@ recorded tool choices and entries. No matching.
 tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
 shortcuts instead of manually entering each pencil replacement. No matching.
 
-tour-mode-c: Tour-Mode-C. Follow yellow prompts to match the rewrite pairs,
+tour-mode-c: Tour-Mode-C. Follow green prompts to match the rewrite pairs,
 then follow the guided solution using rewrite shortcuts. Matching prompts
 are generated from the pairs, without needing original matching clicks.
 
 During selection, every tour allows arbitrary taps, alternate orders, and
 resets. The complete desired region stays highlighted. Once that occurrence
 matches, the tour advances and gives the next tool the recorded region.
-Selection attempts and selection-only Undo in the author's recording are
-collapsed into that final target. The original JSON history is preserved.
-Recorded rewrite cancellations highlight the Undo control, and unrecorded
-Escape presses cannot leave a tour waiting for a hidden builder.
+Tours omit all actions removed by Undo, including discarded whole rewrites,
+corrected builder entries, and canceled attempts. Tour C matches only the
+surviving rewrites. The original JSON history is preserved. A learner can
+still use Undo to revisit a preceding tour step. Unrecorded Escape presses
+cannot leave a tour waiting for a hidden builder.
 
 A matching stage with no pairs is skipped. Tours need a recorded solution;
 endpoint-only files can still use the three independent modes. Completion
 requires the destination's expression structure. Tours also require the full
 recorded sequence. Guided Undo restores the preceding interaction and its
-yellow prompt. Reset offers the mode chooser again, with the current mode
+green prompt. Reset offers the mode chooser again, with the current mode
 selected. Starting again includes matching if present.
 
 DOWNLOAD, OPENING, AND MODE SWITCHING
@@ -134,8 +135,10 @@ WORKSPACE AND EXPRESSION ENTRY
 Exploded expressions and rewrite cards pan and zoom together. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan. The palette starts at
-the lower right. Drag either bottom corner handle horizontally to resize its
-square cells, or drag the center handle to move the palette left or right.
+the screen's lower left, immediately left of the working expression, with a
+responsive width that leaves room for the diagonal rewrite cards. Drag either
+side handle horizontally to resize its square cells, or drag the top center
+grip to move it. Manual size and position choices are saved across reloads.
 The bottom row holds the distributive rules and the Manual Rewrite pencil.
 The menu sits above Undo in the right column. Before selection, the
 contextual actions remain visible but inactive.

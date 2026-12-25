@@ -34,7 +34,7 @@ const tool = { type: 'tool', tool: 'commuteTerms' };
 assert.deepEqual(session.guidedSteps([a,b,tool]), [b,tool], 'A selection activity targets the final region');
 assert.deepEqual(session.guidedSteps([b,{type:'clear'},a,tool]), [a,tool], 'Recorded failed attempts are skipped');
 assert.deepEqual(session.guidedSteps([a,b,{type:'undo'},tool]), [a,tool], 'Selection-only Undo is folded into the target');
-assert.deepEqual(session.guidedSteps([a,tool,{type:'undo'}]), [a,tool,{type:'undo'}], 'Mathematical Undo remains in the tour');
+assert.deepEqual(session.guidedSteps([a,tool,{type:'undo'}]), [a,tool,{type:'undo'}], 'Selection grouping does not interpret mathematical Undo; the player compiles it first');
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync(require.resolve('../conventional-notation'), 'utf8') + '\nthis.notation = ExplodedAlgebraNotation;', context);
 const val = value => ({ type: 'value', value: String(value), args: [] });

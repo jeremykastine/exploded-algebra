@@ -6,7 +6,7 @@ const ExplodedAlgebraSession = (() => {
         'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Match the supplied rewrites, then decide where and when to use them.', matching: true },
         'tour-mode-a': { label: 'Tour-Mode-A', description: 'Follow the recorded tools and entries. Select each highlighted region in your own way.', guided: true },
         'tour-mode-b': { label: 'Tour-Mode-B', description: 'Follow a guided solution with supplied rewrite shortcuts.', guided: true, shortcuts: true },
-        'tour-mode-c': { label: 'Tour-Mode-C', description: 'Follow yellow matching prompts, then a guided solution with rewrite shortcuts.', guided: true, shortcuts: true, matching: true }
+        'tour-mode-c': { label: 'Tour-Mode-C', description: 'Follow green matching prompts, then a guided solution with rewrite shortcuts.', guided: true, shortcuts: true, matching: true }
     });
     const types = new Set(['select', 'clear', 'tool', 'action', 'builder', 'commuteChoice', 'undo']);
     function validate(input) {
@@ -56,6 +56,7 @@ const ExplodedAlgebraSession = (() => {
         return '';
     }
     function guidedSteps(steps) {
+        // The player resolves mathematical and builder Undo before grouping selections.
         const result = [];
         let target = null;
         let attempts = [];

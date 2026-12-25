@@ -24,6 +24,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
             getOrder: () => getCurrentLevel()?.playbackData?.r,
+            steps: () => getCurrentDemoSteps(),
+            home: () => {
+                const point=workspaceSvg.createSVGPoint(); point.x=workspaceHomeLeft; point.y=workspaceHomeTop;
+                const client=point.matrixTransform(workspaceSvg.getScreenCTM()); return {x:client.x,y:client.y};
+            },
             busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
             commute: recordCommutePermutationChoice, restart: resetCurrentRun
         };
@@ -60,6 +65,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 if (!await page.evaluate(() => !!testSession.match())) break;
                 if (guided) {
                     assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
+                    assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').evaluate(button=>getComputedStyle(button).borderColor),'rgb(25, 128, 56)');
                     await page.locator('#rewriteMatchingCards .demo-target-button').click();
                     assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
                     await page.locator('#rewriteMatchingCards .demo-target-button').click();
@@ -73,6 +79,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             for (let i = 0; i < 300 && !(await state()).complete; i++) {
                 const before = await state();
                 assert(before.next, `Guided replay stalled: ${JSON.stringify(before)}`);
+                assert.notEqual(before.next.type,'undo','Tours do not teach recorded Undo');
+                assert(!(before.next.type==='builder' && ['undo','undoBackspace','cancel'].includes(before.next.action)),
+                    'Tours omit corrected entries and canceled attempts');
                 if (before.next.type === 'builder' && before.next.action === 'undo') {
                     assert(await page.locator('[data-workspace-action="undoExpression"]').evaluate(button => button.classList.contains('demo-target-button')),
                         'Recorded builder corrections highlight Undo');
@@ -93,8 +102,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 await settle();
                 const before=await state();
                 assert(before.next, `No next tour step: ${JSON.stringify(before)}`);
+                assert.notEqual(before.next.type,'undo');
+                assert(!(before.next.type==='builder' && ['undo','undoBackspace','cancel'].includes(before.next.action)));
                 if (before.next.type==='select') {
                     assert.equal(await page.locator('[data-guided-selection-outline]').count(),1,'The desired region stays visible');
+                    assert.equal(await page.locator('[data-guided-selection-outline]').getAttribute('stroke'),'#198038');
                     await page.evaluate(()=>testSession.replay());
                 } else if (before.next.type==='commuteChoice') {
                     const box=await page.locator('[data-guided-selection-outline]').boundingBox();
@@ -103,6 +115,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 } else {
                     const buttons=page.locator('button.demo-target-button:visible');
                     assert.equal(await buttons.count(),1,`No unique usable next action: ${JSON.stringify(before)}`);
+                    assert.equal(await buttons.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(222, 247, 229)','The next action is green');
                     await buttons.click();
                 }
                 await settle();
@@ -114,6 +127,37 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
         assert.equal((await state()).policy, "constant");
+        // Fresh defaults reserve a responsive column to the left of the working expression.
+        for(const viewport of [{width:360,height:800},{width:844,height:390},{width:1100,height:800},{width:1920,height:1080}]) {
+            await page.setViewportSize(viewport);
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            const toolbar=await page.locator('#bottomControlsPanel').boundingBox();
+            const home=await page.evaluate(()=>testSession.home());
+            assert(Math.abs(toolbar.y+toolbar.height-viewport.height)<1,'The toolbar starts at the screen bottom');
+            assert(toolbar.x>=0 && toolbar.x<20,'The default toolbar is on the left');
+            assert(home.x-toolbar.x-toolbar.width>=8 && home.x-toolbar.x-toolbar.width<=24,`The expression starts immediately to the toolbar’s right: ${JSON.stringify({viewport,toolbar,home})}`);
+            assert(home.x<viewport.width-40,'The working expression remains reachable on a narrow screen');
+            assert(toolbar.width<=368 && toolbar.width<viewport.width*0.6,'Toolbar size adapts to the available screen');
+        }
+        // Dragging and resizing remain user-controlled, and persist across a reload.
+        await page.setViewportSize({width:1100,height:800});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const initialToolbar=await page.locator('#bottomControlsPanel').boundingBox();
+        const grip=await page.locator('[data-palette-handle="move"]').boundingBox();
+        await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
+        await page.mouse.down(); await page.mouse.move(grip.x+grip.width/2+90,grip.y+grip.height/2-100,{steps:4}); await page.mouse.up();
+        const movedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
+        assert(Math.abs(movedToolbar.x-initialToolbar.x-90)<1);
+        assert(Math.abs(movedToolbar.y-initialToolbar.y+100)<1);
+        await page.locator('[data-palette-handle="resize-right"]').focus(); await page.keyboard.press('ArrowRight');
+        const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
+        assert(resizedToolbar.width>movedToolbar.width);
+        await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
+        const savedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
+        assert(Math.abs(savedToolbar.x-resizedToolbar.x)<1 && Math.abs(savedToolbar.y-resizedToolbar.y)<1);
+        assert(Math.abs(savedToolbar.width-resizedToolbar.width)<1);
+        await page.evaluate(()=>localStorage.removeItem('explodedAlgebraFixedPaletteV3'));
+        await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
         await page.locator('[data-builder-action="digit"][data-value="2"]').click();
         await page.locator('[data-builder-action="pendingOperation"][data-value="sum"]').click();
@@ -282,7 +326,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await launch('figure-it-out-yourself-mode'); await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
         await build('digit', '0'); assert(await build('submit'));
         assert((await state()).complete, 'Variable expressions equal to zero may be rewritten');
-        // Chronological Undo, clearing, and builder corrections survive download and exact replay.
+        // The JSON retains Undo and corrections; every tour teaches only the surviving route.
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
         for (const [action, value] of [['digit','1'], ['pendingOperation','sum'], ['digit','2'], ['submit','']]) await build(action, value);
@@ -295,7 +339,46 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         fixture = await page.evaluate(() => testSession.snapshot());
         assert(fixture.solution.some(step => step.type === 'undo'));
         assert(fixture.solution.some(step => step.type === 'clear'));
-        for (const mode of ['tour-mode-a', 'tour-mode-b']) { await launch(mode); await follow(); }
+        const sourceHistory=JSON.stringify(fixture);
+        for (const mode of ['tour-mode-a', 'tour-mode-b', 'tour-mode-c']) {
+            await launch(mode);
+            assert.equal(JSON.stringify(await page.evaluate(()=>testSession.original())),sourceHistory,'The JSON audit history stays intact');
+            const steps=await page.evaluate(()=>testSession.steps());
+            assert(!steps.some(step=>step.type==='undo'||step.type==='builder'&&['undo','undoBackspace','cancel'].includes(step.action)));
+            assert.equal(steps.filter(step=>step.type==='tool'&&step.tool==='numericalRewrite').length,1,'An undone rewrite is omitted entirely');
+            if(mode==='tour-mode-a') {
+                assert.deepEqual(steps.filter(step=>step.type==='builder'&&step.action==='digit').map(step=>step.value),['2','1']);
+            } else {
+                assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),[[fixture.origin,'((2)+(1))']],'Undone pairs do not enter matching or shortcut cards');
+            }
+            if(mode==='tour-mode-c')await completeMatching(true);
+            await followTourUI();
+        }
+        // Repeated Undo crosses mathematical operations and intervening selections.
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(x)',destination:'(x)',building:[],solution:[],rewrites:[]};
+        await launch('cheat-a-little-mode');
+        for(let i=0;i<2;i++) {
+            await select(i===0?[]:[0,0]); await page.locator('#mainActionPanel [data-resolved-tool="insertDoubleInverse"], #mainActionPanel [data-tool="insertDoubleInverse"]').click(); await settle();
+        }
+        for(let i=0;i<3;i++)assert(await page.evaluate(()=>testSession.undo()));
+        await page.locator('#mainActionPanel [data-resolved-tool="insertIdentityAddZeroBottom"], #mainActionPanel [data-tool="insertIdentityAddZeroBottom"]').click(); await settle();
+        fixture=await page.evaluate(()=>testSession.snapshot());
+        assert.equal(fixture.solution.filter(step=>step.type==='undo').length,3);
+        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+            await launch(mode);
+            assert.deepEqual((await page.evaluate(()=>testSession.steps())).filter(step=>step.type==='tool').map(step=>step.tool),['insertIdentityAddZeroBottom']);
+            await followTourUI();
+        }
+        // A fully undone route is already complete, with no pointless selections or prompts.
+        fixture={...fixture,origin:'(x)',destination:'(x)',building:[],solution:[],rewrites:[]};
+        await launch('cheat-a-little-mode'); await select([]);
+        await page.locator('#mainActionPanel [data-resolved-tool="insertDoubleInverse"], #mainActionPanel [data-tool="insertDoubleInverse"]').click(); await settle();
+        assert(await page.evaluate(()=>testSession.undo()));
+        fixture=await page.evaluate(()=>testSession.snapshot());
+        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+            await launch(mode); assert.deepEqual(await page.evaluate(()=>testSession.steps()),[]);
+            assert((await state()).complete); assert.equal(await page.locator('button.demo-target-button:visible').count(),0);
+        }
         // Undoing Enter and rebuilding the origin retains the entire construction prefix.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','6'); await build('submit');

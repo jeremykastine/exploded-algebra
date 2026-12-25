@@ -56,7 +56,7 @@ let region = setup();
 scope.drawDemoSelectionPrompt();
 const outline = painted.at(-1);
 assert.equal(outline.fill, 'none');
-assert.equal(outline.stroke, '#e6b800');
+assert.equal(outline.stroke, '#198038');
 assert.equal(outline['pointer-events'], 'none');
 assert.equal(outline['data-guided-selection-outline'], 'true');
 assert(+outline.height > region.bottom() - region.top(), 'Outline covers the whole desired region');

@@ -60,8 +60,8 @@ assert(
 );
 assert(/\.main-action-panel \{[\s\S]*?overflow: visible;/.test(playerHtml), "The top Commute button must not be clipped by the action-panel boundary");
 assert(
-    /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;[\s\S]*?inset: auto max\(0\.65rem, env\(safe-area-inset-right\)\) 0 auto;[\s\S]*?pointer-events: auto;/.test(playerHtml),
-    "The controls palette must remain fixed and interactive at the lower-right"
+    /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;[\s\S]*?inset: auto auto 0 max\(0\.65rem, env\(safe-area-inset-left\)\);[\s\S]*?pointer-events: auto;/.test(playerHtml),
+    "The controls palette must remain fixed and interactive at the lower-left"
 );
 assert(
     /\.palette-content > \.quadrant-tools,[\s\S]*?\.palette-content > \.main-action-panel,[\s\S]*?align-self: stretch;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml),
@@ -82,7 +82,7 @@ assert(
     "The action and Builder grids must inherit square cells from the palette"
 );
 assert.deepEqual(Array.from(playerHtml.matchAll(/<button[^>]*data-palette-handle="([^"]+)"/g), match => match[1]),
-    ["resize-left", "resize-right"]);
+    ["resize-left", "resize-right", "move"]);
 assert(
     !playerHtml.includes('id="workspaceCurrentNotation"') && !playerHtml.includes(".workspace-conventional-expression"),
     "The workspace must omit the conventional notation boxes"
@@ -337,7 +337,7 @@ assertSquarePalette(viewport);
 paletteRows = 4;
 const shortViewport = { ...viewport, bottom: 170 };
 paletteContext.setFloatingPaletteRect({ width: 490 }, shortViewport, paletteContext.getFloatingPaletteLimits(shortViewport));
-assert.equal(paletteRect().top, shortViewport.top, "The Builder and its resize handles fit in a short viewport");
+assert.equal(paletteRect().top, shortViewport.top + 12, "The Builder and its resize handles fit in a short viewport");
 assertSquarePalette(shortViewport);
 
 console.log("Control layout checks passed.");

@@ -2084,13 +2084,15 @@ Promise.resolve().then(() => {
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
             const gridRatio = (columns + 2) / rows;
-            const heightAvailable = bounds.bottom - bounds.top;
+            const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rootFontSize * 0.75);
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
+            const defaultWidth = Math.min(maximumWidth, rootFontSize * (coarsePointer ? 20 : 23),
+                (bounds.right - bounds.left) * 0.58);
             return {
                 gridRatio,
-                minimumWidth: Math.min(maximumWidth, rootFontSize * 2.5 * columns),
+                minimumWidth: Math.min(defaultWidth, rootFontSize * 2.5 * columns),
                 maximumWidth,
-                defaultWidth: Math.min(maximumWidth, rootFontSize * (coarsePointer ? 20 : 23))
+                defaultWidth
             };
         }
 
@@ -2119,7 +2121,8 @@ Promise.resolve().then(() => {
                 return {
                     widthRem: parsed.widthRem,
                     heightRem: parsed.heightRem,
-                    rightRem: Number.isFinite(parsed.rightRem) ? Math.max(0, parsed.rightRem) : 0
+                    rightRem: Number.isFinite(parsed.rightRem) ? Math.max(0, parsed.rightRem) : 0,
+                    bottomRem: Number.isFinite(parsed.bottomRem) ? Math.max(0, parsed.bottomRem) : 0
                 };
             } catch (error) {
                 return null;
@@ -2203,7 +2206,10 @@ Promise.resolve().then(() => {
             ));
             const requestedLeft = rect.left ?? (rect.right ?? bounds.right) - width;
             const left = Math.max(bounds.left, Math.min(requestedLeft, bounds.right - width));
-            const top = bounds.bottom - width / limits.gridRatio;
+            const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+            const height = width / limits.gridRatio;
+            const top = Math.max(bounds.top + rootFontSize * 0.75, Math.min(
+                rect.top ?? (rect.bottom ?? bounds.bottom) - height, bounds.bottom - height));
             bottomControlsPanel.style.left = `${left}px`;
             bottomControlsPanel.style.top = `${top}px`;
             bottomControlsPanel.style.right = "auto";
@@ -2224,7 +2230,8 @@ Promise.resolve().then(() => {
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
             floatingPalettePreference = {
                 widthRem: rect.width / rootFontSize,
-                rightRem: Math.max(0, getFloatingPaletteViewportBounds().right - rect.right) / rootFontSize
+                rightRem: Math.max(0, getFloatingPaletteViewportBounds().right - rect.right) / rootFontSize,
+                bottomRem: Math.max(0, getFloatingPaletteViewportBounds().bottom - rect.bottom) / rootFontSize
             };
             saveSizePreference(FLOATING_PALETTE_STORAGE_KEY, floatingPalettePreference);
         }
@@ -2244,7 +2251,10 @@ Promise.resolve().then(() => {
                 ? floatingPalettePreference.widthRem * rootFontSize
                 : limits.defaultWidth;
             setFloatingPaletteRect({
-                right: bounds.right - (floatingPalettePreference?.rightRem || 0) * rootFontSize,
+                ...(floatingPalettePreference
+                    ? { right: bounds.right - floatingPalettePreference.rightRem * rootFontSize,
+                        bottom: bounds.bottom - floatingPalettePreference.bottomRem * rootFontSize }
+                    : { left: bounds.left }),
                 width
             }, bounds, limits);
         }
@@ -2392,13 +2402,19 @@ Promise.resolve().then(() => {
             });
         }
 
-        function adjustFloatingPalette(action, offsetX, startRect, bounds) {
+        function adjustFloatingPalette(action, offsetX, startRect, bounds, offsetY = 0) {
             const limits = getFloatingPaletteLimits(bounds);
+            if (action === "move") {
+                setFloatingPaletteRect({ left: startRect.left + offsetX, top: startRect.top + offsetY,
+                    width: startRect.width }, bounds, limits);
+                return;
+            }
             const resizeLeft = action === "resize-left";
             const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
             const requestedWidth = startRect.width + (resizeLeft ? -offsetX : offsetX);
             const width = Math.min(requestedWidth, availableWidth);
-            setFloatingPaletteRect(resizeLeft ? { right: startRect.right, width } : { left: startRect.left, width }, bounds, limits);
+            setFloatingPaletteRect({ ...(resizeLeft ? { right: startRect.right } : { left: startRect.left }),
+                bottom: startRect.bottom, width }, bounds, limits);
         }
 
         function installFloatingPaletteInteractions() {
@@ -2418,6 +2434,7 @@ Promise.resolve().then(() => {
                     floatingPaletteInteraction = {
                         pointerId: event.pointerId,
                         startX: event.clientX,
+                        startY: event.clientY,
                         startRect: bottomControlsPanel.getBoundingClientRect(),
                         bounds: getFloatingPaletteViewportBounds()
                     };
@@ -2429,7 +2446,8 @@ Promise.resolve().then(() => {
                 handle.addEventListener("pointermove", event => {
                     const interaction = floatingPaletteInteraction;
                     if (interaction?.pointerId !== event.pointerId) return;
-                    adjustFloatingPalette(action, event.clientX - interaction.startX, interaction.startRect, interaction.bounds);
+                    adjustFloatingPalette(action, event.clientX - interaction.startX, interaction.startRect, interaction.bounds,
+                        event.clientY - interaction.startY);
                     event.preventDefault();
                 });
 
@@ -2437,11 +2455,12 @@ Promise.resolve().then(() => {
                 handle.addEventListener("pointercancel", finishInteraction);
                 handle.addEventListener("lostpointercapture", finishInteraction);
                 handle.addEventListener("keydown", event => {
-                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+                    if (!offsets[event.key] || (action !== "move" && offsets[event.key][1])) return;
                     const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
                     const step = event.shiftKey ? rootFontSize : rootFontSize * 0.5;
-                    adjustFloatingPalette(action, event.key === "ArrowLeft" ? -step : step,
-                        bottomControlsPanel.getBoundingClientRect(), getFloatingPaletteViewportBounds());
+                    adjustFloatingPalette(action, offsets[event.key][0] * step,
+                        bottomControlsPanel.getBoundingClientRect(), getFloatingPaletteViewportBounds(), offsets[event.key][1] * step);
                     rememberFloatingPalettePreference();
                     event.preventDefault();
                 });
@@ -3558,17 +3577,8 @@ Promise.resolve().then(() => {
                 ExplodedAlgebraSession.modes[exerciseModeSelect.value].description;
         }
 
-        function launchJsonExercise(data, mode) {
-            const unavailable = ExplodedAlgebraSession.availability(data, mode);
-            if (unavailable) throw new Error(unavailable);
-            const config = ExplodedAlgebraSession.modes[mode];
-            loadedExerciseData = clonePlainData(data);
-            exerciseMode = mode;
-            const solution = config.guided ? ExplodedAlgebraSession.guidedSteps(clonePlainData(data.solution)) : clonePlainData(data.solution);
-            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(solution) : solution;
-            const rewrites = mode === "have-some-rewrites-mode" ? data.rewrites : config.shortcuts
-                ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
-            const level = {
+        function makeJsonExerciseLevel(data, demoSteps, rewrites) {
+            return {
                 id: "json-exercise", title: data.title || "Exploded Algebra Exercise", kind: "interactive",
                 startExpression: data.origin, finalExpression: data.destination,
                 playbackData: { s: data.origin, g: data.destination, r: clonePlainData(rewrites) },
@@ -3577,6 +3587,69 @@ Promise.resolve().then(() => {
                 variables: inferVariablesFromExpressionTextForLevel(data.origin),
                 steps: [{ expression: data.destination }]
             };
+        }
+
+        function compileTourSolution(data) {
+            const steps = clonePlainData(data.solution);
+            if (!steps.some(step => step.type === "undo" || step.type === "builder" &&
+                ["undo", "undoBackspace", "cancel"].includes(step.action))) return steps;
+            const wasCompiling = compilingMoves;
+            const wasRestoring = restoringGuidedUndo;
+            compilingMoves = true;
+            restoringGuidedUndo = true;
+            try {
+                // The existing recorder rolls back whole operations, selection
+                // changes and builder entries using their actual Undo snapshots.
+                // Replay silently to obtain that surviving route, not the audit log.
+                exerciseMode = "tour-mode-a";
+                LEVELS.splice(0, LEVELS.length, makeJsonExerciseLevel(data, steps, []));
+                currentLevelIndex = 0;
+                startLoadedLevel(ASSISTANCE_MODES.guided);
+                let toolStart = null;
+                let remaining = steps.length * 2 + 1;
+                while (getCurrentDemoStep()) {
+                    const step = getCurrentDemoStep();
+                    const index = demoStepIndex;
+                    if (step.type === "tool") toolStart = {
+                        actions: solutionRecorder.actions.length,
+                        demo: solutionRecorder.demoSteps.length
+                    };
+                    // Keep each recorded selection's preceding state so a later
+                    // Undo restores the right region, including partial selections.
+                    const succeeded = step.type === "select"
+                        ? selectWorkspaceTarget(findDemoSelectionTarget(step))
+                        : replayGuidedActionForUndo();
+                    if (--remaining < 0 || succeeded === false ||
+                        index === demoStepIndex && !step.legacyExplicitOperation) {
+                        throw new Error(`The recording cannot be replayed at action ${index + 1}.`);
+                    }
+                    if (toolStart && step.type === "builder" && !uiState.expressionBuilder &&
+                        ["undo", "undoBackspace", "cancel"].includes(step.action)) {
+                        // Undo on an empty builder cancels the whole attempt.
+                        solutionRecorder.actions.length = Math.min(solutionRecorder.actions.length, toolStart.actions);
+                        solutionRecorder.demoSteps.length = Math.min(solutionRecorder.demoSteps.length, toolStart.demo);
+                        uiState.selectionRecorded = false;
+                        toolStart = null;
+                    }
+                }
+                return clonePlainData(solutionRecorder.actions);
+            } finally {
+                compilingMoves = wasCompiling;
+                restoringGuidedUndo = wasRestoring;
+            }
+        }
+
+        function launchJsonExercise(data, mode) {
+            const unavailable = ExplodedAlgebraSession.availability(data, mode);
+            if (unavailable) throw new Error(unavailable);
+            const config = ExplodedAlgebraSession.modes[mode];
+            const solution = config.guided ? ExplodedAlgebraSession.guidedSteps(compileTourSolution(data)) : clonePlainData(data.solution);
+            loadedExerciseData = clonePlainData(data);
+            exerciseMode = mode;
+            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(solution) : solution;
+            const rewrites = mode === "have-some-rewrites-mode" ? data.rewrites : config.shortcuts
+                ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
+            const level = makeJsonExerciseLevel(data, demoSteps, rewrites);
             LEVELS.splice(0, LEVELS.length, level);
             currentLevelIndex = 0;
             startLoadedLevel(config.guided ? ASSISTANCE_MODES.guided : ASSISTANCE_MODES.playback);
@@ -4153,7 +4226,7 @@ Promise.resolve().then(() => {
             if (!rect) return;
             const outline = document.createElementNS("http://www.w3.org/2000/svg", "rect");
             for (const [name, value] of Object.entries({ ...rect,
-                fill: "none", stroke: "#e6b800", "stroke-width": 3, rx: 4,
+                fill: "none", stroke: "#198038", "stroke-width": 3, rx: 4,
                 "vector-effect": "non-scaling-stroke", "pointer-events": "none",
                 "aria-hidden": "true", "data-guided-selection-outline": "true" })) {
                 outline.setAttribute(name, String(value));
@@ -5292,7 +5365,8 @@ ctx.font = SETTINGS.textFont;
             const viewLeft = workspaceHomeLeft ?? contentBounds.left;
             const viewTop = workspaceHomeTop ?? contentBounds.top;
             return clampWorkspacePan(
-                viewportBounds.left - containerBounds.left - viewLeft * workspaceZoom,
+                viewportBounds.left + getFloatingPaletteLimits(viewportBounds).defaultWidth + 16
+                    - containerBounds.left - viewLeft * workspaceZoom,
                 viewportBounds.top - containerBounds.top - viewTop * workspaceZoom
             );
         }
@@ -5767,7 +5841,7 @@ ctx.font = SETTINGS.textFont;
                 const targetBox = targetSequence && (targetSequence.layout.builderOperatorBoxes || [])[targetSpec.index];
                 if (targetBox) {
                     ctx.save();
-                    ctx.strokeStyle = "rgb(255, 196, 0)";
+                    ctx.strokeStyle = "#198038";
                     ctx.lineWidth = 4;
                     ctx.strokeRect(targetBox.x - 5, targetBox.y - 5, targetBox.width + 10, targetBox.height + 10);
                     ctx.restore();
