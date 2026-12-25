@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Make an expression longer on purpose",
+  "defaultMode": "tour-mode-a",
+  "origin": "(x)",
+  "destination": "((x)*(1))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(x)",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "insertIdentityMultiplyByOneRight"
+    }
+  ]
+}
