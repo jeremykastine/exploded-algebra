@@ -41,6 +41,7 @@ const scope = {
   refreshDemoBodyClass() {}, refreshExpressionBuilderPreview() { renders++; }, updateExerciseMenu() {}, updateWorkspaceToolbar() {},
   recordSolutionAction() { throw new Error('Undo must not record an action'); }
 };
+Object.assign(scope, { captureGuidedUndoPoint: () => null, rememberGuidedUndoPoint() {}, recordSessionStep() {} });
 vm.createContext(scope);
 for (const name of ['cloneNode', 'cloneExpressionTree', 'cloneBuilderNodeForHistory', 'cloneBuilderMoveCycle',
   'getBuilderUndoSnapshot', 'captureExpressionUndoState', 'captureInitialBuilderUndoState',

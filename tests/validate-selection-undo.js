@@ -26,6 +26,7 @@ const scope = {
     currentLevelIndex: 0, demoStepIndex: 0, demoSelectionClickIndex: 0,
     recordSolutionAction() { throw new Error('Undo must not record an action'); }
 };
+Object.assign(scope, { getCurrentLevel: () => null, recordSessionStep() {}, expressionToFullyParenthesizedText: () => "(test)", cloneSelectedRangeNode: () => ({}) });
 vm.createContext(scope);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 for (const name of ['cloneNode', 'cloneExpressionTree', 'captureExpressionUndoState', 'captureSelectionUndoState',

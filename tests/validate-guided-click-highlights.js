@@ -11,6 +11,8 @@ function extract(name) {
 let advances = 0;
 const painted = [], points = [];
 const scope = {
+  ExplodedAlgebraMoves: require('../moves-codec'), workspaceRewriteFlight: null,
+  recordSessionStep() {}, captureSelectionUndoState: () => null, rememberSelectionChangeForUndo() {},
   window: {}, demoSelectionClickIndex: 0, compilingMoves: false, restoringGuidedUndo: false,
   buildingStartingExpression: false, demoStepIndex: 0,
   clonePlainData: v => JSON.parse(JSON.stringify(v)),
@@ -26,7 +28,7 @@ const scope = {
 vm.createContext(scope);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 for (const name of [
-  'findMatchingCloseParen', 'isWrappedBySingleOuterPair', 'splitTopLevelByOperator', 'findTopLevelOperatorIndex',
+  'expressionToFullyParenthesizedText', 'cloneSelectedRangeNode', 'findMatchingCloseParen', 'isWrappedBySingleOuterPair', 'splitTopLevelByOperator', 'findTopLevelOperatorIndex',
   'parseParenthesizedExpressionStrict', 'makeInverseNode', 'cloneNode', 'sameExpression', 'normalizeCloneForMatching',
   'sameExpressionForMatching', 'normalizeExpressionTree', 'isValueNode', 'isInvNode',
   'getSelectionBufferWidth', 'getSelectionMargin', 'findPathToNode', 'makeSumFromTerms', 'makeProductFromFactors',
@@ -35,7 +37,7 @@ for (const name of [
   'getCoveragePathsForSelectionTarget', 'getCommonPath', 'selectionTargetContainingPaths', 'applySelectionTarget',
   'getSelectionTargetExpandedWith', 'isCoveragePathInsideSelectionTarget', 'isSelectionTargetInside',
   'isDemoSelectionTargetAllowed', 'growSelectionToInclude', 'captureGuidedUndoPoint',
-  'getSelectionRectangleForNodeRange', 'drawYellowDemoSelectionOutline', 'drawDemoSelectionPrompt', 'selectWorkspaceTarget'
+  'getDemoSelectionClickTargets', 'getSelectionRectangleForNodeRange', 'drawYellowDemoSelectionOutline', 'drawDemoSelectionPrompt', 'selectWorkspaceTarget'
 ]) vm.runInContext(extract(name), scope);
 function setup() {
   scope.expressionRoot = scope.normalizeExpressionTree(scope.parseParenthesizedExpressionStrict('((x+y+z)*w)'));
@@ -56,27 +58,22 @@ assert.equal(outline.fill, 'none');
 assert.equal(outline.stroke, '#e6b800');
 assert.equal(outline['pointer-events'], 'none');
 assert.equal(outline['data-guided-selection-outline'], 'true');
-assert(+outline.height > region.bottom() - region.top(), 'Outline covers the full target');
+assert(+outline.height > region.args[2].bottom() - region.args[2].top(), 'Outline covers the next recorded click target');
 assert.equal(scope.selectWorkspaceTarget(leaf(scope.expressionRoot.args[1])), false, 'Outside taps are ignored');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true, 'First tap can differ from the recording');
-assert.equal(advances, 0, 'A partial selection does not advance');
-scope.drawDemoSelectionPrompt();
-assert.deepEqual(painted.at(-1), outline, 'The full outline remains during partial selection');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[1])), true, 'Extra interior taps are accepted');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), false, 'A different first click is rejected');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true, 'The original first click is required');
 assert.equal(advances, 0);
-assert.equal(scope.selectWorkspaceTarget({ node: scope.expressionRoot, firstPart: 0, lastPart: 1 }), false,
-  'An operation spanning outside the target is ignored');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true);
+scope.drawDemoSelectionPrompt();
+assert.notDeepEqual(painted.at(-1), outline, 'The yellow outline moves to the next recorded click');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[1])), false, 'Unrecorded intermediate clicks are ignored');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true);
 assert.equal(advances, 1);
-assert.deepEqual(JSON.parse(JSON.stringify(points.at(-1).selectionClicks)).map(c => c.path), [[0, 0], [0, 1]],
-  'Undo stores the learner route, including extra taps');
+assert.deepEqual(JSON.parse(JSON.stringify(points.at(-1).selectionClicks)).map(c => c.path), [[0, 2]],
+  'Undo stores the exact prefix of original selections');
 region = setup();
-assert.equal(scope.selectWorkspaceTarget({ node: region, firstPart: 1, lastPart: 2 }), true,
-  'A different operation within the target is accepted');
+assert.equal(scope.selectWorkspaceTarget({ node: region, firstPart: 1, lastPart: 2 }), false,
+  'An equivalent region selected through a different operation is rejected');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true);
 assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true);
 assert.equal(advances, 2);
-region = setup();
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true);
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true);
-assert.equal(advances, 3, 'Original recordings still work');
-console.log('Guided selection outlines accept alternate tap orders and operation taps, reject outside ranges, and retain learner taps for Undo.');
+console.log('Guided yellow outlines follow each original click, reject different routes, and retain the exact prefix for Undo.');

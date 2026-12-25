@@ -75,6 +75,7 @@ const context = {
     renderToolArea() {},
     refreshExpressionBuilderPreview() {}
 };
+Object.assign(context, { recordSessionStep() {} });
 vm.createContext(context);
 vm.runInContext(`${functionNames.map(extractFunction).join("\n\n")}
 this.api = { ${functionNames.join(", ")} };`, context);

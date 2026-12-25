@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-tool.js'), 'utf8');
 const scope = vm.createContext({ window: {}, buildingStartingExpression: false, numericalRewriteIndex: 0,
-  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true });
+  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true, exerciseMode: 'given', isDemoModeActive: () => false, chooseAvailableRewrite() {} });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'conventional-notation.js'), 'utf8'), scope);
 function load(name) {
@@ -27,9 +27,9 @@ const level = scope.makeMinimalPlaybackLevel(data);
 scope.getCurrentLevel = () => level;
 scope.prescribedGuide = scope.makePrescribedNumericalGuide(level);
 scope.expressionRoot = scope.textToExpression(data.g);
-assert.equal(scope.isMinimalPlaybackComplete(), false, 'Goal alone cannot skip required numerical steps');
+assert.equal(scope.isMinimalPlaybackComplete(), true, 'Unguided completion needs the destination, independently of the route');
 scope.numericalRewriteIndex = 1;
-assert.equal(scope.isMinimalPlaybackComplete(), false);
+assert.equal(scope.isMinimalPlaybackComplete(), true);
 scope.numericalRewriteIndex = 2;
 assert.equal(scope.isMinimalPlaybackComplete(), true);
 scope.expressionRoot = scope.textToExpression('((6)+(6))');

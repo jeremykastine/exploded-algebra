@@ -37,7 +37,7 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
-for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Playback…", "Open as an Exercise"]) {
+for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Open JSON Exercise…", "Download JSON"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
 assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomPreset" data-zoom="([^"]+)" role="menuitem">(\d+)%/g),
@@ -45,7 +45,7 @@ assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomP
 assert(!/data-workspace-action="(?:zoomIn|zoomOut|resetZoom)"/.test(playerHtml));
 assert(!playerHtml.includes('id="restartProblemDialog"') && !playerHtml.includes('id="settingsPanel"'));
 assert(!playerHtml.includes('id="exerciseCompletionPanel"') && !playerHtml.includes('id="modeChoiceBackdrop"'));
-assert(playerJs.includes('startLoadedLevel(ASSISTANCE_MODES.playback);'));
+assert(playerJs.includes('startLoadedLevel(config.guided ? ASSISTANCE_MODES.guided : ASSISTANCE_MODES.playback);'));
 assert(
     !playerHtml.includes('id="preSelectionControlsPanel"') && playerHtml.includes('id="bottomControlsPanel"') &&
         playerHtml.includes('class="palette-content"') &&
@@ -198,8 +198,8 @@ assert(playerJs.includes('selection.node.type === "prod"') && playerJs.includes(
 assert(!playerJs.includes("getNumericalRewriteProfile") &&
     !playerJs.includes("getNumericalRestrictionsTreeHtml"), "The player must omit the former permission matrix");
 assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
-    playerJs.includes("prescribedGuide?.rewrites[numericalRewriteIndex]"),
-    "Manual Rewrite must follow the next recorded rewrite in playback");
+    playerJs.includes('exerciseMode === "given"') && playerJs.includes("getMatchingPlaybackRewrite"),
+    "Manual Rewrite must use the supplied rewrite policy");
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));

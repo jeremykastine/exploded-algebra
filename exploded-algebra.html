@@ -4301,6 +4301,13 @@
             background: #fff;
             font: 1rem/1.4 Verdana, Arial, Helvetica, sans-serif;
         }
+        .workspace-dialog select { max-width: 100%; font: inherit; padding: 0.4rem; }
+        .rewrite-matching-card.demo-target-button {
+            background: #fff3bf;
+            border-color: #e6b800;
+            box-shadow: 0 0 0 3px #e6b800;
+        }
+        .workspace-rewrite-card.demo-target-button { outline: 3px solid #e6b800; }
         .workspace-dialog::backdrop { background: rgba(25, 35, 50, 0.45); }
         .workspace-dialog h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
         .workspace-dialog label { display: block; padding: 0.45rem 0; }
@@ -4382,7 +4389,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-24T11:14:03-05:00">12/24/26, 11:14 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T01:26:30-05:00">12/25/26, 1:26 AM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4431,8 +4438,9 @@
                                 </div>
                                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
                                 <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
-                                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Playback…</button>
-                                <button type="button" data-workspace-action="openAsExercise" role="menuitem" disabled>Open as an Exercise</button>
+                                <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
+                                <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Open JSON Exercise…</button>
+                                <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
                             </div>
                         </div>
                         <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
@@ -4480,9 +4488,9 @@
     </section>
     <dialog id="openExerciseDialog" class="workspace-dialog" aria-labelledby="openExerciseTitle">
         <form id="openExerciseForm">
-            <h2 id="openExerciseTitle">Playback</h2>
-            <label for="levelFileInput">Text file with an exercise link or moves recording, or a legacy JSON file</label>
-            <input id="levelFileInput" class="level-file-input" type="file" accept=".txt,text/plain,.json,application/json" required>
+            <h2 id="openExerciseTitle">Open JSON Exercise</h2>
+            <label for="levelFileInput">Exploded Algebra JSON recording</label>
+            <input id="levelFileInput" class="level-file-input" type="file" accept=".json,application/json" required>
             <p id="openExerciseError" role="alert" hidden></p>
             <div class="workspace-dialog-actions">
                 <button type="submit" formmethod="dialog" formnovalidate value="cancel">Cancel</button>
@@ -4490,13 +4498,26 @@
             </div>
         </form>
     </dialog>
+    <dialog id="exerciseModeDialog" class="workspace-dialog" aria-labelledby="exerciseModeTitle">
+        <form id="exerciseModeForm">
+            <h2 id="exerciseModeTitle">Choose an Exercise Mode</h2>
+            <label for="exerciseModeSelect">How would you like to work?</label>
+            <select id="exerciseModeSelect" required></select>
+            <p id="exerciseModeDescription"></p>
+            <div class="workspace-dialog-actions">
+                <button type="button" id="exerciseModeCancel">Cancel</button>
+                <button type="submit">Start</button>
+            </div>
+        </form>
+    </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261220-symbol-cutouts"></script>
-    <script src="conventional-notation.js?v=20261219-manual-rewrite"></script>
+    <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
+    <script src="exercise-session.js?v=20261225-seven-modes"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261224-zoom-menu"></script>
+    <script src="exploded-algebra-tool.js?v=20261225-seven-modes"></script>
 
 </body>
 </html>

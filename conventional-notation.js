@@ -278,6 +278,17 @@ const ExplodedAlgebraNotation = (() => {
     return areEqual(evaluateTree(original), evaluateTree(replacement));
   }
 
+  function isConstantTree(node) {
+    try {
+      const { numerator, denominator } = evaluateTree(node);
+      if (!numerator.size) return true;
+      const [key, coefficient] = numerator.entries().next().value;
+      const divisor = denominator.get(key);
+      if (divisor === undefined || numerator.size !== denominator.size) return false;
+      return [...numerator].every(([term, value]) => value * divisor === denominator.get(term) * coefficient);
+    } catch { return false; }
+  }
+
   function verify(original, proposed) {
     const source = readExpression(original).value;
     const result = readExpression(proposed);
@@ -285,5 +296,5 @@ const ExplodedAlgebraNotation = (() => {
     return result.tex;
   }
 
-  return { verify, areEquivalentTrees };
+  return { verify, areEquivalentTrees, isConstantTree };
 })();

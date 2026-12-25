@@ -1248,7 +1248,7 @@ Promise.resolve().then(() => {
         function isToolActuallyApplicable(toolName) {
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (isRecordedRewriteTool(toolName)) {
+                if (toolName === "numericalRewrite" && (exerciseMode === "given" || getCurrentDemoStep()?.rewrite)) {
                     return !!getMatchingPlaybackRewrite(selected);
                 }
             }
@@ -1288,7 +1288,7 @@ Promise.resolve().then(() => {
         const rewriteMatchingCardsByButton = new WeakMap();
         let rewriteMatchingRun = null;
         const mainActionPanel = document.getElementById("mainActionPanel");
-        const openAsExerciseButton = document.querySelector('[data-workspace-action="openAsExercise"]');
+        const downloadJsonButton = document.querySelector('[data-workspace-action="downloadJson"]');
         let compilingMoves = false;
         let compactReplayVersion = 1;
         const toolOptionMenu = document.getElementById("toolOptionMenu");
@@ -1324,17 +1324,23 @@ Promise.resolve().then(() => {
         const levelContent = document.getElementById("levelContent");
 
         const ASSISTANCE_MODES = {
-            guided: "guided", // Used only by legacy recording reconstruction.
+            guided: "guided",
             playback: "playback",
             free: "free"
         };
 
         const playerQuery = new URLSearchParams(window.location.search);
-        const requestedLevelFile = String(playerQuery.get("level") || "").trim();
+        const requestedLevelFile = String(playerQuery.get("file") || playerQuery.get("level") || "").trim();
         const navigationSource = String(playerQuery.get("source") || "").toLowerCase();
         const exerciseSources = ["custom", "builtin"];
-        const creativeSessionActive = ["free", "creative"].includes(playerQuery.get("mode")) ||
-            (!playerQuery.has("moves") && !requestedLevelFile && !exerciseSources.includes(navigationSource));
+        const creativeSessionActive = !requestedLevelFile && !exerciseSources.includes(navigationSource);
+        let exerciseMode = null;
+        let freeRewritePolicy = "constant";
+        let sessionRecording = null;
+        let pendingExercise = null;
+        const exerciseModeDialog = document.getElementById("exerciseModeDialog");
+        const exerciseModeForm = document.getElementById("exerciseModeForm");
+        const exerciseModeSelect = document.getElementById("exerciseModeSelect");
         let prescribedRewritesEnabled = false;
         let numericalRewriteIndex = 0;
         let prescribedGuide = null;
@@ -2532,6 +2538,7 @@ Promise.resolve().then(() => {
             return {
                 root: cloneExpressionTree(expressionRoot),
                 numericalRewriteIndex,
+                rewriteOrder: getCurrentLevel()?.playbackData ? clonePlainData(getCurrentLevel().playbackData.r) : null,
                 completedSteps: Array.isArray(completedSteps) ? completedSteps.slice() : [],
                 recorderActionCount: solutionRecorder && Array.isArray(solutionRecorder.actions)
                     ? solutionRecorder.actions.length
@@ -2623,7 +2630,8 @@ Promise.resolve().then(() => {
         }
 
         function undoExpressionStep() {
-            if (isDemoModeActive() && !restoringGuidedUndo) return undoGuidedAction();
+            if (isDemoModeActive() && getCurrentDemoStep()?.type !== "undo") return undoGuidedAction();
+            const guidedUndoPoint = captureGuidedUndoPoint();
             if (!expressionUndoHistory.length || !isDemoUndoAllowed()) {
                 updateWorkspaceToolbar();
                 return false;
@@ -2631,7 +2639,13 @@ Promise.resolve().then(() => {
             const replayingGuidedUndo = isDemoModeActive();
             const guidedUndoStepIndex = demoStepIndex;
             const snapshot = expressionUndoHistory.pop();
+            recordSessionStep({ type: "undo" });
             numericalRewriteIndex = snapshot.numericalRewriteIndex ?? 0;
+            if (snapshot.rewriteOrder && getCurrentLevel()?.playbackData) {
+                getCurrentLevel().playbackData.r = clonePlainData(snapshot.rewriteOrder);
+                prescribedGuide = makePrescribedNumericalGuide(getCurrentLevel());
+                workspaceRewriteLists = null;
+            }
             resetGuidedCelebration();
             expressionRoot = cloneExpressionTree(snapshot.root);
             currentExpressionRoot = expressionRoot;
@@ -2666,7 +2680,7 @@ Promise.resolve().then(() => {
                 uiState.stage = "builder";
                 expressionRoot = uiState.expressionBuilder.root;
                 currentExpressionRoot = expressionRoot;
-                demoStepIndex = 0;
+                if (!isDemoModeActive()) demoStepIndex = 0;
                 resetSolutionRecorderForCurrentLevel();
                 stableExpressionState = null;
                 refreshDemoBodyClass();
@@ -2687,6 +2701,7 @@ Promise.resolve().then(() => {
             renderCurrentExpressionDisplay();
             refreshStatus();
             stableExpressionState = captureSelectionUndoState();
+            rememberGuidedUndoPoint(guidedUndoPoint);
             renderToolArea();
             drawExpression();
             return true;
@@ -2737,6 +2752,7 @@ Promise.resolve().then(() => {
         }
 
         function recordToolForSolution(toolName, beforeExpression) {
+            recordSessionStep({ type: "tool", tool: toolName });
             recordSolutionAction({
                 type: "tool",
                 tool: toolName,
@@ -2753,6 +2769,8 @@ Promise.resolve().then(() => {
             if (value !== undefined && value !== null && value !== "") {
                 step.value = String(value);
             }
+            if (uiState.inputText) step.input = uiState.inputText;
+            recordSessionStep(step);
             recordSolutionAction({
                 ...step,
                 beforeExpression: beforeExpression || getExpressionTextForTrace(),
@@ -2808,6 +2826,7 @@ Promise.resolve().then(() => {
                     : getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
                 return !!target && selectWorkspaceTarget(target);
             }
+            if (step.type === "clear") return cancelCurrentWorkspaceSelection();
             if (step.type === "builder") return performBuilderAction(step.action, step.value || "");
             if (step.type === "tool") {
                 activateTool(step.tool);
@@ -2839,7 +2858,7 @@ Promise.resolve().then(() => {
             try {
                 // Reconstruct the recorded prefix with the same math engine, without
                 // animation. Undo navigates the recording; it never becomes an event.
-                loadLevel(currentLevelIndex);
+                loadLevel(currentLevelIndex, exerciseMode === "exact-build");
                 let remaining = 100000;
                 while (!guidedProgressMatches(point)) {
                     const before = `${buildingStartingExpression}:${demoStepIndex}:${demoSelectionClickIndex}`;
@@ -2875,6 +2894,7 @@ Promise.resolve().then(() => {
             }
             const relativeIndex = clickedIndex - selection.firstPart;
             const expression = expressionToFullyParenthesizedText(selection.node.args[clickedIndex]);
+            recordSessionStep({ type: "commuteChoice", relativeIndex, expression });
             const step = {
                 type: "commuteChoice",
                 relativeIndex,
@@ -3391,7 +3411,11 @@ Promise.resolve().then(() => {
                 if (!openExerciseDialog.open || levelFileInput.files[0] !== file) return;
                 installRecordingText(text, file.name);
                 // The file replaces any recording supplied by the previous URL.
-                try { history.replaceState(null, "", window.location.pathname); } catch {}
+                try {
+                    const url = new URL(window.location.href);
+                    for (const key of ["file", "level", "source", "fileKey", "moves"]) url.searchParams.delete(key);
+                    history.replaceState(null, "", url);
+                } catch {}
                 openExerciseDialog.close();
             } catch (error) {
                 openExerciseError.textContent = error.message || "The moves file could not be opened.";
@@ -3401,18 +3425,112 @@ Promise.resolve().then(() => {
             }
         }
 
+        function recordSessionStep(step, phase = buildingStartingExpression ? "building" : "solution") {
+            if (compilingMoves || restoringGuidedUndo || !sessionRecording) return;
+            const event = { ...clonePlainData(step), at: Date.now() - sessionRecording.started,
+                ...(phase === "building" && step.type === "builder" && step.action === "submit" && { initialSubmit: true }) };
+            sessionRecording[phase].push(event);
+            sessionRecording.events.push(event);
+        }
+
+        function makeSessionDownload() {
+            if (buildingStartingExpression || uiState.expressionBuilder || uiState.stage !== "idle" || workspaceRewriteFlight) {
+                throw new Error("Finish building the expression or completing the current transformation before downloading.");
+            }
+            const recording = sessionRecording;
+            const lastSubmit = recording.events.findLastIndex(step => step.initialSubmit);
+            const building = lastSubmit < 0 ? [] : clonePlainData(recording.events.slice(0, lastSubmit + 1));
+            const solution = clonePlainData(recording.events.slice(lastSubmit + 1));
+            const rewrites = solution.filter(step => step.numericalRewrite).map(step =>
+                [step.numericalRewrite.from, step.numericalRewrite.to]);
+            return {
+                format: "exploded-algebra-recording", formatVersion: 1,
+                title: getCurrentLevel().creative ? "Exploded Algebra Exercise" : getCurrentLevel().title,
+                createdAt: new Date(recording.started).toISOString(), defaultMode: "ask",
+                origin: recording.origin, destination: getExpressionTextForTrace(),
+                building, solution, rewrites,
+                interactions: clonePlainData(recording.interactions)
+            };
+        }
+
+        function downloadSessionJson() {
+            const data = makeSessionDownload();
+            const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "exploded-algebra-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
         function installRecordingText(text, sourceName) {
-            return String(text).trim().startsWith("{")
-                ? installLevelFromParsedJson(JSON.parse(text), sourceName)
-                : installCompactMoves(text);
+            let parsed;
+            try { parsed = JSON.parse(text); }
+            catch { throw new Error("Choose a JSON recording downloaded from Free Play."); }
+            return installLevelFromParsedJson(parsed, sourceName);
         }
 
         function installLevelFromParsedJson(parsed, sourceName) {
-            const level = validateChosenLevel(parsed, sourceName);
+            const data = ExplodedAlgebraSession.validate(parsed);
+            // Check every expression before replacing the current session.
+            textToExpression(data.origin);
+            textToExpression(data.destination);
+            if (!areRewriteExpressionsEquivalent(textToExpression(data.origin), textToExpression(data.destination))) {
+                throw new Error("The origin and destination are not equivalent.");
+            }
+            for (const [from, to] of data.rewrites) {
+                if (!isValidRecordedRewrite(textToExpression(from), textToExpression(to))) throw new Error("The JSON contains an invalid rewrite.");
+            }
+            const mode = playerQuery.get("mode") || data.defaultMode || "ask";
+            if (mode !== "ask") {
+                launchJsonExercise(data, mode);
+                return true;
+            }
+            pendingExercise = data;
+            exerciseModeSelect.replaceChildren();
+            for (const [value, config] of Object.entries(ExplodedAlgebraSession.modes)) {
+                const option = document.createElement("option");
+                option.value = value;
+                const unavailable = ExplodedAlgebraSession.availability(data, value);
+                option.textContent = config.label + (unavailable ? " (recording unavailable)" : "");
+                option.disabled = !!unavailable;
+                exerciseModeSelect.appendChild(option);
+            }
+            exerciseModeSelect.value = "constant";
+            updateExerciseModeDescription();
+            exerciseModeDialog.showModal();
+            return true;
+        }
+
+        function updateExerciseModeDescription() {
+            document.getElementById("exerciseModeDescription").textContent =
+                ExplodedAlgebraSession.modes[exerciseModeSelect.value].description;
+        }
+
+        function launchJsonExercise(data, mode) {
+            const unavailable = ExplodedAlgebraSession.availability(data, mode);
+            if (unavailable) throw new Error(unavailable);
+            const config = ExplodedAlgebraSession.modes[mode];
+            exerciseMode = mode;
+            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(clonePlainData(data.solution)) : clonePlainData(data.solution);
+            const rewrites = mode === "given" ? data.rewrites : config.shortcuts
+                ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
+            const level = {
+                id: "json-exercise", title: data.title || "Exploded Algebra Exercise", kind: "interactive",
+                startExpression: data.origin, finalExpression: data.destination,
+                playbackData: { s: data.origin, g: data.destination, r: clonePlainData(rewrites) },
+                recordingRewrites: clonePlainData(rewrites),
+                initialBuilderActions: clonePlainData(data.building), fullRecording: true,
+                demo: { steps: config.building ? [...clonePlainData(data.building), ...demoSteps] : demoSteps },
+                variables: inferVariablesFromExpressionTextForLevel(data.origin),
+                steps: [{ expression: data.destination }]
+            };
             LEVELS.splice(0, LEVELS.length, level);
             currentLevelIndex = 0;
-            startLoadedLevel(ASSISTANCE_MODES.playback);
-            return true;
+            startLoadedLevel(config.guided ? ASSISTANCE_MODES.guided : ASSISTANCE_MODES.playback);
         }
 
         function loadBundledLevelFile(levelFile) {
@@ -3448,6 +3566,8 @@ Promise.resolve().then(() => {
         }
 
         function startCreativeSession() {
+            exerciseMode = null;
+            freeRewritePolicy = "constant";
             LEVELS.splice(0, LEVELS.length, {
                 id: "creative-mode",
                 title: "Free Play",
@@ -3460,14 +3580,6 @@ Promise.resolve().then(() => {
         }
 
         function loadInitialLevelFromNavigation() {
-            if (playerQuery.has("moves")) {
-                try {
-                    installCompactMoves(playerQuery.get("moves"));
-                } catch (error) {
-                    showNoLevelSelectedState(error.message || "The moves recording could not be opened.");
-                }
-                return true;
-            }
             if (creativeSessionActive || compilingMoves) {
                 startCreativeSession();
                 return true;
@@ -3558,7 +3670,7 @@ Promise.resolve().then(() => {
 
         function getCurrentDemoSteps() {
             const level = getCurrentLevel();
-            const steps = buildingStartingExpression ? level?.initialBuilderActions : (prescribedGuide?.steps || level?.demo?.steps);
+            const steps = level?.fullRecording ? level.demo.steps : buildingStartingExpression ? level?.initialBuilderActions : (prescribedGuide?.steps || level?.demo?.steps);
             return Array.isArray(steps) ? steps.filter(step => step && step.type !== "view") : [];
         }
 
@@ -3598,10 +3710,7 @@ Promise.resolve().then(() => {
             if (step && step.type === "commuteChoice") {
                 return clickedIndex === getDemoCommuteChoiceAbsoluteIndex(step);
             }
-            // Older move histories did not store permutation clicks. If their
-            // order could not be inferred during file loading, allow the user to
-            // choose the order manually instead of trapping the demo in preview.
-            return !!step && step.type !== "tool" && uiState.stage === "preview";
+            return false;
         }
 
         function refreshDemoBodyClass() {
@@ -3621,20 +3730,10 @@ Promise.resolve().then(() => {
 
         function startLoadedLevel(mode) {
             let level = getCurrentLevel();
-            if (mode === ASSISTANCE_MODES.playback && !level.playbackData) {
-                const { moves } = inspectMoveHistory(level, true);
-                level = makeMinimalPlaybackLevel({
-                    s: level.startExpression,
-                    r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
-                        .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
-                    g: level.finalExpression || moves.at(-1)?.expression || level.startExpression
-                });
-                LEVELS[currentLevelIndex] = level;
-            }
             assistanceMode = mode;
             document.body.classList.remove("no-level-loaded");
             exerciseLoadStatus.hidden = true;
-            loadLevel(0, level.creative === true);
+            loadLevel(0, level.creative === true || exerciseMode === "exact-build");
         }
 
         function getDemoTargetNode(step) {
@@ -3816,7 +3915,7 @@ Promise.resolve().then(() => {
             if (!step || step.type !== "tool") {
                 return false;
             }
-            return getDemoTargetToolCandidates(step.tool).includes(toolName);
+            return step.tool === toolName;
         }
 
         function isDemoActionAllowed(action, value) {
@@ -3834,7 +3933,7 @@ Promise.resolve().then(() => {
         }
 
         function isDemoBuilderActionAllowed(action, value) {
-            if (["undo", "undoBackspace"].includes(action) && isDemoModeActive() && !restoringGuidedUndo) {
+            if (["undo", "undoBackspace"].includes(action) && isDemoModeActive() && !restoringGuidedUndo && getCurrentDemoStep()?.action !== action) {
                 return guidedUndoHistory.length > 0;
             }
             const step = getCurrentDemoStep();
@@ -4019,11 +4118,21 @@ Promise.resolve().then(() => {
             if (!step) return;
             if (step.type === "commuteChoice" && uiState.stage === "preview") {
                 const index = getDemoCommuteChoiceAbsoluteIndex(step);
-                if (index >= 0) drawYellowDemoSelectionOutline({ node: selection.node, firstPart: index, lastPart: index });
+                const animation = uiState.commuteAnimation;
+                if (animation && animation.frameId !== null) return;
+                if (index >= 0) {
+                    const node = animation?.items[index];
+                    drawYellowDemoSelectionOutline(node ? { node, firstPart: 0, lastPart: Math.max(0, node.args.length - 1) }
+                        : { node: selection.node, firstPart: index, lastPart: index });
+                }
+                return;
+            }
+            if (step.type === "clear" && selection.node) {
+                drawYellowDemoSelectionOutline(selection);
                 return;
             }
             if (uiState.stage === "preview" || step.type !== "select") return;
-            const target = findDemoSelectionTarget(step);
+            const target = getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
             if (target) drawYellowDemoSelectionOutline(target);
         }
 
@@ -4204,28 +4313,6 @@ Promise.resolve().then(() => {
             return getCurrentLevel();
         }
 
-        function getExerciseUrl() {
-            const level = getCurrentLevel();
-            let data = level.playbackData;
-            if (!data) {
-                if (buildingStartingExpression || uiState.expressionBuilder || uiState.stage !== "idle") {
-                    throw new Error("Finish the expression and current transformation before opening it as an exercise.");
-                }
-                const goal = getExpressionTextForTrace();
-                const { moves } = inspectMoveHistory({
-                    startExpression: level.startExpression, finalExpression: goal,
-                    recordedActions: solutionRecorder?.actions || [], demo: { steps: solutionRecorder?.demoSteps || [] }
-                }, true);
-                data = { s: level.startExpression,
-                    r: moves.filter(move => move.isRecordedNumerical && move.numericalRewrite)
-                        .map(move => [move.numericalRewrite.from, move.numericalRewrite.to]),
-                    g: goal };
-            }
-            const url = new URL("exploded-algebra.html", window.location.href);
-            url.searchParams.set("moves", ExplodedAlgebraMoves.encodeExercise(data));
-            return url;
-        }
-
         function getCurrentMoveHistory() {
             solutionRecorder.finalExpression = getExpressionTextForTrace();
             return makeDemoOnlyLevelFromCurrentRun(completionExportCompletedAtDate || new Date());
@@ -4233,7 +4320,11 @@ Promise.resolve().then(() => {
 
         function updateExerciseMenu(level) {
             resetRunButton.disabled = !level;
-            openAsExerciseButton.disabled = !level || (!level.creative && !level.playbackData && !level.compactMoves);
+            downloadJsonButton.disabled = !level;
+            const policyButton = document.querySelector('[data-workspace-action="toggleRewritePolicy"]');
+            policyButton.hidden = !level?.creative;
+            policyButton.textContent = freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only";
+            policyButton.setAttribute("aria-pressed", String(freeRewritePolicy === "all"));
         }
 
         const STEP_PANEL_SCROLL_DURATION_MS = 2000;
@@ -4509,11 +4600,16 @@ Promise.resolve().then(() => {
 
             closeRewriteMatching();
             stopWorkspaceMomentum();
+            workspaceRewriteLists = null;
+            if (level.recordingRewrites) level.playbackData.r = clonePlainData(level.recordingRewrites);
             currentLevelIndex = levelIndex;
-            prescribedRewritesEnabled = !!level.playbackData && !level.creative;
+            prescribedRewritesEnabled = exerciseMode === "given" || !!ExplodedAlgebraSession.modes[exerciseMode]?.shortcuts;
             numericalRewriteIndex = 0;
             prescribedGuide = prescribedRewritesEnabled ? makePrescribedNumericalGuide(level) : null;
-            buildingStartingExpression = level.creative === true && openBuilder;
+            buildingStartingExpression = (level.creative === true || exerciseMode === "exact-build") && openBuilder;
+            if (!restoringGuidedUndo) sessionRecording = {
+                started: Date.now(), origin: level.startExpression, building: [], solution: [], interactions: [], events: []
+            };
             document.body.classList.toggle("creative-workspace", level.creative === true);
             resetDemoStateForCurrentLevel();
             resetSolutionRecorderForCurrentLevel();
@@ -4561,7 +4657,7 @@ Promise.resolve().then(() => {
             resetWorkspacePanToDefault();
             stableExpressionState = captureExpressionUndoState();
             updateWorkspaceToolbar();
-            if (prescribedRewritesEnabled && level.playbackData.r.length) {
+            if (!restoringGuidedUndo && ExplodedAlgebraSession.modes[exerciseMode]?.matching && level.playbackData.r.length) {
                 startRewriteMatching(level.playbackData.r);
             }
         }
@@ -4619,7 +4715,7 @@ Promise.resolve().then(() => {
         }
 
         function resetCurrentRun() {
-            loadLevel(currentLevelIndex, buildingStartingExpression);
+            loadLevel(currentLevelIndex, getCurrentLevel()?.creative || exerciseMode === "exact-build");
         }
 
         function initializeExplodedAlgebra() {
@@ -4631,6 +4727,29 @@ Promise.resolve().then(() => {
             updatePanelResizeHandleOrientation();
             SETTINGS.operationStyle = "bare";
             SETTINGS.operationSize = "100";
+            exerciseModeSelect.addEventListener("change", updateExerciseModeDescription);
+            exerciseModeForm.addEventListener("submit", event => {
+                event.preventDefault();
+                try {
+                    launchJsonExercise(pendingExercise, exerciseModeSelect.value);
+                    pendingExercise = null;
+                    exerciseModeDialog.close();
+                } catch (error) { document.getElementById("exerciseModeDescription").textContent = error.message; }
+            });
+            document.getElementById("exerciseModeCancel").addEventListener("click", () => exerciseModeDialog.close());
+            exerciseModeDialog.addEventListener("close", () => {
+                if (pendingExercise) {
+                    pendingExercise = null;
+                    if (!getCurrentLevel()) startCreativeSession();
+                }
+            });
+            for (const type of ["click", "pointerup", "keydown"]) document.addEventListener(type, event => {
+                if (!sessionRecording || compilingMoves || restoringGuidedUndo || exerciseModeDialog.open) return;
+                const target = event.target.closest?.("button, [data-workspace-exploded], svg") || event.target;
+                sessionRecording.interactions.push({ type, at: Date.now() - sessionRecording.started,
+                    target: target.id || target.tagName, data: { ...target.dataset },
+                    ...(type === "keydown" ? { key: event.key } : { x: event.clientX, y: event.clientY }) });
+            }, true);
             openExerciseForm.addEventListener("submit", event => {
                 if (event.submitter?.value === "cancel") return;
                 event.preventDefault();
@@ -4648,7 +4767,7 @@ Promise.resolve().then(() => {
                 try {
                     const text = (await file.text()).trim();
                     if (levelFileInput.files[0] !== file) return;
-                    if (!text.startsWith("{")) ExplodedAlgebraMoves.decode(getMovesFromRecordingText(text));
+                    ExplodedAlgebraSession.validate(JSON.parse(text));
                 } catch (error) {
                     openExerciseError.textContent = error.message;
                     openExerciseError.hidden = false;
@@ -4715,10 +4834,16 @@ Promise.resolve().then(() => {
                         openExerciseForm.reset();
                         openExerciseError.hidden = true;
                         openExerciseDialog.showModal();
-                    } else if (button.dataset.workspaceAction === "openAsExercise") {
+                    } else if (button.dataset.workspaceAction === "toggleRewritePolicy") {
+                        if (!getCurrentLevel()?.creative) return;
+                        freeRewritePolicy = freeRewritePolicy === "constant" ? "all" : "constant";
+                        sessionRecording.interactions.push({ type: "rewritePolicy", value: freeRewritePolicy, at: Date.now() - sessionRecording.started });
+                        updateExerciseMenu(getCurrentLevel());
+                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
+                    } else if (button.dataset.workspaceAction === "downloadJson") {
                         workspaceUtilityMenuToggle.focus({ preventScroll: true });
                         try {
-                            window.open(getExerciseUrl().href, "_blank", "noopener");
+                            downloadSessionJson();
                         } catch (error) {
                             showWorkspaceError(error.message);
                         }
@@ -4834,12 +4959,12 @@ Promise.resolve().then(() => {
             });
 
             document.addEventListener("keydown", event => {
-                if (event.defaultPrevented || openExerciseDialog.open ||
+                if (event.defaultPrevented || openExerciseDialog.open || exerciseModeDialog.open ||
                     (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
                     return;
                 }
                 if (rewriteMatchingRun) {
-                    if (event.key === "Escape" && !rewriteMatchingRun.busy) {
+                    if (event.key === "Escape" && !rewriteMatchingRun.busy && exerciseMode !== "shortcuts-match") {
                         setRewriteMatchingSelection(rewriteMatchingRun, null);
                     }
                     return;
@@ -5035,7 +5160,7 @@ ctx.font = SETTINGS.textFont;
             if (isDemoModeActive()) {
                 const step = getCurrentDemoStep();
                 if (undoExpressionButton) {
-                    const undoIsNext = step?.type === "undo";
+                    const undoIsNext = step?.type === "undo" || (step?.type === "builder" && ["undo", "undoBackspace"].includes(step.action));
                     undoExpressionButton.classList.toggle("demo-target-button", undoIsNext);
                     undoExpressionButton.classList.toggle("demo-blocked-button", undoExpressionButton.disabled);
                 }
@@ -6392,6 +6517,23 @@ ctx.font = SETTINGS.textFont;
                 before.forEach((rewrite, index) => cards.append(rewrite.before.button, after[index].after.button));
             }
             rewriteMatchingCards.replaceChildren(cards);
+            highlightRewriteMatch();
+        }
+
+        function getGuidedMatchingTarget() {
+            const run = rewriteMatchingRun;
+            if (!run || exerciseMode !== "shortcuts-match") return null;
+            const pair = [...run.remaining][0];
+            return run.selected ? pair.after : pair.before;
+        }
+
+        function highlightRewriteMatch() {
+            rewriteMatchingCards.querySelectorAll(".demo-target-button").forEach(button => button.classList.remove("demo-target-button"));
+            const target = getGuidedMatchingTarget();
+            if (target) {
+                target.button.classList.add("demo-target-button");
+                revealRewriteMatchingCard(target.button);
+            }
         }
 
         function startRewriteMatching(rewrites) {
@@ -6419,6 +6561,7 @@ ctx.font = SETTINGS.textFont;
             rewriteMatchingStage.hidden = false;
             const centeredX = (rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2;
             setRewriteMatchingView(Math.max(0, centeredX), 0, 1);
+            highlightRewriteMatch();
             rewriteMatchingStage.focus({ preventScroll: true });
         }
 
@@ -6470,11 +6613,14 @@ ctx.font = SETTINGS.textFont;
             run.selected?.button.setAttribute("aria-pressed", "false");
             run.selected = card;
             card?.button.setAttribute("aria-pressed", "true");
+            highlightRewriteMatch();
         }
 
         function chooseRewriteMatchingCard(card, keyboard) {
             const run = rewriteMatchingRun;
             if (!run || run.busy) return;
+            const target = getGuidedMatchingTarget();
+            if (target && card !== target) return;
             const first = run.selected;
             if (!first || first.name === card.name) {
                 setRewriteMatchingSelection(run, first === card ? null : card);
@@ -6703,12 +6849,16 @@ ctx.font = SETTINGS.textFont;
                 card.x = x;
                 card.y = y;
                 card.element.setAttribute("transform", `translate(${x} ${y})`);
-                card.element.classList.toggle("workspace-rewrite-next", card === next);
+                const available = index >= numericalRewriteIndex && (exerciseMode === "given" || card === next);
+                const usable = available && !!selection.node && !!getMatchingPlaybackRewrite(cloneSelectedRangeNode(), index) &&
+                    !workspaceRewriteFlight && uiState.stage === "idle";
+                card.element.classList.toggle("workspace-rewrite-next", available);
+                card.element.classList.toggle("demo-target-button", isDemoModeActive() && usable);
                 card.element.classList.toggle("workspace-rewrite-in-flight", index === workspaceRewriteFlight?.index);
-                if (card === next) {
+                if (available) {
                     card.element.setAttribute("role", "button");
-                    card.element.setAttribute("tabindex", canRewrite ? "0" : "-1");
-                    card.element.setAttribute("aria-disabled", canRewrite ? "false" : "true");
+                    card.element.setAttribute("tabindex", usable ? "0" : "-1");
+                    card.element.setAttribute("aria-disabled", usable ? "false" : "true");
                 } else {
                     card.element.removeAttribute("role");
                     card.element.removeAttribute("tabindex");
@@ -6766,8 +6916,11 @@ ctx.font = SETTINGS.textFont;
             return root;
         }
 
-        function playNextWorkspaceRewrite(selected = cloneSelectedRangeNode()) {
-            if (workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.stage !== "idle" || !getMatchingPlaybackRewrite(selected)) return false;
+        function playNextWorkspaceRewrite(selected = cloneSelectedRangeNode(), requestedIndex = null) {
+            if (workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.stage !== "idle") return false;
+            const rewrite = getMatchingPlaybackRewrite(selected, requestedIndex);
+            if (!rewrite) return false;
+            chooseAvailableRewrite(rewrite.index);
 
             const index = numericalRewriteIndex;
             const lists = workspaceRewriteLists;
@@ -7632,13 +7785,17 @@ ctx.font = SETTINGS.textFont;
         }
 
         function cancelCurrentWorkspaceSelection() {
-            if (!selection.node || isDemoModeActive()) {
+            if (!selection.node || (isDemoModeActive() && getCurrentDemoStep()?.type !== "clear")) {
                 return false;
             }
-            const selectionUndo = !compilingMoves ? captureSelectionUndoState() : null;
+            const selectionUndo = !compilingMoves || isDemoModeActive() ? captureSelectionUndoState() : null;
+            const point = captureGuidedUndoPoint();
+            recordSessionStep({ type: "clear" });
             clearSelection();
             clearInteraction();
             rememberSelectionChangeForUndo(selectionUndo);
+            if (isDemoModeActive()) advanceDemoStep();
+            rememberGuidedUndoPoint(point);
             renderLevelInfo(currentLevelIndex);
             refreshStatus();
             drawExpression();
@@ -8799,10 +8956,38 @@ ctx.font = SETTINGS.textFont;
             }
         }
 
-        function getMatchingPlaybackRewrite(selected) {
-            const rewrite = prescribedGuide?.rewrites[numericalRewriteIndex];
-            if (!rewrite || !selected || buildingStartingExpression) return null;
-            return sameExpression(normalizeCloneForMatching(selected), rewrite.original) ? rewrite : null;
+        function getMatchingPlaybackRewrite(selected, requestedIndex = null) {
+            if (!prescribedRewritesEnabled || !selected || buildingStartingExpression) return null;
+            if (isDemoModeActive() && !getCurrentDemoStep()?.rewrite) return null;
+            if (isDemoModeActive()) {
+                const pair = getCurrentDemoStep().rewrite;
+                const original = normalizeCloneForMatching(textToExpression(pair[0]));
+                if (requestedIndex !== null && requestedIndex !== numericalRewriteIndex) return null;
+                return sameExpression(normalizeCloneForMatching(selected), original)
+                    ? { original, to: pair[1], index: numericalRewriteIndex } : null;
+            }
+            const matches = rewrite => sameExpression(normalizeCloneForMatching(selected), rewrite.original);
+            if (requestedIndex !== null) {
+                const rewrite = prescribedGuide?.rewrites[requestedIndex];
+                if (requestedIndex < numericalRewriteIndex || !rewrite || !matches(rewrite)) return null;
+                if (isDemoModeActive() && requestedIndex !== numericalRewriteIndex) return null;
+                return { ...rewrite, index: requestedIndex };
+            }
+            const index = exerciseMode === "given"
+                ? prescribedGuide.rewrites.findIndex((rewrite, i) => i >= numericalRewriteIndex && matches(rewrite))
+                : numericalRewriteIndex;
+            const rewrite = prescribedGuide?.rewrites[index];
+            return rewrite && matches(rewrite) ? { ...rewrite, index } : null;
+        }
+
+        function chooseAvailableRewrite(index) {
+            if (index === numericalRewriteIndex) return;
+            const level = getCurrentLevel();
+            const pairs = level.playbackData.r;
+            [pairs[index], pairs[numericalRewriteIndex]] = [pairs[numericalRewriteIndex], pairs[index]];
+            prescribedGuide = makePrescribedNumericalGuide(level);
+            workspaceRewriteLists = null;
+            drawExpression();
         }
 
         function getPrescribedNumericalRewriteChoices(selectedNode = cloneSelectedRangeNode()) {
@@ -10738,7 +10923,6 @@ ctx.font = SETTINGS.textFont;
         }
 
         function beginExpressionBuilder(toolName) {
-            if (prescribedRewritesEnabled) return false;
             const selectedNode = cloneSelectedRangeNode();
             if (!selectedNode) {
                 return false;
@@ -11077,16 +11261,21 @@ ctx.font = SETTINGS.textFont;
             }
             const completed = normalizeExpressionTree(fillBuilderPlaceholders(proposedRoot, null, builder.tool));
             if (builder.tool === "studentInitial") {
+                if (isDemoModeActive() && !sameExpressionForMatching(completed, textToExpression(getCurrentDemoStep()?.resultExpression || getCurrentLevel().startExpression))) {
+                    return builderValidationFailed("Build the recorded origin before submitting.");
+                }
                 const initialBuilderUndo = compilingMoves ? null : captureInitialBuilderUndoState(builder);
                 const level = getCurrentLevel();
                 level.startExpression = expressionToFullyParenthesizedText(completed);
                 level.initialKatex = ExplodedAlgebraRenderer.expressionToKatex(completed);
-                level.initialBuilderActions = [...builder.initialActions, { type: "builder", action: "submit" }];
+                if (!isDemoModeActive()) level.initialBuilderActions = [...builder.initialActions, { type: "builder", action: "submit" }];
+                if (sessionRecording && !restoringGuidedUndo) sessionRecording.origin = level.startExpression;
                 level.variables = inferVariablesFromExpressionTextForLevel(level.startExpression);
                 expressionRoot = completed;
                 resetSolutionRecorderForCurrentLevel();
                 buildingStartingExpression = false;
-                resetDemoStateForCurrentLevel();
+                if (isDemoModeActive()) advanceDemoStep();
+                else resetDemoStateForCurrentLevel();
                 finishOperation();
                 if (initialBuilderUndo) {
                     // Enter is an undoable transition even when its value is 0.
@@ -11108,7 +11297,13 @@ ctx.font = SETTINGS.textFont;
             } else if (builder.tool === "cancelOpposites") {
                 replacement = makeSumFromTerms([cloneNode(completed), makeProductFromFactors([valueNode("-1"), cloneNode(completed)])]);
             } else if (builder.tool === "numericalRewrite") {
-                if (!isValidRecordedRewrite(builder.originalSelectedNode, completed)) return false;
+                if (!isValidRecordedRewrite(builder.originalSelectedNode, completed)) {
+                    return builderValidationFailed("Build a different expression with the same value.");
+                }
+                const policy = getCurrentLevel().creative ? freeRewritePolicy : exerciseMode;
+                if (policy === "constant" && !ExplodedAlgebraNotation.isConstantTree(builder.originalSelectedNode)) {
+                    return builderValidationFailed("Only constant pencil rewrites are allowed. Use the property tools to transform variable expressions.");
+                }
                 replacement = completed;
             } else if (isNumericalRewriteTool(builder.tool)) {
                 const originalValue = evaluateNumericalRewriteNodeExactly(
@@ -11345,6 +11540,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function canNumericalRewrite() {
+            if (isDemoModeActive() && getCurrentDemoStep()?.tool === "numericalRewrite" && !getCurrentDemoStep().rewrite) return !!selection.node;
             return prescribedRewritesEnabled
                 ? !!getMatchingPlaybackRewrite(cloneSelectedRangeNode())
                 : !!selection.node;
@@ -11773,6 +11969,7 @@ ctx.font = SETTINGS.textFont;
             uiState.commuteOrder.push(clickedIndex);
             const selectedLength = getSelectedSliceLength();
             if (animation) {
+                if (shouldAdvanceDemo) advanceDemoStep();
                 const lastChoice = uiState.commuteOrder.length === selectedLength;
                 animateCommute(animation, uiState.commuteOrder, !lastChoice, "place-part", 320,
                     lastChoice ? () => applyCommutePermutationWithPostview(true) : renderCommuteChoices);
@@ -12356,7 +12553,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function performBuilderAction(action, value = "") {
-            if (["undo", "undoBackspace"].includes(action) && isDemoModeActive() && !restoringGuidedUndo) {
+            if (["undo", "undoBackspace"].includes(action) && isDemoModeActive() && !restoringGuidedUndo && getCurrentDemoStep()?.action !== action) {
                 return undoGuidedAction();
             }
             if (!uiState.expressionBuilder || uiState.stage !== "builder") {
@@ -12433,6 +12630,10 @@ ctx.font = SETTINGS.textFont;
             if (result === false) {
                 return false;
             }
+            recordSessionStep({ type: "builder", action, ...(value && { value }), flowVersion: builderAtStart.flowVersion,
+                ...(action === "submit" && { resultExpression: getExpressionTextForTrace() }),
+                ...(builderAtStart.tool === "numericalRewrite" && builderAtStart.completedNumericalRewrite && { numericalRewrite: builderAtStart.completedNumericalRewrite })
+            }, builderAtStart.tool === "studentInitial" ? "building" : "solution");
             if (builderAtStart.tool === "studentInitial") {
                 if (action !== "submit") {
                     if (builderAtStart.initialActions) {
@@ -12743,8 +12944,19 @@ ctx.font = SETTINGS.textFont;
             }
             return false;
         }
-function renderToolArea() {
+        function syncGuidedShortcutPair() {
+            const pair = isDemoModeActive() && getCurrentDemoStep()?.rewrite;
+            if (!pair) return;
+            const level = getCurrentLevel();
+            if (JSON.stringify(level.playbackData.r[numericalRewriteIndex]) === JSON.stringify(pair)) return;
+            level.playbackData.r[numericalRewriteIndex] = pair.slice();
+            prescribedGuide = makePrescribedNumericalGuide(level);
+            workspaceRewriteLists = null;
+        }
+
+        function renderToolArea() {
             if (compilingMoves) return;
+            syncGuidedShortcutPair();
             // The old floating menu is intentionally kept in the document for
             // possible future restoration. Main-workspace and builder actions
             // use the dedicated controls panel at the bottom of the screen.
@@ -12800,6 +13012,7 @@ function renderToolArea() {
                 builderCommandPanel.innerHTML = `<div class="panel-tool-menu">${html}</div>`;
                 attachToolListeners(builderCommandPanel);
                 applyDemoButtonHighlights(builderKeypadPanel || builderCommandPanel);
+                applyDemoButtonHighlights(builderVariableRail);
                 return;
             }
             if (!html) {
@@ -12904,10 +13117,11 @@ function renderToolArea() {
 
         function activateTool(toolName) {
             if (workspaceRewriteFlight || uiState.commuteAnimation || uiState.simpleToolAnimation) return;
+            if (!isDemoToolAllowed(toolName)) return;
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (isRecordedRewriteTool(toolName)) {
+                if (toolName === "numericalRewrite" && (exerciseMode === "given" || getCurrentDemoStep()?.rewrite)) {
                     if (compilingMoves) commitRestrictedNumericalRewrite(selected);
                     else playNextWorkspaceRewrite(selected);
                     return;
@@ -13103,7 +13317,7 @@ function renderToolArea() {
             }
 
             const choosingCommute = toolName === "commute" || toolName === "commuteTerms" || toolName === "commuteFactors";
-            if (choosingCommute && !compilingMoves && !isDemoModeActive()) {
+            if (choosingCommute && !compilingMoves) {
                 beginCommuteAnimation();
                 return;
             }
@@ -13127,6 +13341,7 @@ function renderToolArea() {
         function commitRestrictedNumericalRewrite(selected, options) {
             const rewrite = getMatchingPlaybackRewrite(selected);
             if (!rewrite) return false;
+            const guidedPoint = captureGuidedUndoPoint();
             const value = rewrite.to;
             const beforeExpression = getExpressionTextForTrace();
             const from = expressionToFullyParenthesizedText(selected);
@@ -13135,9 +13350,13 @@ function renderToolArea() {
             recordActionForSolution("chooseNumericalRewrite", value, beforeExpression);
             const action = solutionRecorder?.actions.at(-1);
             if (action) action.numericalRewrite = { from, to: value };
+            const event = sessionRecording?.events.at(-1);
+            if (!compilingMoves && !restoringGuidedUndo && event?.type === "action") event.numericalRewrite = { from, to: value };
+            if (isDemoModeActive()) advanceDemoStep();
             numericalRewriteIndex++;
             replaceSelectedRange(textToExpression(value));
             finishOperation(options);
+            rememberGuidedUndoPoint(guidedPoint);
             return true;
         }
 
@@ -13265,8 +13484,8 @@ function renderToolArea() {
 
         function isMinimalPlaybackComplete() {
             const level = getCurrentLevel();
-            return !!level?.playbackData && !buildingStartingExpression &&
-                numericalRewriteIndex === level.playbackData.r.length &&
+            return !!level?.playbackData && !buildingStartingExpression && !uiState.expressionBuilder &&
+                (!isDemoModeActive() || demoStepIndex === getCurrentDemoSteps().length) &&
                 sameExpression(normalizeCloneForMatching(expressionRoot), normalizeCloneForMatching(textToExpression(level.playbackData.g)));
         }
 
@@ -13507,7 +13726,8 @@ function renderToolArea() {
             const cardIndex = rewrites?.findIndex((card, index) => index >= numericalRewriteIndex &&
                 x >= card.x && x <= card.x + card.width && y >= card.y && y <= card.y + card.height) ?? -1;
             if (cardIndex >= 0) {
-                if (cardIndex === numericalRewriteIndex && uiState.stage === "idle" && !playNextWorkspaceRewrite()) {
+                if ((exerciseMode === "given" || cardIndex === numericalRewriteIndex) && uiState.stage === "idle" &&
+                    !playNextWorkspaceRewrite(cloneSelectedRangeNode(), cardIndex)) {
                     setStatus("Select the part of the expression that matches the left side of the next rewrite.");
                 }
                 return;
@@ -13530,7 +13750,8 @@ function renderToolArea() {
                 }
                 return;
             }
-            if (selection.node && (isPointInsideCurrentSelection(x, y) || !isPointInsideExpression(x, y))) {
+            if (selection.node && (!isDemoModeActive() || demoStep?.type === "clear") &&
+                (isPointInsideCurrentSelection(x, y) || !isPointInsideExpression(x, y))) {
                 cancelCurrentWorkspaceSelection();
                 return;
             }
@@ -13544,16 +13765,23 @@ function renderToolArea() {
         function selectWorkspaceTarget(target) {
             if (workspaceRewriteFlight || uiState.simpleToolAnimation || !target) return false;
             const step = getCurrentDemoStep();
+            if (isDemoModeActive()) {
+                const expected = getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
+                if (!expected || expected.node !== target.node || expected.firstPart !== target.firstPart || expected.lastPart !== target.lastPart) return false;
+            }
             const undoPoint = captureGuidedUndoPoint();
-            const selectionUndo = !isDemoModeActive() && !compilingMoves ? captureSelectionUndoState() : null;
+            const selectionUndo = !compilingMoves || isDemoModeActive() ? captureSelectionUndoState() : null;
             if (!growSelectionToInclude(target)) {
                 return false;
             }
 
+            recordSessionStep({ type: "select", expression: expressionToFullyParenthesizedText(cloneSelectedRangeNode()),
+                path: findPathToNode(expressionRoot, selection.node), firstPart: selection.firstPart, lastPart: selection.lastPart,
+                clicks: [{ path: findPathToNode(expressionRoot, target.node), firstPart: target.firstPart, lastPart: target.lastPart }] });
             updateWorkspaceToolbar();
             clearInteraction();
             if (isDemoModeActive() && step?.type === "select") demoSelectionClickIndex++;
-            if (isDemoModeActive() && currentSelectionMatchesDemoStep()) {
+            if (isDemoModeActive() && demoSelectionClickIndex >= getDemoSelectionClickTargets(step).length && currentSelectionMatchesDemoStep()) {
                 advanceDemoStep();
             } else {
                 refreshStatus();
@@ -13815,10 +14043,12 @@ function renderToolArea() {
                 !["Enter", " "].includes(event.key)) return;
             event.preventDefault();
             event.stopPropagation();
-            playNextWorkspaceRewrite();
+            playNextWorkspaceRewrite(cloneSelectedRangeNode(), Number(event.target.dataset.rewriteIndex));
         });
         workspaceSvg.addEventListener("click", event => {
-            if (event.detail === 0 && event.target.closest(".workspace-rewrite-next")) playNextWorkspaceRewrite();
+            if (event.detail === 0 && event.target.closest(".workspace-rewrite-next")) {
+                playNextWorkspaceRewrite(cloneSelectedRangeNode(), Number(event.target.closest(".workspace-rewrite-next").dataset.rewriteIndex));
+            }
         });
 
         function beginWorkspacePointer(event) {

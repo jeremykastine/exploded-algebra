@@ -9,7 +9,7 @@ function extract(name) {
   return m[0];
 }
 let controls = 0;
-const scope = {
+const scope = { exerciseMode: "exact",
   isDemoModeActive: () => true, restoringGuidedUndo: false,
   buildingStartingExpression: true, demoStepIndex: 2, demoSelectionClickIndex: 0,
   selection: { clicks: [] }, clonePlainData: v => JSON.parse(JSON.stringify(v)),

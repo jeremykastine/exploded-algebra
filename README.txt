@@ -1,114 +1,104 @@
 EXPLODED ALGEBRA - WEBSITE FILES
 
-Open index.html first. The launcher works directly from disk (file://) or when
-hosted by a web server such as GitHub Pages.
+Open index.html first. The launcher and uploaded JSON recordings work directly
+from disk (file://) or when hosted, for example on GitHub Pages.
 
-FREE PLAY AND PLAYBACK
+FREE PLAY
 
-Use Exploded Algebra opens Free Play. Build a starting expression and transform
-it with the property tools or the Manual Rewrite pencil. Select the part to
-rewrite and build its replacement. The player checks algebraic equivalence
-exactly, including expressions with variables and fractions. Expressions with
-variables in denominators are compared wherever both sides are defined. A
-denominator that is identically zero is rejected.
+Free Play is separate from the seven JSON exercise modes. Build an origin,
+transform it, and choose Download JSON from the workspace menu. The current
+completed expression becomes the destination. Finish the current entry or
+transformation before downloading. The session continues after downloading.
 
-Playback opens with the starting expression already in place at the upper left
-of the visible workspace. Completed rewrite cards lead diagonally up and left
-toward the original expression. Upcoming cards lead diagonally down and right
-toward the goal. Pan to see the rest of the workspace. A quick swipe coasts to
-a stop. Touch or click the workspace to interrupt it. Choosing a Zoom preset
-returns the working expression to the upper left at the selected scale.
+The pencil permits constant rewrites by default. This includes expressions
+containing variables that equal a constant, such as x + (-1*x), 0*x, and
+x*(1/x). Allow All Equivalent Rewrites switches the Free Play pencil to general
+algebraic equivalence; the same menu item switches it back. The property tools
+remain available under either pencil policy. Rational functions are compared
+where both expressions are defined; identically zero denominators are rejected.
 
-Each rewrite card shows the original piece on the left and its replacement on
-the right. Select a matching part and click the first upcoming card or press
-the Manual Rewrite pencil. The left half moves over the selection and leaves
-for the upper left, opening a blank in the expression. The blank resizes, then
-the right half fills it and joins the left half in the completed list.
+The chronological mathematical recording preserves construction inputs,
+individual selection clicks, selection clearing, tool choices, builder inputs,
+commutation choices, and Undo, including actions subsequently undone. A separate
+interaction log retains click, pointer-release and keyboard events plus rewrite
+policy changes. Pan and zoom do not change the mathematical recording.
 
-A recorded rewrite for 2*3 requires that ordered expression structure.
-The equivalent forms 3*2 and 1+5 require their own pairs. The expression engine's existing flattening of a sum within a sum
-or a product within a product is retained. No commutation, numerical evaluation,
-or identity removal is done by the matching process. Each card is a separate
-step in the recorded sequence, including repeated rewrites. Any selection
-with the structure of the highlighted card can be used.
+SEVEN JSON EXERCISE MODES
 
-Completion requires using each recorded manual rewrite and matching the goal's
-expression tree. A confetti
-celebration occurs once the final transformation settles; reduced-motion
-preferences use a quiet version. Undo restores the expression and the timeline
-at that step. Reset restores the original start
-and rewrite sequence. Pan and zoom are independent of mathematical Undo.
+All seven modes load a JSON recording. Free Play is never one of these modes.
 
-SHARING AND OPENING EXERCISES
+all: Unguided - All Rewrites. Uses only origin and destination; any equivalent
+pencil replacement is allowed. No matching and no initial building stage.
 
-Open as an Exercise starts playback in a new browser tab. Finish the initial
-entry and any active transformation before opening an exercise from Free Play.
-The current completed expression becomes the goal. Only the surviving completed
-manual rewrites are retained. Opening an exercise already in Playback preserves
-its authored start, rewrite sequence, and goal.
+constant: Unguided - Constant Rewrites. Uses only origin and destination;
+constant pencil replacements and all property tools. No matching or building.
 
-Copy the URL from the exercise tab to share it. You can also save the URL in a
-plain-text file. Choose Playback in the workspace menu to open that file, a
-plain moves recording, or an older JSON recording. Exercises open with their
-starting expression already in place.
-Older recordings also open this way, regardless of their saved opening preference.
+given: Unguided - Given Rewrites. Starts with independent matching. The supplied
+pencil pairs are then available in any order, including repeated authored pairs.
+Select the matching subexpression and click its card or the pencil. No building.
 
-Legacy version-1/version-2 action streams are reconstructed silently using the
-same builder and transformation engine, then reduced to their start, ordered
-manual rewrites, and final expression. Completed legacy JSON histories are
-reduced in the same way. Old checkpoint-only files cannot establish their
-manual rewrite sequence and must be re-recorded.
+exact-build: Guided - Exact, Including Building. Yellow prompts require the
+recorded building inputs, selection clicks, tool choices, and transformations.
+No matching. Includes the complete history of the construction, including Undo.
 
-A player URL without an exercise opens Free Play; mode=free and legacy
-mode=creative links also open Free Play. The former Problem Editor URL forwards
-to Free Play. The editor=1 parameter is retired. Each tab has its own state.
-Legacy hosted recordings can still use exploded-algebra.html?level=path.json.
+exact: Guided - Exact, Without Building. Origin is supplied automatically, then
+yellow prompts require the original solution interactions. No matching.
 
-MINIMAL EXERCISE FORMAT (VERSION 4)
+shortcuts: Guided - Rewrite Shortcuts. Follows the recorded solution, replacing
+each completed manual pencil entry with a supplied rewrite card. No building
+or matching. Other property operations and selections remain guided.
 
-moves-codec.js defines the versioned wire format. New exercise exports have:
-4.<compressed-payload>.<eight-hex-digit-checksum>
+shortcuts-match: Guided - Rewrite Shortcuts and Matching. Adds matching with
+yellow prompts for each first card and its partner. Those prompts are generated
+from the recorded pairs. Then follows the shortcut solution. No building.
 
-The payload is compact JSON with exactly three fields:
-  s: starting expression, in existing fully parenthesized expression text
-  r: ordered array of [original expression, replacement expression] pairs
-  g: final goal, in the same fully parenthesized expression text
+A matching stage with no pairs is skipped. Guided construction is unavailable
+when the recording has no complete initial construction. Recordings containing
+only endpoints can still open in all, constant, or given mode. The goal is an
+expression structure, not just an equivalent value. Unguided completion needs
+the destination; guided completion also needs the full recorded sequence.
 
-The empty rewrite array is valid for exercises using algebraic properties only.
-Manual rewrite pairs can contain numbers and variables. The serialized format
-preserves pair direction, order and duplicates.
-Neither display notation nor button presses, selections, intermediate states,
-animation settings or the learner's current progress enter this payload.
+Guided Undo returns to the preceding recorded interaction and restores its
+yellow prompt. A recorded Undo is itself highlighted and reproduced. Reset
+restarts the chosen mode, including its matching or construction stage.
 
-Versions 3 and 4 use the same compression. UTF-8 JSON is compressed with LZW, whose initial
-dictionary is the 256 possible byte values. New phrases receive consecutive
-codes starting at 256. Each code is an unsigned LEB128 integer. The resulting
-bytes use unpadded Base64url. The checksum is the existing 32-bit FNV-1a of the
-ASCII version and encoded payload separated by a period. It
-detects accidental corruption, not authenticity. Size limits apply both to the
-encoded input and expanded content. The codec is synchronous and needs no CDN,
-compression library or browser compression API, including from file://.
+OPENING AND LINKING
 
-LEGACY MOVES FORMAT (READ COMPATIBILITY)
+Open JSON Exercise loads a recording from disk. Download JSON replaces the old
+Open as an Exercise action. Sharing no longer embeds mathematical data in URLs.
+Old compressed moves links and old JSON level formats are retired.
 
-Version 3 has an additional field between the version and the compressed
-payload. The checksum covers that field, and Playback ignores its value
-when opening the exercise.
+A hosted recording can use:
+  exploded-algebra.html?file=exercises/example.json&mode=constant
+  exploded-algebra.html?file=exercises/example.json&mode=ask
 
-Versions 1 and 2 retain their original interpretation:
-<version>.<build-default-0-or-1>.<action-stream>.<eight-hex-digit-checksum>
+mode accepts all, constant, given, exact-build, exact, shortcuts,
+shortcuts-match, or ask. Omit mode to use the JSON's defaultMode, or ask if that
+is absent. ask opens one mode chooser; building and matching are fixed by the
+selected mode rather than independent options. An explicit URL mode overrides
+the file default, including for files chosen through Open JSON Exercise.
+The Exercises.html uploader also passes mode through, defaulting to ask.
+A local file needs the file picker; file:// cannot fetch neighboring JSON.
 
-Button characters: 0123456789ABCDEFGHIJKLMNOPQRSTUV.
-Digits enter digits. A/B/C enter x/y/z; D cycles XYZ; E/F enter sum/product;
-G enters inverse; H enters negative one; I submits. J-U encode contextual
-transformation buttons in the permanent ExplodedAlgebraMoves.commands order.
-V extends a position code beyond the ordinary 32-position alphabet.
-Position characters: WXYZabcdefghijklmnopqrstuvwxyz-_.
-Positions 0-31 use one character. Positions 32-1023 use V and two base-32 digits.
+JSON RECORDING FORMAT
 
-Version 1 numbers values and inverse headers. Version 2 also numbers operation
-separators in expression reading order. Existing button codes and both target
-numberings must remain stable for migration. New exports always use version 4.
+exercise-session.js validates format "exploded-algebra-recording", formatVersion 1.
+A recording has origin and destination in fully parenthesized expression text,
+rewrites as [from, to] pairs, building and solution as chronological action arrays,
+and optional title, createdAt, defaultMode, and interactions. Downloaded files
+include all of these. Endpoint-only files may omit the action arrays and rewrites.
+
+Action types are select (expression, path, firstPart, lastPart, and individual
+click targets), clear, tool (tool), builder (action and optional value/flowVersion),
+action (action and optional value/input), commuteChoice (relativeIndex), and undo.
+Completed manual submissions also include numericalRewrite {from, to} and
+resultExpression. Initial submissions have initialSubmit: true. Events carry
+elapsed milliseconds in at. Building includes the entire chronological prefix
+through the final initial submission; solution starts from that origin.
+
+The full recording is retained independently of the current Undo cursor. The
+old moves-codec.js is used internally for selectable object numbering; its
+compressed-URL exporter is not part of the sharing or exercise-loading flow.
 
 DISTRIBUTION ANIMATION
 
@@ -162,10 +152,10 @@ See EXPONENT_IMPLEMENTATION_ARCHIVE.md for the archived design.
 
 VALIDATION
 
-The tests directory contains Node validation scripts for the codec, builder,
-renderer, selection, Undo, expression notation and numerical restrictions.
-validate-playback-browser.js requires Playwright and a Chromium installation;
-set CHROMIUM_PATH to use a system executable. It checks Free Play authoring,
-new and legacy imports, numerical ordering and repetitions, alternative algebra
-routes, goal matching, Undo, starting builds, sharing, both animation directions,
-large factors, partial selections, cancellation, reduced motion and mobile size.
+node tests/validate-exercise-session.js checks JSON validation, mode availability,
+shortcut compilation, and exact symbolic constant detection.
+CHROMIUM_PATH=/path/to/chromium node tests/validate-exercise-modes-browser.js
+checks the seven modes through the real app: authoring, JSON download/upload,
+hosted links, ask, guided clicks and Undo, matching prompts, unordered given
+rewrites, policy enforcement and completion. Other renderer, builder, selection,
+animation and notation validations remain in tests/.

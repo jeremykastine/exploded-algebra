@@ -46,18 +46,18 @@
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-24T11:14:03-05:00">12/24/26, 11:14 AM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-25T01:26:30-05:00">12/25/26, 1:26 AM EST</time></p>
   <main>
     <h1>Try Exploded Algebra</h1>
-    <p><a href="exploded-algebra.html">Use Exploded Algebra</a> to build and transform your own expression, or choose Playback from the workspace menu to work through a saved exercise.</p>
-    <p>Open an exercise text file to reach its goal using the recorded numerical rewrites. Older JSON recordings also work.</p>
+    <p><a href="exploded-algebra.html">Use Exploded Algebra</a> to build and transform your own expression, or choose Open JSON Exercise from the workspace menu to work through a saved recording.</p>
+    <p>Open a JSON recording, then choose one of seven guided or unguided exercise modes.</p>
     <div class="upload-row">
-      <label for="customLevelFileInput">Open a moves file:</label>
-      <input id="customLevelFileInput" type="file" accept=".txt,text/plain,.json,application/json">
+      <label for="customLevelFileInput">Open a JSON recording:</label>
+      <input id="customLevelFileInput" type="file" accept=".json,application/json">
       <span id="customLevelFileStatus" aria-live="polite"></span>
     </div>
   </main>
-  <script src="moves-codec.js?v=20261216-minimal-playback"></script>
+  <script src="exercise-session.js?v=20261225-seven-modes"></script>
   <script src="level-transfer.js?v=20261116-player-menu"></script>
   <script>
     const fileInput = document.getElementById("customLevelFileInput");
@@ -69,9 +69,8 @@
       const player = window.open("about:blank", "_blank") || window;
       try {
         const text = (await file.text()).trim();
-        if (text.startsWith("{")) JSON.parse(text);
-        else ExplodedAlgebraMoves.decode(text);
-        const options = { mode: "playback" };
+        ExplodedAlgebraSession.validate(JSON.parse(text));
+        const options = { mode: new URLSearchParams(location.search).get("mode") || "ask" };
         ExplodedAlgebraTransfer.open("exploded-algebra.html", { source: "custom", level: file.name, ...options },
           { fileName: file.name, text }, player);
         fileStatus.textContent = "";
