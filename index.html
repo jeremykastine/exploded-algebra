@@ -54,6 +54,17 @@
       line-height: 1.35;
     }
 
+    .mini-intros {
+      width: min(100%, 620px);
+      margin: 44px auto 0;
+      line-height: 1.5;
+    }
+    .mini-intros h2 { margin: 0 0 12px; font-size: 1.35rem; }
+    .mini-intros ul { padding-left: 1.4rem; }
+    .mini-intros li { margin: 9px 0; }
+    .mini-intros a { color: #111; text-underline-offset: 3px; }
+    .mini-intros a:focus-visible { outline: 3px solid #78aeda; outline-offset: 3px; }
+
     .choice:hover { background: #f3f3f3; }
     .choice:focus-visible { outline: 4px solid #78aeda; outline-offset: 4px; }
 
@@ -65,13 +76,20 @@
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-25T15:04:20-05:00">12/25/26, 3:04 PM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-25T15:42:47-05:00">12/25/26, 3:42 PM EST</time></p>
   <main>
     <h1>Welcome to Exploded Algebra</h1>
     <nav class="choices" aria-label="Choose how to begin">
       <a class="choice" href="exploded-algebra.html">Use Exploded Algebra</a>
       <a class="choice" href="Introduction.html">Learn About Exploded Algebra</a>
     </nav>
+    <section class="mini-intros" aria-labelledby="mini-intros-heading">
+      <h2 id="mini-intros-heading">Explore Exploded Algebra</h2>
+      <p>Short introductions, each with a guided example to try.</p>
+      <ul>
+        <li><a href="intros/swap-terms.html">Swap the terms, keep the value</a></li>
+      </ul>
+    </section>
   </main>
 </body>
 </html>

@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Swap the terms, keep the value",
+  "defaultMode": "tour-mode-a",
+  "origin": "((2)+(7))",
+  "destination": "((7)+(2))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((2)+(7))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    }
+  ]
+}
