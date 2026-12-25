@@ -37,9 +37,11 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
-for (const label of ["Zoom", "Reset", "Free Play / New Expression", "Open JSON Exercise…", "Download JSON"]) {
+for (const label of ["Zoom", "Reset", "Open JSON Exercise…", "Download JSON"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
+assert(!playerHtml.includes('data-workspace-action="newExpression"') &&
+    !playerHtml.includes('data-workspace-action="changePlaybackMode"'), "Reset replaces the separate restart and mode-switching options");
 assert.deepEqual(Array.from(workspaceMenu.matchAll(/data-workspace-action="zoomPreset" data-zoom="([^"]+)" role="menuitem">(\d+)%/g),
     match => [Number(match[1]), Number(match[2])]), [[0.5, 50], [0.75, 75], [1, 100], [1.5, 150], [2, 200]]);
 assert(!/data-workspace-action="(?:zoomIn|zoomOut|resetZoom)"/.test(playerHtml));

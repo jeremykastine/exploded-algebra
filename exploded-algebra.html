@@ -4403,7 +4403,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T13:29:03-05:00">12/25/26, 1:29 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T13:45:47-05:00">12/25/26, 1:45 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4451,10 +4451,8 @@
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="2" role="menuitem">200%</button>
                                 </div>
                                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
-                                <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
                                 <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
                                 <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Open JSON Exercise…</button>
-                                <button type="button" data-workspace-action="changePlaybackMode" role="menuitem" aria-haspopup="dialog" hidden>Change Playback Mode…</button>
                                 <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
                             </div>
                         </div>
@@ -4502,7 +4500,7 @@
         <details id="matchingPlaybackMenu" class="matching-playback-menu">
             <summary aria-label="Playback menu">☰</summary>
             <div role="menu" aria-label="Playback options">
-                <button id="matchingChangePlaybackMode" type="button" role="menuitem" aria-haspopup="dialog">Change Playback Mode…</button>
+                <button id="matchingResetRun" type="button" role="menuitem" aria-haspopup="dialog">Reset</button>
             </div>
         </details>
         <p id="rewriteMatchingStatus" class="rewrite-matching-status" role="status" aria-atomic="true"></p>
@@ -4525,7 +4523,7 @@
             <label for="exerciseModeSelect">How would you like to work?</label>
             <select id="exerciseModeSelect" required></select>
             <p id="exerciseModeDescription"></p>
-            <p id="exerciseModeRestartNote" hidden>Changing modes restarts this exercise from its origin.</p>
+            <p id="exerciseModeRestartNote" hidden>Start again from the origin in the same mode or choose another mode.</p>
             <div class="workspace-dialog-actions">
                 <button type="button" id="exerciseModeCancel">Cancel</button>
                 <button type="submit">Start</button>
@@ -4539,7 +4537,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261225-tour-selections"></script>
+    <script src="exploded-algebra-tool.js?v=20261225-unified-reset"></script>
 
 </body>
 </html>

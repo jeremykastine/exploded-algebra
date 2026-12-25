@@ -3553,12 +3553,6 @@ Promise.resolve().then(() => {
             exerciseModeDialog.showModal();
         }
 
-        function changePlaybackMode() {
-            if (!loadedExerciseData) return;
-            document.getElementById("matchingPlaybackMenu").open = false;
-            showExerciseModeChooser(loadedExerciseData, true);
-        }
-
         function updateExerciseModeDescription() {
             document.getElementById("exerciseModeDescription").textContent =
                 ExplodedAlgebraSession.modes[exerciseModeSelect.value].description;
@@ -4377,7 +4371,8 @@ Promise.resolve().then(() => {
         function updateExerciseMenu(level) {
             resetRunButton.disabled = !level;
             downloadJsonButton.disabled = !level;
-            document.querySelector('[data-workspace-action="changePlaybackMode"]').hidden = !loadedExerciseData;
+            if (loadedExerciseData) resetRunButton.setAttribute("aria-haspopup", "dialog");
+            else resetRunButton.removeAttribute("aria-haspopup");
             const policyButton = document.querySelector('[data-workspace-action="toggleRewritePolicy"]');
             policyButton.hidden = !level?.creative;
             policyButton.textContent = freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only";
@@ -4682,13 +4677,12 @@ Promise.resolve().then(() => {
             currentExpressionRoot = textToExpression(level.startExpression);
             currentExpressionRoot = normalizeExpressionTree(currentExpressionRoot);
             expressionRoot = currentExpressionRoot;
-            const view = buildingStartingExpression ? takeNewExpressionView() : null;
-            workspaceZoom = view?.zoom ?? 1;
-            workspacePanX = view?.panX ?? 0;
-            workspacePanY = view?.panY ?? 0;
+            workspaceZoom = 1;
+            workspacePanX = 0;
+            workspacePanY = 0;
             workspaceHomeLeft = null;
             workspaceHomeTop = null;
-            workspaceViewManuallyPanned = view?.manuallyPanned === true;
+            workspaceViewManuallyPanned = false;
             inspectSavedExpressionRoot = null;
             uiState.mode = "edit";
             uiState.inspectStepIndex = -1;
@@ -4774,7 +4768,12 @@ Promise.resolve().then(() => {
         }
 
         function resetCurrentRun() {
-            loadLevel(currentLevelIndex, getCurrentLevel()?.creative);
+            if (loadedExerciseData) {
+                document.getElementById("matchingPlaybackMenu").open = false;
+                showExerciseModeChooser(loadedExerciseData, true);
+            } else {
+                loadLevel(currentLevelIndex, getCurrentLevel()?.creative);
+            }
         }
 
         function initializeExplodedAlgebra() {
@@ -4804,7 +4803,7 @@ Promise.resolve().then(() => {
                 } catch (error) { document.getElementById("exerciseModeDescription").textContent = error.message; }
             });
             document.getElementById("exerciseModeCancel").addEventListener("click", () => exerciseModeDialog.close());
-            document.getElementById("matchingChangePlaybackMode").addEventListener("click", changePlaybackMode);
+            document.getElementById("matchingResetRun").addEventListener("click", resetCurrentRun);
             exerciseModeDialog.addEventListener("close", () => {
                 if (pendingExercise) {
                     pendingExercise = null;
@@ -4888,23 +4887,11 @@ Promise.resolve().then(() => {
                         workspaceUtilityMenuToggle.focus({ preventScroll: true });
                     } else if (button.dataset.workspaceAction === "resetRun") {
                         resetCurrentRun();
-                        workspaceUtilityMenuToggle.focus();
-                    } else if (button.dataset.workspaceAction === "newExpression") {
-                        try {
-                            window.sessionStorage.setItem(NEW_EXPRESSION_VIEW_KEY, JSON.stringify({
-                                zoom: workspaceZoom,
-                                panX: workspacePanX,
-                                panY: workspacePanY,
-                                manuallyPanned: workspaceViewManuallyPanned
-                            }));
-                        } catch {} // Navigation also works with storage disabled.
-                        window.location.assign("exploded-algebra.html");
+                        if (!exerciseModeDialog.open) workspaceUtilityMenuToggle.focus();
                     } else if (button.dataset.workspaceAction === "openExercise") {
                         openExerciseForm.reset();
                         openExerciseError.hidden = true;
                         openExerciseDialog.showModal();
-                    } else if (button.dataset.workspaceAction === "changePlaybackMode") {
-                        changePlaybackMode();
                     } else if (button.dataset.workspaceAction === "toggleRewritePolicy") {
                         if (!getCurrentLevel()?.creative) return;
                         freeRewritePolicy = freeRewritePolicy === "constant" ? "all" : "constant";
@@ -5181,7 +5168,6 @@ ctx.font = SETTINGS.textFont;
         const WORKSPACE_ZOOM_MIN = 0.5;
         const WORKSPACE_ZOOM_MAX = 3;
         const WORKSPACE_ZOOM_STEP = 1.25;
-        const NEW_EXPRESSION_VIEW_KEY = "explodedAlgebraNewExpressionView";
         let workspaceZoom = 1;
         let workspacePanX = 0;
         let workspacePanY = 0;
@@ -5393,18 +5379,6 @@ ctx.font = SETTINGS.textFont;
                 scheduleTopPanelHeightUpdate(getCurrentLevel());
                 pendingResponsiveWorkspaceView = null;
             });
-        }
-
-        function takeNewExpressionView() {
-            try {
-                const serialized = window.sessionStorage.getItem(NEW_EXPRESSION_VIEW_KEY);
-                window.sessionStorage.removeItem(NEW_EXPRESSION_VIEW_KEY);
-                const view = JSON.parse(serialized);
-                return view && [view.zoom, view.panX, view.panY].every(Number.isFinite) &&
-                    view.zoom >= WORKSPACE_ZOOM_MIN && view.zoom <= WORKSPACE_ZOOM_MAX ? view : null;
-            } catch {
-                return null;
-            }
         }
 
         function setStatus(message) {
@@ -13588,7 +13562,7 @@ ctx.font = SETTINGS.textFont;
             }
             if (isDemoModeActive() && !getCurrentDemoStep() && uiState.stage !== "postview") {
                 maybeCelebrateGuidedCompletion();
-                setStatus("Guided replay complete. Use Reset to replay it or Free Play to start a new expression.");
+                setStatus("Guided replay complete. Use Reset to choose a mode and start again.");
                 return;
             }
             if (uiState.stage === "postview" && uiState.postviewData) {

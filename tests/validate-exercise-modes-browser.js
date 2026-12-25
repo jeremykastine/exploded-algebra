@@ -145,26 +145,58 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(await playback.evaluate(() => testSession.original()), JSON.parse(downloaded));
         assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
         assert.equal((await state()).mode, null, 'The author remains in Free Play');
+        // The same Reset menu item creates a fresh Free Play expression without a mode prompt.
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        assert.equal(await page.getByRole('menuitem',{name:'Reset',exact:true}).count(),1);
+        assert.equal(await page.getByRole('menuitem',{name:'Free Play / New Expression',exact:true}).count(),0);
+        assert.equal(await page.getByRole('menuitem',{name:'Change Playback Mode…',exact:true}).count(),0);
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        assert((await state()).building);
+        assert.equal(await page.locator('#exerciseModeDialog').isVisible(),false);
+        await build('digit','9'); await build('submit');
+        const fresh = await page.evaluate(()=>testSession.snapshot());
+        assert.equal(fresh.origin,'(9)'); assert.equal(fresh.destination,'(9)');
+        assert.equal(fresh.solution.length,0,'Reset clears the previous solution recording');
+        // Reset also clears an unfinished initial entry.
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        await build('digit','7');
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        await build('digit','8'); await build('submit');
+        assert.equal((await state()).text,'(8)');
+
         // Switching uses the original recording, even after a different learner route.
         await playback.evaluate(() => {
             testSession.select([],0,1); testSession.activateTool('numericalRewrite');
             for (const [a,v] of [['digit','1'],['pendingOperation','sum'],['digit','4'],['submit','']]) testSession.performBuilderAction(a,v);
         });
-        const switchMode = async (mode, matching = false) => {
+        const openReset = async (matching = false) => {
+            const currentMode = await playback.evaluate(() => testSession.state().mode);
             if (matching) {
                 await playback.locator('#matchingPlaybackMenu summary').click();
-                await playback.locator('#matchingChangePlaybackMode').click();
+                await playback.locator('#matchingResetRun').click();
             } else {
                 await playback.locator('#workspaceUtilityMenuToggle').click();
-                await playback.getByRole('menuitem', {name: 'Change Playback Mode…', exact:true}).click();
+                await playback.getByRole('menuitem', {name: 'Reset', exact:true}).click();
             }
             assert(await playback.locator('#exerciseModeRestartNote').isVisible());
+            assert.equal(await playback.locator('#exerciseModeSelect').inputValue(),currentMode,'Reset keeps the current mode selected');
+        };
+        const switchMode = async (mode, matching = false) => {
+            await openReset(matching);
             await playback.locator('#exerciseModeSelect').selectOption(mode);
             await playback.getByRole('button', {name:'Start', exact:true}).click();
             assert.equal(await playback.evaluate(() => testSession.state().mode), mode);
             assert.equal(new URL(playback.url()).searchParams.get('mode'), mode);
             assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
         };
+        const learnerPosition = await playback.evaluate(() => testSession.state().text);
+        await openReset();
+        await playback.locator('#exerciseModeCancel').click();
+        assert.equal(await playback.evaluate(() => testSession.state().text),learnerPosition,'Canceling Reset keeps the current work');
+        await switchMode('figure-it-out-yourself-mode');
+        assert.deepEqual(await playback.evaluate(() => testSession.original()),JSON.parse(downloaded),'Reset retains the original JSON');
         await switchMode('tour-mode-a');
         assert.equal(await playback.evaluate(() => testSession.state().next.type), 'select');
         await switchMode('have-some-rewrites-mode');
@@ -175,7 +207,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await playback.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
         // Cancel leaves the active matching activity intact.
         await playback.locator('#matchingPlaybackMenu summary').click();
-        await playback.locator('#matchingChangePlaybackMode').click();
+        await playback.locator('#matchingResetRun').click();
         await playback.locator('#exerciseModeCancel').click();
         assert(await playback.locator('#rewriteMatchingStage').isVisible());
         await switchMode('cheat-a-little-mode', true);
@@ -461,6 +493,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert((await page.locator('#workspaceError').textContent()).includes('JSON downloaded'));
         await page.evaluate(() => { window.open = window.savedOpenForTest; });
         assert.deepEqual(errors, []);
-        console.log('Six named modes, download-to-playback, mode switching, hosted links, ask, guided matching, Undo, and constant policies passed.');
+        console.log('Six named modes, download-to-playback, unified Reset, hosted links, ask, guided matching, Undo, and constant policies passed.');
     } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

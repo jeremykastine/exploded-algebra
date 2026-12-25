@@ -61,7 +61,8 @@ A matching stage with no pairs is skipped. Tours need a recorded solution;
 endpoint-only files can still use the three independent modes. Completion
 requires the destination's expression structure. Tours also require the full
 recorded sequence. Guided Undo restores the preceding interaction and its
-yellow prompt. Reset restarts the chosen mode, including matching if present.
+yellow prompt. Reset offers the mode chooser again, with the current mode
+selected. Starting again includes matching if present.
 
 DOWNLOAD, OPENING, AND MODE SWITCHING
 
@@ -71,12 +72,14 @@ stays open. The recording is transferred through tab storage, with window.name
 as fallback; no mathematical data is embedded in the URL. If the browser blocks
 the new tab, the JSON still downloads and the app reports the blocked opening.
 
-Open JSON Exercise loads a recording from disk. Use Change Playback Mode in
-the workspace menu to select another mode. The matching screen has its own
-Playback menu with the same option. Mode changes restart the original
-recording from its origin and keep its authored rewrite pairs and solution,
-even if the learner has taken another route. Canceling keeps the current
-activity intact. The selected mode is reflected in the URL and survives reload.
+Open JSON Exercise loads a recording from disk. Reset is the single menu
+option for starting again: in Free Play it opens a fresh expression builder;
+in playback it offers the current JSON's mode chooser. The matching screen
+has Reset in its Playback menu too. Restarting in the same or another mode
+uses the original recording from its origin and keeps its authored rewrite
+pairs and solution, even if the learner has taken another route. Canceling
+keeps the current activity intact. The selected mode is reflected in the URL
+and survives reload.
 
 Hosted recordings can use:
   exploded-algebra.html?file=exercises/example.json&mode=figure-it-out-yourself-mode
