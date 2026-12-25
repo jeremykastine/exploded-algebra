@@ -1,0 +1,53 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "See what belongs together",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((2)+(3))*(4))",
+  "destination": "((5)*(4))",
+  "building": [],
+  "rewrites": [
+    [
+      "((2)+(3))",
+      "(5)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((2)+(3))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((2)+(3))",
+        "to": "(5)"
+      },
+      "resultExpression": "((5)*(4))"
+    }
+  ]
+}
