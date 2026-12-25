@@ -281,7 +281,7 @@ assert.equal(frames.size, 0, "Reduced-motion preferences suppress the glide");
 assert(
     /function getDefaultWorkspacePan\(\)[\s\S]*?getWorkspaceContentBounds\(\)[\s\S]*?viewportBounds\.left[\s\S]*?viewLeft \* workspaceZoom[\s\S]*?function resetWorkspacePanToDefault/.test(playerJs)
         && /scheduleResponsiveLayoutRecalculation\(\)[\s\S]*?workspaceViewManuallyPanned[\s\S]*?resetWorkspacePanToDefault\(\)/.test(playerJs),
-    "Responsive mode changes must keep the working expression anchored beside the default toolbar"
+    "Responsive mode changes must keep the working expression anchored at the viewport origin"
 );
 assert(
     /#svgContainer, #expressionWorkspaceSvg\s*\{[^}]*touch-action: none;/.test(playerHtml),
@@ -308,8 +308,7 @@ const boundsScope = vm.createContext({
     workspaceSceneBounds: null, workspaceHomeLeft: null, workspaceHomeTop: null,
     expressionRoot: {}, workspaceZoom: 1,
     svgContainer: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
-    getFloatingPaletteViewportBounds: () => ({ left: 10, top: 10, right: 850 }),
-    getFloatingPaletteLimits: () => ({ defaultWidth: 200 }),
+    getWorkspaceViewportOrigin: () => ({ left: 0, top: 0 }),
     clampWorkspacePan: (x, y) => ({ x, y })
 });
 for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
@@ -317,21 +316,22 @@ for (const name of ['getWorkspaceContentBounds', 'getDefaultWorkspacePan']) {
     vm.runInContext(match[0], boundsScope);
 }
 assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds())), { left: 4, top: 4, right: 76, bottom: 96 });
-assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: 222, y: 6 });
+assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: -4, y: -4 });
 boundsScope.SETTINGS.expressionOutline = false;
 assert.equal(boundsScope.getWorkspaceContentBounds().left, 20);
 boundsScope.workspaceSceneBounds = { left: 20, top: 20, right: 850, bottom: 900 };
 assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getWorkspaceContentBounds())), boundsScope.workspaceSceneBounds,
     "Pan bounds extend to the full width and height of the layout");
-assert.equal(boundsScope.getDefaultWorkspacePan().y, -10,
+assert.equal(boundsScope.getDefaultWorkspacePan().y, -20,
     "Reset aligns the expression layout with the top of the safe area");
 boundsScope.workspaceHomeLeft = 700;
 boundsScope.workspaceHomeTop = 200;
 boundsScope.workspaceSceneBounds.top = -400;
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -474,
+assert.equal(boundsScope.getDefaultWorkspacePan().x, -700,
     "Playback starts and resets at the working expression");
-assert.equal(boundsScope.getDefaultWorkspacePan().y, -190,
+assert.equal(boundsScope.getDefaultWorkspacePan().y, -200,
     "Completed cards above the expression do not change the reset position");
-boundsScope.getFloatingPaletteViewportBounds = () => ({ left: 10, top: 10, right: 300 });
-assert.equal(boundsScope.getDefaultWorkspacePan().x, -474,
-    "A narrow workspace also starts at the working expression");
+boundsScope.workspaceZoom = 2;
+boundsScope.getWorkspaceViewportOrigin = () => ({ left: 5, top: 20 });
+assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: -1395, y: -380 },
+    "Zoom resets respect the viewport origin (including a safe-area offset) independently of toolbar size");

@@ -1379,6 +1379,9 @@ Promise.resolve().then(() => {
                 : window.innerWidth > window.innerHeight;
         }
 
+        // Builder numerals occupy this fraction of a square control cell.
+        const PALETTE_DIGIT_CELL_RATIO = 0.48;
+
         function applyResponsivePaletteSize(panel, content) {
             if (!panel || !content) {
                 return null;
@@ -1392,6 +1395,7 @@ Promise.resolve().then(() => {
                 Math.min(1.18, Math.pow(effectiveSize / comfortableCellSize, 0.45))
             );
             panel.style.setProperty("--main-key-size", `${effectiveSize}px`);
+            panel.style.setProperty("--palette-digit-size", `${effectiveSize * PALETTE_DIGIT_CELL_RATIO}px`);
             panel.style.setProperty("--main-icon-size", `${1.7 * contentScale}rem`);
             panel.style.setProperty("--palette-content-scale", contentScale.toFixed(3));
             // Match the menu's original size at the default 23rem / 9-cell toolbar.
@@ -2013,6 +2017,8 @@ Promise.resolve().then(() => {
         let conventionalPanelDefaultHeight = null;
         let floatingPalettePreference;
         let floatingPaletteInteraction = null;
+        // Capture the starting box at 100% zoom, not its changing live width.
+        let initialWorkspaceBoxWidth = null;
         let floatingPaletteSafeArea = { top: 0, right: 0, left: 0 };
 
         function getViewportHeight() {
@@ -2055,6 +2061,18 @@ Promise.resolve().then(() => {
             probe.remove();
         }
 
+        function isPortraitPhoneViewport(width = getViewportWidth(), height = getViewportHeight()) {
+            return width <= 600 && height > width;
+        }
+
+        function getWorkspaceViewportOrigin() {
+            const viewport = window.visualViewport;
+            return {
+                left: (viewport?.offsetLeft ?? 0) + floatingPaletteSafeArea.left,
+                top: (viewport?.offsetTop ?? 0) + floatingPaletteSafeArea.top
+            };
+        }
+
         function getFloatingPaletteViewportBounds() {
             const viewport = window.visualViewport;
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
@@ -2066,7 +2084,8 @@ Promise.resolve().then(() => {
             const safeLeft = Math.min(floatingPaletteSafeArea.left, Math.max(0, viewportWidth - 1));
             const safeRight = Math.min(floatingPaletteSafeArea.right, Math.max(0, viewportWidth - safeLeft - 1));
             const safeTop = Math.min(floatingPaletteSafeArea.top, Math.max(0, viewportHeight - 1));
-            const horizontalMargin = Math.min(safetyMargin, Math.max(0, (viewportWidth - safeLeft - safeRight - 1) / 2));
+            const horizontalMargin = isPortraitPhoneViewport(viewportWidth, viewportHeight) ? 0
+                : Math.min(safetyMargin, Math.max(0, (viewportWidth - safeLeft - safeRight - 1) / 2));
             const verticalMargin = Math.min(safetyMargin, Math.max(0, viewportHeight - safeTop - 1));
             const top = viewportTop + safeTop + verticalMargin;
             return {
@@ -2079,15 +2098,19 @@ Promise.resolve().then(() => {
 
         function getFloatingPaletteLimits(bounds = getFloatingPaletteViewportBounds()) {
             const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-            const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
             const style = window.getComputedStyle(bottomControlsPanel);
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
             const gridRatio = (columns + 2) / rows;
             const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rootFontSize * 0.75);
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
-            const defaultWidth = Math.min(maximumWidth, rootFontSize * (coarsePointer ? 20 : 23),
-                (bounds.right - bounds.left) * 0.58);
+            // Both control modes share the same default cell size, even in a
+            // short viewport where the four-row builder is the limiting case.
+            const maximumDefaultWidth = Math.max(1, Math.min(bounds.right - bounds.left,
+                heightAvailable * (columns + 2) / Math.max(rows, 4)));
+            const matchingWidth = parseFontSize(SETTINGS.textFont) / PALETTE_DIGIT_CELL_RATIO * (columns + 2);
+            const defaultWidth = Math.min(maximumDefaultWidth,
+                isPortraitPhoneViewport() ? bounds.right - bounds.left : matchingWidth);
             return {
                 gridRatio,
                 minimumWidth: Math.min(defaultWidth, rootFontSize * 2.5 * columns),
@@ -2254,7 +2277,8 @@ Promise.resolve().then(() => {
                 ...(floatingPalettePreference
                     ? { right: bounds.right - floatingPalettePreference.rightRem * rootFontSize,
                         bottom: bounds.bottom - floatingPalettePreference.bottomRem * rootFontSize }
-                    : { left: bounds.left }),
+                    : { left: isPortraitPhoneViewport() ? bounds.left
+                        : getWorkspaceViewportOrigin().left + (initialWorkspaceBoxWidth ?? 0) }),
                 width
             }, bounds, limits);
         }
@@ -4755,6 +4779,7 @@ Promise.resolve().then(() => {
             workspacePanY = 0;
             workspaceHomeLeft = null;
             workspaceHomeTop = null;
+            if (!restoringGuidedUndo) initialWorkspaceBoxWidth = null;
             workspaceViewManuallyPanned = false;
             inspectSavedExpressionRoot = null;
             uiState.mode = "edit";
@@ -5361,12 +5386,11 @@ ctx.font = SETTINGS.textFont;
             }
             const contentBounds = getWorkspaceContentBounds();
             const containerBounds = svgContainer.getBoundingClientRect();
-            const viewportBounds = getFloatingPaletteViewportBounds();
+            const viewportBounds = getWorkspaceViewportOrigin();
             const viewLeft = workspaceHomeLeft ?? contentBounds.left;
             const viewTop = workspaceHomeTop ?? contentBounds.top;
             return clampWorkspacePan(
-                viewportBounds.left + getFloatingPaletteLimits(viewportBounds).defaultWidth + 16
-                    - containerBounds.left - viewLeft * workspaceZoom,
+                viewportBounds.left - containerBounds.left - viewLeft * workspaceZoom,
                 viewportBounds.top - containerBounds.top - viewTop * workspaceZoom
             );
         }
@@ -7200,6 +7224,10 @@ ctx.font = SETTINGS.textFont;
             };
             const boxWidth = box.right - box.left;
             const boxHeight = box.bottom - box.top;
+            if (initialWorkspaceBoxWidth === null) {
+                initialWorkspaceBoxWidth = boxWidth;
+                layoutFloatingPalette();
+            }
             ctx.save();
             ctx.fillStyle = "#ffffff";
             ctx.globalAlpha = 1;
@@ -11397,6 +11425,7 @@ ctx.font = SETTINGS.textFont;
                 expressionRoot = completed;
                 resetSolutionRecorderForCurrentLevel();
                 buildingStartingExpression = false;
+                if (!compilingMoves && !restoringGuidedUndo) initialWorkspaceBoxWidth = null;
                 if (isDemoModeActive()) advanceDemoStep();
                 else resetDemoStateForCurrentLevel();
                 finishOperation();

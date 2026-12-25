@@ -3376,7 +3376,7 @@
         }
         .builder-keypad-panel [data-builder-action="digit"],
         .builder-keypad-panel .builder-key-symbol {
-            font-size: clamp(20px, calc(var(--main-key-size) * 0.48), 30px) !important;
+            font-size: var(--palette-digit-size, calc(var(--main-key-size) * 0.48)) !important;
             font-weight: 800;
             font-family: inherit;
             line-height: 1;
@@ -4321,7 +4321,14 @@
             border-color: #198038;
             box-shadow: 0 0 0 3px #198038;
         }
-        .workspace-rewrite-card.demo-target-button { outline: 3px solid #198038; }
+        body.demo-mode-active .workspace-rewrite-card.demo-target-button {
+            background: transparent;
+            box-shadow: none;
+            outline: none;
+        }
+        body.demo-mode-active .workspace-rewrite-card.demo-target-button .workspace-rewrite-card-face {
+            fill: #def7e5;
+        }
         .workspace-dialog::backdrop { background: rgba(25, 35, 50, 0.45); }
         .workspace-dialog h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
         .workspace-dialog label { display: block; padding: 0.45rem 0; }
@@ -4423,7 +4430,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T14:26:10-05:00">12/25/26, 2:26 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T15:04:20-05:00">12/25/26, 3:04 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4558,7 +4565,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261225-tour-route-toolbar"></script>
+    <script src="exploded-algebra-tool.js?v=20261225-responsive-toolbar"></script>
 
 </body>
 </html>

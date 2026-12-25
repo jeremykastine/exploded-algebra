@@ -134,9 +134,13 @@ WORKSPACE AND EXPRESSION ENTRY
 
 Exploded expressions and rewrite cards pan and zoom together. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
-menu's Zoom presets set the scale and reset the pan. The palette starts at
-the screen's lower left, immediately left of the working expression, with a
-responsive width that leaves room for the diagonal rewrite cards. Drag either
+menu's Zoom presets set the scale and reset the pan to the upper-left of the
+viewport, independently of the controls. On portrait viewports up to 600 CSS
+pixels wide, the palette spans the available screen width at the bottom.
+Otherwise the palette starts at the bottom, with its left edge aligned to the
+initial working expression's right edge; the default builder numeral font
+matches the workspace at 100% zoom. The palette fits the available viewport,
+and does not follow changes to the expression during manipulation. Drag either
 side handle horizontally to resize its square cells, or drag the top center
 grip to move it. Manual size and position choices are saved across reloads.
 The bottom row holds the distributive rules and the Manual Rewrite pencil.

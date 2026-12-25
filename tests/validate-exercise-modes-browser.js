@@ -25,9 +25,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
             getOrder: () => getCurrentLevel()?.playbackData?.r,
             steps: () => getCurrentDemoSteps(),
-            home: () => {
-                const point=workspaceSvg.createSVGPoint(); point.x=workspaceHomeLeft; point.y=workspaceHomeTop;
-                const client=point.matrixTransform(workspaceSvg.getScreenCTM()); return {x:client.x,y:client.y};
+            box: () => {
+                const box = workspaceRewriteLists?.bounds ?? getWorkspaceContentBounds();
+                const screen = (x,y) => {
+                    const point=workspaceSvg.createSVGPoint(); point.x=x; point.y=y;
+                    return point.matrixTransform(workspaceSvg.getScreenCTM());
+                };
+                const start = screen(box.left,box.top), end = screen(box.right,box.bottom);
+                return {x:start.x,y:start.y,width:end.x-start.x,height:end.y-start.y};
             },
             busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
             commute: recordCommutePermutationChoice, restart: resetCurrentRun
@@ -127,17 +132,37 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
         assert.equal((await state()).policy, "constant");
-        // Fresh defaults reserve a responsive column to the left of the working expression.
-        for(const viewport of [{width:360,height:800},{width:844,height:390},{width:1100,height:800},{width:1920,height:1080}]) {
+        // Real viewport layouts: phone portrait, phone landscape, tablets and desktops.
+        // Resizing without a user preference reuses the starting box width.
+        const toolbarRect = () => page.locator('#bottomControlsPanel').boundingBox();
+        const box = () => page.evaluate(() => testSession.box());
+        const nextFrame = () => page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const closeTo = (actual, expected, message, tolerance=1) =>
+            assert(Math.abs(actual-expected)<tolerance, `${message}: ${actual} vs ${expected}`);
+        const initialBox = await box();
+        for(const viewport of [{width:320,height:568},{width:360,height:800},{width:430,height:932},
+            {width:844,height:390},{width:768,height:1024},{width:1024,height:768},
+            {width:1100,height:800},{width:1920,height:1080},{width:260,height:180}]) {
             await page.setViewportSize(viewport);
-            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-            const toolbar=await page.locator('#bottomControlsPanel').boundingBox();
-            const home=await page.evaluate(()=>testSession.home());
-            assert(Math.abs(toolbar.y+toolbar.height-viewport.height)<1,'The toolbar starts at the screen bottom');
-            assert(toolbar.x>=0 && toolbar.x<20,'The default toolbar is on the left');
-            assert(home.x-toolbar.x-toolbar.width>=8 && home.x-toolbar.x-toolbar.width<=24,`The expression starts immediately to the toolbar’s right: ${JSON.stringify({viewport,toolbar,home})}`);
-            assert(home.x<viewport.width-40,'The working expression remains reachable on a narrow screen');
-            assert(toolbar.width<=368 && toolbar.width<viewport.width*0.6,'Toolbar size adapts to the available screen');
+            await nextFrame();
+            const toolbar=await toolbarRect();
+            const current=await box();
+            closeTo(current.x,0,'Current box starts at the viewport left');
+            closeTo(current.y,0,'Current box starts at the viewport top');
+            closeTo(toolbar.y+toolbar.height,viewport.height,'Toolbar starts at the bottom');
+            assert(toolbar.x>=-0.1 && toolbar.x+toolbar.width<=viewport.width+0.1 && toolbar.y>=0,
+                `Toolbar is contained: ${JSON.stringify({viewport,toolbar})}`);
+            const key=page.locator('[data-builder-action="digit"][data-value="2"]');
+            const keyRect=await key.boundingBox();
+            closeTo(keyRect.width,keyRect.height,'Builder control cells are square');
+            if (viewport.width<=600 && viewport.height>viewport.width) {
+                closeTo(toolbar.x,0,'Portrait-phone toolbar begins at left');
+                closeTo(toolbar.width,viewport.width,'Portrait-phone toolbar spans the screen, including handles');
+            } else if (viewport.width>=768) {
+                closeTo(toolbar.x,initialBox.width,'Toolbar aligns to the initial box right edge');
+                closeTo(parseFloat(await key.evaluate(button=>getComputedStyle(button).fontSize)),20,
+                    'Builder numerals match the workspace 20px font at default zoom',0.15);
+            }
         }
         // Dragging and resizing remain user-controlled, and persist across a reload.
         await page.setViewportSize({width:1100,height:800});
@@ -149,9 +174,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const movedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         assert(Math.abs(movedToolbar.x-initialToolbar.x-90)<1);
         assert(Math.abs(movedToolbar.y-initialToolbar.y+100)<1);
+        closeTo((await box()).x,0,'Manually moving toolbar does not shift the expression');
+        closeTo((await box()).y,0,'Manually moving toolbar does not shift the expression');
         await page.locator('[data-palette-handle="resize-right"]').focus(); await page.keyboard.press('ArrowRight');
         const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         assert(resizedToolbar.width>movedToolbar.width);
+        closeTo((await box()).x,0,'Resizing toolbar does not shift expression');
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         const savedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         assert(Math.abs(savedToolbar.x-resizedToolbar.x)<1 && Math.abs(savedToolbar.y-resizedToolbar.y)<1);
@@ -160,6 +188,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
         await page.locator('[data-builder-action="digit"][data-value="2"]').click();
+        const renderedDigit=page.locator('#expressionWorkspaceSvg text').filter({hasText:/^2$/}).first();
+        const workspaceFont=parseFloat(await renderedDigit.evaluate(text=>getComputedStyle(text).fontSize));
+        const builderFont=parseFloat(await page.locator('[data-builder-action="digit"][data-value="2"]').evaluate(button=>getComputedStyle(button).fontSize));
+        closeTo(builderFont,workspaceFont,'Builder and actual workspace numeral fonts match',0.15);
         await page.locator('[data-builder-action="pendingOperation"][data-value="sum"]').click();
         await page.locator('[data-builder-action="digit"][data-value="3"]').click();
         await page.getByRole('button', { name: 'Enter', exact: true }).click();
@@ -407,6 +439,53 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 await select([],0,1); await page.evaluate(() => testSession.activateTool('zeroProduct')); await settle();
                 assert((await state()).complete);
             } else await follow();
+        }
+        // A real shortcut card has shaded faces, no green perimeter, and remains clickable.
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(12*34*5*6*7)',destination:'(85680)',
+            building:[],rewrites:[['(12*34*5*6*7)','(85680)']],solution:[
+                {type:'select',expression:'(12*34*5*6*7)',path:[],firstPart:0,lastPart:4,clicks:[{path:[],firstPart:0,lastPart:4}]},
+                {type:'tool',tool:'numericalRewrite'},
+                {type:'builder',action:'digit',value:'85680',flowVersion:5},
+                {type:'builder',action:'submit',flowVersion:5,numericalRewrite:{from:'(12*34*5*6*7)',to:'(85680)'}}
+            ]};
+        for (const mode of ['tour-mode-b','tour-mode-c']) {
+            await launch(mode);
+            if(mode==='tour-mode-c') await completeMatching(true);
+            await nextFrame();
+            const beforeBox=await box(), beforeToolbar=await toolbarRect();
+            closeTo(beforeBox.x,0,'Playback box starts at viewport left');
+            closeTo(beforeBox.y,0,'Playback box starts at viewport top');
+            closeTo(beforeToolbar.x,beforeBox.width,'Playback toolbar is aligned with initial box');
+            assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),0);
+            await select([],0,4);
+            const card=page.locator('.workspace-rewrite-card.demo-target-button');
+            assert.equal(await card.count(),1,'Tour identifies the next rewrite card');
+            const styles=await card.evaluate(group=>({
+                outline:getComputedStyle(group).outlineStyle,
+                shadow:getComputedStyle(group).boxShadow,
+                faces:[...group.querySelectorAll('.workspace-rewrite-card-face')].map(face=>({
+                    fill:getComputedStyle(face).fill, stroke:getComputedStyle(face).stroke
+                }))
+            }));
+            assert.equal(styles.outline,'none');
+            assert.equal(styles.shadow,'none');
+            assert.equal(styles.faces.length,2);
+            for(const face of styles.faces) {
+                assert.equal(face.fill,'rgb(222, 247, 229)','Both rewrite faces are light green');
+                assert.notEqual(face.stroke,'rgb(25, 128, 56)','Tour does not outline the card in green');
+            }
+            await card.locator('.workspace-rewrite-card-hit-area').click();
+            await settle();
+            assert((await state()).complete,'The shaded card can be clicked to complete a rewrite');
+            const afterBox=await box();
+            assert(afterBox.width<beforeBox.width-10,'The rewrite changes the current box width');
+            assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),0);
+            // Re-layout on viewport resize must still use the initial width, not the new expression.
+            await page.setViewportSize({width:1200,height:850}); await nextFrame();
+            const afterToolbar=await toolbarRect();
+            closeTo(afterToolbar.x,beforeToolbar.x,'Toolbar stays anchored to the initial expression after a rewrite');
+            closeTo(afterToolbar.width,beforeToolbar.width,'Toolbar width does not follow expression changes');
+            await page.setViewportSize({width:1100,height:800}); await nextFrame();
         }
         // Mobile matching and the zoom submenu retain reachable targets and compact bounds.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(1+2)', destination: '(3)',

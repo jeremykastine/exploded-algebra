@@ -61,7 +61,7 @@ assert(
 assert(/\.main-action-panel \{[\s\S]*?overflow: visible;/.test(playerHtml), "The top Commute button must not be clipped by the action-panel boundary");
 assert(
     /The expression workspace fills the screen[\s\S]*?\.bottom-controls-panel \{[\s\S]*?position: fixed;[\s\S]*?inset: auto auto 0 max\(0\.65rem, env\(safe-area-inset-left\)\);[\s\S]*?pointer-events: auto;/.test(playerHtml),
-    "The controls palette must remain fixed and interactive at the lower-left"
+    "The controls palette must remain fixed and interactive; JavaScript sets its responsive position"
 );
 assert(
     /\.palette-content > \.quadrant-tools,[\s\S]*?\.palette-content > \.main-action-panel,[\s\S]*?align-self: stretch;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml),
@@ -301,14 +301,31 @@ const paletteContext = vm.createContext({
             getPropertyValue: key => key === "--palette-columns" ? "7" : String(paletteRows)
         } : { fontSize: "16px" }
     },
-    floatingPaletteSafeArea: { left: 0, top: 0, right: 0 }
+    floatingPaletteSafeArea: { left: 0, top: 0, right: 0 },
+    SETTINGS: { textFont: "20px Verdana" },
+    parseFontSize: parseFloat,
+    PALETTE_DIGIT_CELL_RATIO: 0.48
 });
-for (const name of ["getFloatingPaletteViewportBounds", "getFloatingPaletteLimits", "setFloatingPaletteRect", "adjustFloatingPalette"]) {
+for (const name of ["getViewportWidth", "getViewportHeight", "isPortraitPhoneViewport", "getWorkspaceViewportOrigin", "getFloatingPaletteViewportBounds", "getFloatingPaletteLimits", "setFloatingPaletteRect", "adjustFloatingPalette"]) {
     const start = playerJs.indexOf(`        function ${name}(`);
     const end = playerJs.indexOf("\n        function ", start + 1);
     vm.runInContext(playerJs.slice(start, end), paletteContext);
 }
 const viewport = { left: 10, top: 10, right: 990, bottom: 680 };
+assert(Math.abs(paletteContext.getFloatingPaletteLimits(viewport).defaultWidth - 375) < 1e-9,
+    "A 20px workspace numeral needs a 20 / 0.48px cell across nine columns");
+assert.equal(paletteContext.isPortraitPhoneViewport(600, 800), true);
+assert.equal(paletteContext.isPortraitPhoneViewport(601, 800), false);
+assert.equal(paletteContext.isPortraitPhoneViewport(800, 600), false);
+paletteContext.window.visualViewport = { offsetLeft: 0, offsetTop: 0, width: 360, height: 800 };
+const phone = paletteContext.getFloatingPaletteViewportBounds();
+assert.equal(phone.left, 0);
+assert.equal(phone.right, 360);
+assert.equal(paletteContext.getFloatingPaletteLimits(phone).defaultWidth, 360,
+    "Portrait phones use the full available screen width");
+assert(paletteContext.getFloatingPaletteLimits(phone).minimumWidth < 360,
+    "A phone's full-width default must still allow manual resizing");
+paletteContext.window.visualViewport = { offsetLeft: 0, offsetTop: 20, width: 1000, height: 660 };
 assert.equal(paletteContext.getFloatingPaletteViewportBounds().bottom, viewport.bottom, "The palette reaches the visual viewport edge");
 const paletteRect = () => {
     const left = parseFloat(palette.style.left);
