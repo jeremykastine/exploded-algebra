@@ -2805,7 +2805,9 @@ Promise.resolve().then(() => {
                 building: buildingStartingExpression,
                 step: demoStepIndex,
                 click: demoSelectionClickIndex,
-                selectionClicks: clonePlainData(selection.clicks || [])
+                selectionClicks: clonePlainData(selection.clicks || []),
+                selectionState: selection.node ? { path: findPathToNode(expressionRoot, selection.node),
+                    firstPart: selection.firstPart, lastPart: selection.lastPart } : null
             } : null;
         }
 
@@ -2828,8 +2830,8 @@ Promise.resolve().then(() => {
                 // from the recording's original route to the same region.
                 const click = point && point.building === buildingStartingExpression && point.step === demoStepIndex
                     ? point.selectionClicks?.[demoSelectionClickIndex] : null;
-                const target = click ? { ...click, node: nodeAtPath(expressionRoot, click.path) }
-                    : getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
+                const target = click ? { ...click, node: nodeAtPath(expressionRoot, click.path) } : findDemoSelectionTarget(step);
+                if (!click && selection.node) clearSelection();
                 return !!target && selectWorkspaceTarget(target);
             }
             if (step.type === "clear") return cancelCurrentWorkspaceSelection();
@@ -2867,11 +2869,27 @@ Promise.resolve().then(() => {
                 loadLevel(currentLevelIndex);
                 let remaining = 100000;
                 while (!guidedProgressMatches(point)) {
+                    if (buildingStartingExpression === point.building && demoStepIndex === point.step &&
+                        Object.hasOwn(point, "selectionState")) break;
                     const before = `${buildingStartingExpression}:${demoStepIndex}:${demoSelectionClickIndex}`;
                     if (--remaining < 0 || replayGuidedActionForUndo(point) === false ||
                         before === `${buildingStartingExpression}:${demoStepIndex}:${demoSelectionClickIndex}`) {
                         throw new Error("The previous guided step could not be restored.");
                     }
+                }
+                if (Object.hasOwn(point, "selectionState")) {
+                    // Tap attempts and resets can have the same progress counter;
+                    // restore their actual selection after rebuilding the math.
+                    clearSelection();
+                    if (point.selectionState) {
+                        const saved = point.selectionState;
+                        const node = nodeAtPath(expressionRoot, saved.path);
+                        if (!node || !applySelectionTarget({ node, firstPart: saved.firstPart, lastPart: saved.lastPart })) {
+                            throw new Error("The previous guided selection could not be restored.");
+                        }
+                        selection.clicks = clonePlainData(point.selectionClicks || []);
+                    }
+                    demoSelectionClickIndex = point.click;
                 }
             } finally {
                 compilingMoves = wasCompiling;
@@ -3552,7 +3570,8 @@ Promise.resolve().then(() => {
             const config = ExplodedAlgebraSession.modes[mode];
             loadedExerciseData = clonePlainData(data);
             exerciseMode = mode;
-            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(clonePlainData(data.solution)) : clonePlainData(data.solution);
+            const solution = config.guided ? ExplodedAlgebraSession.guidedSteps(clonePlainData(data.solution)) : clonePlainData(data.solution);
+            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(solution) : solution;
             const rewrites = mode === "have-some-rewrites-mode" ? data.rewrites : config.shortcuts
                 ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
             const level = {
@@ -4169,7 +4188,7 @@ Promise.resolve().then(() => {
                 return;
             }
             if (uiState.stage === "preview" || step.type !== "select") return;
-            const target = getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
+            const target = findDemoSelectionTarget(step);
             if (target) drawYellowDemoSelectionOutline(target);
         }
 
@@ -5202,7 +5221,9 @@ ctx.font = SETTINGS.textFont;
                 undoExpressionButton.disabled = !builder && (isDemoModeActive()
                     ? guidedUndoHistory.length === 0
                     : expressionUndoHistory.length === 0 || !isDemoUndoAllowed());
-                undoExpressionButton.setAttribute("aria-label", isDemoModeActive() ? "Undo previous guided action"
+                const cancelIsNext = builder && getCurrentDemoStep()?.type === "builder" && getCurrentDemoStep().action === "cancel";
+                undoExpressionButton.setAttribute("aria-label", cancelIsNext ? "Cancel recorded rewrite entry"
+                    : isDemoModeActive() ? "Undo previous guided action"
                     : builder ? "Undo builder entry" : "Undo previous expression or selection step");
                 undoExpressionButton.setAttribute("aria-keyshortcuts", builder ? "Backspace Delete" : "Control+Z Meta+Z");
             }
@@ -5212,7 +5233,7 @@ ctx.font = SETTINGS.textFont;
             if (isDemoModeActive()) {
                 const step = getCurrentDemoStep();
                 if (undoExpressionButton) {
-                    const undoIsNext = step?.type === "undo" || (step?.type === "builder" && ["undo", "undoBackspace"].includes(step.action));
+                    const undoIsNext = step?.type === "undo" || (step?.type === "builder" && ["undo", "undoBackspace", "cancel"].includes(step.action));
                     undoExpressionButton.classList.toggle("demo-target-button", undoIsNext);
                     undoExpressionButton.classList.toggle("demo-blocked-button", undoExpressionButton.disabled);
                 }
@@ -7839,7 +7860,8 @@ ctx.font = SETTINGS.textFont;
         }
 
         function cancelCurrentWorkspaceSelection() {
-            if (!selection.node || (isDemoModeActive() && getCurrentDemoStep()?.type !== "clear")) {
+            const guidedStep = getCurrentDemoStep();
+            if (!selection.node || (isDemoModeActive() && !["select", "clear"].includes(guidedStep?.type))) {
                 return false;
             }
             const selectionUndo = !compilingMoves || isDemoModeActive() ? captureSelectionUndoState() : null;
@@ -7848,7 +7870,7 @@ ctx.font = SETTINGS.textFont;
             clearSelection();
             clearInteraction();
             rememberSelectionChangeForUndo(selectionUndo);
-            if (isDemoModeActive()) advanceDemoStep();
+            if (isDemoModeActive() && guidedStep?.type === "clear") advanceDemoStep();
             rememberGuidedUndoPoint(point);
             renderLevelInfo(currentLevelIndex);
             refreshStatus();
@@ -8128,8 +8150,7 @@ ctx.font = SETTINGS.textFont;
             if (!step || step.type !== "select") {
                 return false;
             }
-            const allowedTarget = findDemoSelectionTarget(step);
-            return !!allowedTarget && isSelectionTargetInside(target, allowedTarget);
+            return true;
         }
 
         function growSelectionToInclude(target) {
@@ -11594,7 +11615,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function canNumericalRewrite() {
-            if (isDemoModeActive() && getCurrentDemoStep()?.tool === "numericalRewrite" && !getCurrentDemoStep().rewrite) return !!selection.node;
+            // Activation advances to the first input before beginTool checks this
+            // again. An unfinished recorded entry still needs the manual builder.
+            if (isDemoModeActive() && !getCurrentDemoStep()?.rewrite) return !!selection.node;
             return prescribedRewritesEnabled
                 ? !!getMatchingPlaybackRewrite(cloneSelectedRangeNode())
                 : !!selection.node;
@@ -12607,6 +12630,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function performBuilderAction(action, value = "") {
+            // The existing Undo control also demonstrates a recorded cancellation.
+            if (["undo", "undoBackspace"].includes(action) && getCurrentDemoStep()?.type === "builder" &&
+                getCurrentDemoStep().action === "cancel") action = "cancel";
             if (["undo", "undoBackspace"].includes(action) && isDemoModeActive() && !restoringGuidedUndo && getCurrentDemoStep()?.action !== action) {
                 return undoGuidedAction();
             }
@@ -12770,7 +12796,7 @@ ctx.font = SETTINGS.textFont;
                 : `[data-builder-action="${action}"]`;
             if (action === "cancel") {
                 event.preventDefault();
-                cancelExpressionBuilder();
+                performBuilderAction("cancel");
                 return true;
             }
             if (action === "value" && !builderVariableButton.disabled) {
@@ -13770,7 +13796,7 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.stage === "builder" ? uiState.expressionBuilder : null;
             if (builder) {
                 if (!isIntegratedExpressionBuilder(builder)) {
-                    cancelExpressionBuilder();
+                    performBuilderAction("cancel");
                 }
                 return;
             }
@@ -13804,7 +13830,7 @@ ctx.font = SETTINGS.textFont;
                 }
                 return;
             }
-            if (selection.node && (!isDemoModeActive() || demoStep?.type === "clear") &&
+            if (selection.node && (!isDemoModeActive() || ["select", "clear"].includes(demoStep?.type)) &&
                 (isPointInsideCurrentSelection(x, y) || !isPointInsideExpression(x, y))) {
                 cancelCurrentWorkspaceSelection();
                 return;
@@ -13819,23 +13845,26 @@ ctx.font = SETTINGS.textFont;
         function selectWorkspaceTarget(target) {
             if (workspaceRewriteFlight || uiState.simpleToolAnimation || !target) return false;
             const step = getCurrentDemoStep();
-            if (isDemoModeActive()) {
-                const expected = getDemoSelectionClickTargets(step)[demoSelectionClickIndex];
-                if (!expected || expected.node !== target.node || expected.firstPart !== target.firstPart || expected.lastPart !== target.lastPart) return false;
-            }
+            if (isDemoModeActive() && step?.type !== "select") return false;
             const undoPoint = captureGuidedUndoPoint();
             const selectionUndo = !compilingMoves || isDemoModeActive() ? captureSelectionUndoState() : null;
             if (!growSelectionToInclude(target)) {
                 return false;
             }
 
+            const matched = isDemoModeActive() && currentSelectionMatchesDemoStep();
+            if (matched) {
+                // Equivalent selectable representations cover the same region,
+                // but tools need the recorded node/range to remain applicable.
+                applySelectionTarget(findDemoSelectionTarget(step));
+            }
             recordSessionStep({ type: "select", expression: expressionToFullyParenthesizedText(cloneSelectedRangeNode()),
                 path: findPathToNode(expressionRoot, selection.node), firstPart: selection.firstPart, lastPart: selection.lastPart,
                 clicks: [{ path: findPathToNode(expressionRoot, target.node), firstPart: target.firstPart, lastPart: target.lastPart }] });
             updateWorkspaceToolbar();
             clearInteraction();
             if (isDemoModeActive() && step?.type === "select") demoSelectionClickIndex++;
-            if (isDemoModeActive() && demoSelectionClickIndex >= getDemoSelectionClickTargets(step).length && currentSelectionMatchesDemoStep()) {
+            if (matched) {
                 advanceDemoStep();
             } else {
                 refreshStatus();

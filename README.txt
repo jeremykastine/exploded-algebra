@@ -40,7 +40,7 @@ pairs independently, then decide where and when to use them. Given pairs can
 be used in any order, including repeated authored pairs.
 
 tour-mode-a: Tour-Mode-A. Get acquainted with the tools by reproducing the
-recorded clicks, selections, and entries exactly. No matching.
+recorded tool choices and entries. No matching.
 
 tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
 shortcuts instead of manually entering each pencil replacement. No matching.
@@ -48,6 +48,14 @@ shortcuts instead of manually entering each pencil replacement. No matching.
 tour-mode-c: Tour-Mode-C. Follow yellow prompts to match the rewrite pairs,
 then follow the guided solution using rewrite shortcuts. Matching prompts
 are generated from the pairs, without needing original matching clicks.
+
+During selection, every tour allows arbitrary taps, alternate orders, and
+resets. The complete desired region stays highlighted. Once that occurrence
+matches, the tour advances and gives the next tool the recorded region.
+Selection attempts and selection-only Undo in the author's recording are
+collapsed into that final target. The original JSON history is preserved.
+Recorded rewrite cancellations highlight the Undo control, and unrecorded
+Escape presses cannot leave a tour waiting for a hidden builder.
 
 A matching stage with no pairs is skipped. Tours need a recorded solution;
 endpoint-only files can still use the three independent modes. Completion

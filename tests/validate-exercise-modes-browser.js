@@ -13,12 +13,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 step: demoStepIndex, next: getCurrentDemoStep(), index: numericalRewriteIndex,
                 complete: isMinimalPlaybackComplete(), message: uiState.message, guidedUndo: guidedUndoHistory.length }),
             select: (path, firstPart = 0, lastPart = firstPart) => selectWorkspaceTarget({ node: nodeAtPath(expressionRoot, path), firstPart, lastPart }),
+            selected: () => selection.node ? {path: findPathToNode(expressionRoot,selection.node), firstPart:selection.firstPart,lastPart:selection.lastPart} : null,
+            point: path => {
+                const node=nodeAtPath(expressionRoot,path);
+                const pt=workspaceSvg.createSVGPoint(); pt.x=(node.left()+node.right())/2; pt.y=(node.top()+node.bottom())/2;
+                const client=pt.matrixTransform(workspaceSvg.getScreenCTM()); return {x:client.x,y:client.y};
+            },
             original: () => loadedExerciseData, snapshot: makeSessionDownload, launch: launchJsonExercise, install: installRecordingText,
             performBuilderAction, activateTool, undo: undoExpressionStep, replay: replayGuidedActionForUndo,
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
             getOrder: () => getCurrentLevel()?.playbackData?.r,
-            busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
+            busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
             commute: recordCommutePermutationChoice, restart: resetCurrentRun
         };
         let expressionRoot = null;`);
@@ -81,6 +87,29 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 assert(before.step !== after.step || before.building !== after.building, 'Every recorded action advances');
             }
             assert((await state()).complete, 'The recorded solution completes');
+        };
+        const followTourUI = async () => {
+            for (let i=0;i<100 && !(await state()).complete;i++) {
+                await settle();
+                const before=await state();
+                assert(before.next, `No next tour step: ${JSON.stringify(before)}`);
+                if (before.next.type==='select') {
+                    assert.equal(await page.locator('[data-guided-selection-outline]').count(),1,'The desired region stays visible');
+                    await page.evaluate(()=>testSession.replay());
+                } else if (before.next.type==='commuteChoice') {
+                    const box=await page.locator('[data-guided-selection-outline]').boundingBox();
+                    assert(box,'A commutation choice must be highlighted');
+                    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+                } else {
+                    const buttons=page.locator('button.demo-target-button:visible');
+                    assert.equal(await buttons.count(),1,`No unique usable next action: ${JSON.stringify(before)}`);
+                    await buttons.click();
+                }
+                await settle();
+                const after=await state();
+                assert(after.step!==before.step,`Tour froze after its highlighted action: ${JSON.stringify(before)}`);
+            }
+            assert((await state()).complete,'The UI-driven tour reaches the destination');
         };
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
@@ -161,7 +190,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             if (['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'tour-mode-a'].includes(mode)) assert.deepEqual(await page.evaluate(() => testSession.getOrder()), []);
             if (['have-some-rewrites-mode', 'tour-mode-c'].includes(mode)) await completeMatching(mode === 'tour-mode-c');
             if (mode === 'tour-mode-a') {
-                assert.equal(await select([1]), false, 'Exact mode rejects a different selection route');
+                assert.equal(await select([1]), true, 'Tours allow arbitrary selection attempts');
+                assert(await page.evaluate(() => testSession.cancel()), 'A tour selection can be reset');
                 assert.equal((await state()).step, 0);
                 assert.equal(await select([], 0, 1), true);
                 await page.evaluate(() => testSession.undo());
@@ -279,6 +309,127 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(menu.x >= 0 && menu.x + menu.width <= 360 && menu.width <= 114);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.setViewportSize({width: 1100, height: 800});
+        // Each selection activity targets the final region, with free attempts and resets.
+        const selectStep=(expression,path,firstPart=0,lastPart=firstPart,clicks=[{path,firstPart,lastPart}])=>({type:'select',expression,path,firstPart,lastPart,clicks});
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(((2+3+4)*x)+9)',destination:'((9*x)+9)',
+            building:[],rewrites:[['(2+3+4)','(9)']],solution:[
+                selectStep('(2)',[0,0,0]),
+                selectStep('(2+3+4)',[0,0],0,2,[{path:[0,0,2],firstPart:0,lastPart:0}]),
+                {type:'tool',tool:'numericalRewrite'},
+                {type:'builder',action:'digit',value:'9',flowVersion:5},
+                {type:'builder',action:'submit',flowVersion:5,numericalRewrite:{from:'(2+3+4)',to:'(9)'}}
+            ]};
+        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+            assert.equal((await state()).next.expression,'(2+3+4)','The final selection, not the recorded first tap, is requested');
+            assert(await select([1]),'A different occurrence with the same value may be tried');
+            assert.equal((await state()).step,0,'The wrong occurrence does not advance');
+            const point=await page.evaluate(()=>testSession.point([1]));
+            await page.mouse.click(point.x,point.y);
+            assert.equal(await page.evaluate(()=>testSession.selected()),null,'Tapping the selection resets it');
+            assert.equal((await state()).step,0);
+            assert(await page.evaluate(()=>testSession.undo()),'Undo can restore a reset selection');
+            assert.deepEqual(await page.evaluate(()=>testSession.selected()),{path:[1],firstPart:0,lastPart:0});
+            assert(await page.evaluate(()=>testSession.cancel()));
+            assert(await select([0,1]),'A selection outside the required region is allowed');
+            assert(await select([0,0,0]));
+            assert.equal((await state()).step,0,'An oversized selection does not advance');
+            assert(await page.evaluate(()=>testSession.cancel()));
+            assert(await select([0],0,0),'An alternate representation of the highlighted sum is accepted');
+            assert.equal((await state()).next.type,'tool');
+            assert.deepEqual(await page.evaluate(()=>testSession.selected()),{path:[0,0],firstPart:0,lastPart:2},'The next tool receives the expected scope');
+            await followTourUI();
+        }
+        // Record real tool interactions, then drive their highlighted controls in every tour.
+        const operations=[
+            ['(x+y)','commuteTerms'],
+            ['((x*y)+z)','commuteFactors',[0]],
+            ['(2*(x+y))','distributeLeftToRight'],
+            ['((x+y)*2)','distributeRightToLeft'],
+            ['((2*x)+(2*y))','factorLeft'],
+            ['((x*2)+(y*2))','factorRight'],
+            ['(1/(x*y))','distributeInverseOverProduct'],
+            ['((1/x)*(1/y))','factorProductOfInverses'],
+            ['(1/(1/x))','eliminateDoubleInverse'],
+            ['(x)','insertDoubleInverse'],
+            ['(x+0)','eliminateIdentities'],
+            ['(x)','insertIdentityAddZeroBottom'],
+            ['(x*1)','eliminateIdentities'],
+            ['(x)','insertIdentityMultiplyByOneRight'],
+            ['(1+2+3)','commuteTerms',[],[2,0,1]]
+        ];
+        for(const [origin,tool,path=[],order] of operations) {
+            fixture={format:'exploded-algebra-recording',formatVersion:1,origin,destination:origin,building:[],solution:[],rewrites:[]};
+            await launch('cheat-a-little-mode');
+            // These expressions select a two- or three-argument operation, or one value/inverse.
+            const last=tool==='insertDoubleInverse'||origin==='(x)'||origin.startsWith('(1/')?0:order?2:1;
+            await select(path,0,last);
+            const originalTool=page.locator(`#mainActionPanel button[data-resolved-tool="${tool}"], #mainActionPanel button[data-tool="${tool}"]`);
+            assert.equal(await originalTool.count(),1,`The original ${tool} control is available`);
+            await originalTool.click(); await settle();
+            if(order)for(const index of order){await page.evaluate(i=>testSession.commute(i),index);await settle();}
+            fixture=await page.evaluate(()=>testSession.snapshot());
+            assert.notEqual(fixture.origin,fixture.destination,`${tool} produced a complete transformation`);
+            for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+                await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+                if(tool==='commuteFactors') {
+                    assert(await select([],0,0),'A parent slice can select the product');
+                    assert.deepEqual(await page.evaluate(()=>testSession.selected()),{path:[0],firstPart:0,lastPart:1});
+                }
+                await followTourUI();
+            }
+        }
+        // Manual entries with products, variables, inverses, and cancellation must keep showing a usable prompt.
+        const entries=[
+            ['(6)',[['digit','2'],['pendingOperation','prod'],['digit','3'],['submit','']]],
+            ['(6)',[['digit','2'],['pendingOperation','sum'],['digit','4'],['submit','']]],
+            ['(1)',[['value','x'],['pendingOperation','prod'],['enterInverse',''],['value','x'],['submit','']]],
+            ['(0)',[['value','x'],['pendingOperation','sum'],['negativeOne',''],['pendingOperation','prod'],['value','x'],['submit','']]],
+            ['(1/2)',[['digit','2'],['pendingOperation','prod'],['enterInverse',''],['digit','4'],['submit','']]],
+            ['(-1)',[['enterInverse',''],['negativeOne',''],['submit','']]]
+        ];
+        for(const [origin,actions] of entries) {
+            fixture={format:'exploded-algebra-recording',formatVersion:1,origin,destination:origin,building:[],solution:[],rewrites:[]};
+            await launch('cheat-a-little-mode'); await select([]);
+            await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+            for(const [a,v] of actions)assert(await build(a,v),`Authoring ${origin}: ${a} ${v}`);
+            fixture=await page.evaluate(()=>testSession.snapshot());
+            for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+                await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+                await followTourUI();
+            }
+        }
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(6)',destination:'(6)',building:[],solution:[],rewrites:[]};
+        await launch('cheat-a-little-mode'); await select([]);
+        await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+        await build('digit','3'); await build('undo'); await build('undo');
+        await select([]); await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+        for(const [a,v] of [['digit','2'],['pendingOperation','prod'],['digit','3'],['submit','']])assert(await build(a,v));
+        fixture=await page.evaluate(()=>testSession.snapshot());
+        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true); await followTourUI();
+        }
+        // Escape cannot abandon a guided builder while the tour is still waiting for input.
+        await launch('tour-mode-a'); await select([]);
+        await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+        assert.equal((await state()).stage,'builder');
+        const beforeEscape=await state();
+        await page.keyboard.press('Escape');
+        assert.equal((await state()).stage,'builder','Unrecorded Escape keeps the expected input usable');
+        assert.equal((await state()).step,beforeEscape.step);
+        await followTourUI();
+        // An author's Escape is recorded and receives a usable cancellation prompt in every tour.
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(6)',destination:'(6)',building:[],solution:[],rewrites:[]};
+        await launch('cheat-a-little-mode'); await select([]);
+        await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+        await build('digit','3'); await page.keyboard.press('Escape');
+        await select([]); await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
+        for(const [a,v] of [['digit','2'],['pendingOperation','prod'],['digit','3'],['submit','']])assert(await build(a,v));
+        fixture=await page.evaluate(()=>testSession.snapshot());
+        assert(fixture.solution.some(step=>step.type==='builder' && step.action==='cancel'),'Escape belongs to the replayable trace');
+        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true); await followTourUI();
+        }
         // Free Play can switch pencil policy; it remains separate from the JSON modes.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await page.locator('#workspaceUtilityMenuToggle').click();

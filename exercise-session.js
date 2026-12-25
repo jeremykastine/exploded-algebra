@@ -4,7 +4,7 @@ const ExplodedAlgebraSession = (() => {
         'cheat-a-little-mode': { label: 'Cheat-a-Little-Mode', rewrites: 'all', description: 'Take shortcuts with equivalent rewrites, but leave yourself some mathematics to do.' },
         'figure-it-out-yourself-mode': { label: 'Figure-It-Out-Yourself-Mode', rewrites: 'constant', description: 'Choose your own route and handle the arithmetic. Pencil rewrites must represent constants.' },
         'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Match the supplied rewrites, then decide where and when to use them.', matching: true },
-        'tour-mode-a': { label: 'Tour-Mode-A', description: 'Get acquainted with the tools by copying the recorded clicks, selections, and entries.', guided: true },
+        'tour-mode-a': { label: 'Tour-Mode-A', description: 'Follow the recorded tools and entries. Select each highlighted region in your own way.', guided: true },
         'tour-mode-b': { label: 'Tour-Mode-B', description: 'Follow a guided solution with supplied rewrite shortcuts.', guided: true, shortcuts: true },
         'tour-mode-c': { label: 'Tour-Mode-C', description: 'Follow yellow matching prompts, then a guided solution with rewrite shortcuts.', guided: true, shortcuts: true, matching: true }
     });
@@ -55,6 +55,34 @@ const ExplodedAlgebraSession = (() => {
         if (modes[mode].guided && !data.solution.length && data.origin !== data.destination) return 'This JSON has no recorded solution.';
         return '';
     }
+    function guidedSteps(steps) {
+        const result = [];
+        let target = null;
+        let attempts = [];
+        const flush = () => {
+            if (target) result.push(target);
+            target = null;
+            attempts = [];
+        };
+        for (const step of steps) {
+            if (step.type === 'select') {
+                attempts.push(target);
+                target = step;
+            } else if (step.type === 'clear') {
+                attempts.push(target);
+                target = null;
+            } else if (step.type === 'undo' && attempts.length) {
+                // Selection corrections do not change the expression. Teach the
+                // final region needed by the tool, rather than those attempts.
+                target = attempts.pop();
+            } else {
+                flush();
+                result.push(step);
+            }
+        }
+        flush();
+        return result;
+    }
     function shortcutSteps(steps) {
         const result = [];
         for (let i = 0; i < steps.length; i++) {
@@ -82,6 +110,6 @@ const ExplodedAlgebraSession = (() => {
         }
         return result;
     }
-    return Object.freeze({ modes, validate, availability, shortcutSteps });
+    return Object.freeze({ modes, validate, availability, guidedSteps, shortcutSteps });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ExplodedAlgebraSession;

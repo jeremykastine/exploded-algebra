@@ -20,6 +20,7 @@ const scope = {
   uiState: { stage: 'idle', previewTimerId: null, postviewTimerId: null },
   selection: { node: null, clicks: [] }, isDemoModeActive: () => true,
   rememberGuidedUndoPoint: point => points.push(point),
+  currentLevelIndex: 0, renderLevelInfo() {},
   updateWorkspaceToolbar() {}, clearInteraction() {}, refreshStatus() {}, drawExpression() {}, renderToolArea() {},
   advanceDemoStep() { advances++; scope.demoSelectionClickIndex = 0; scope.step = { type: 'tool' }; },
   document: { createElementNS() { return { attributes: {}, setAttribute(k, v) { this.attributes[k] = v; } }; } },
@@ -36,7 +37,7 @@ for (const name of [
   'findDemoSelectionTargetByPath', 'findDemoSelectionTarget', 'currentSelectionMatchesDemoStep',
   'getCoveragePathsForSelectionTarget', 'getCommonPath', 'selectionTargetContainingPaths', 'applySelectionTarget',
   'getSelectionTargetExpandedWith', 'isCoveragePathInsideSelectionTarget', 'isSelectionTargetInside',
-  'isDemoSelectionTargetAllowed', 'growSelectionToInclude', 'captureGuidedUndoPoint',
+  'clearSelection', 'cancelCurrentWorkspaceSelection', 'isDemoSelectionTargetAllowed', 'growSelectionToInclude', 'captureGuidedUndoPoint',
   'getDemoSelectionClickTargets', 'getSelectionRectangleForNodeRange', 'drawYellowDemoSelectionOutline', 'drawDemoSelectionPrompt', 'selectWorkspaceTarget'
 ]) vm.runInContext(extract(name), scope);
 function setup() {
@@ -58,22 +59,40 @@ assert.equal(outline.fill, 'none');
 assert.equal(outline.stroke, '#e6b800');
 assert.equal(outline['pointer-events'], 'none');
 assert.equal(outline['data-guided-selection-outline'], 'true');
-assert(+outline.height > region.args[2].bottom() - region.args[2].top(), 'Outline covers the next recorded click target');
-assert.equal(scope.selectWorkspaceTarget(leaf(scope.expressionRoot.args[1])), false, 'Outside taps are ignored');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), false, 'A different first click is rejected');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true, 'The original first click is required');
+assert(+outline.height > region.bottom() - region.top(), 'Outline covers the whole desired region');
+assert.equal(scope.selectWorkspaceTarget(leaf(scope.expressionRoot.args[1])), true, 'Outside attempts are allowed');
+assert.equal(advances, 0);
+assert.equal(scope.cancelCurrentWorkspaceSelection(), true, 'A wrong selection can be cleared');
+assert.equal(advances, 0, 'Reset does not skip the selection task');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true, 'A different first click is accepted');
 assert.equal(advances, 0);
 scope.drawDemoSelectionPrompt();
-assert.notDeepEqual(painted.at(-1), outline, 'The yellow outline moves to the next recorded click');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[1])), false, 'Unrecorded intermediate clicks are ignored');
-assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true);
-assert.equal(advances, 1);
-assert.deepEqual(JSON.parse(JSON.stringify(points.at(-1).selectionClicks)).map(c => c.path), [[0, 2]],
-  'Undo stores the exact prefix of original selections');
-region = setup();
-assert.equal(scope.selectWorkspaceTarget({ node: region, firstPart: 1, lastPart: 2 }), false,
-  'An equivalent region selected through a different operation is rejected');
+assert.deepEqual(painted.at(-1), outline, 'The full target stays highlighted while selecting');
+assert.equal(scope.selectWorkspaceTarget(leaf(region.args[1])), true, 'Interior taps are accepted');
+assert.equal(advances, 0);
 assert.equal(scope.selectWorkspaceTarget(leaf(region.args[2])), true);
+assert.equal(advances, 1);
+assert.deepEqual(JSON.parse(JSON.stringify(points.at(-1).selectionClicks)).map(c => c.path), [[0, 0], [0, 1]],
+  'Undo retains the learner selection path');
+region = setup();
+assert.equal(scope.selectWorkspaceTarget({ node: region, firstPart: 1, lastPart: 2 }), true,
+  'A different operation can select a partial region');
 assert.equal(scope.selectWorkspaceTarget(leaf(region.args[0])), true);
 assert.equal(advances, 2);
-console.log('Guided yellow outlines follow each original click, reject different routes, and retain the exact prefix for Undo.');
+region = setup();
+assert.equal(scope.selectWorkspaceTarget({ node: scope.expressionRoot, firstPart: 0, lastPart: 1 }), true);
+assert.equal(advances, 2, 'Oversized regions do not advance');
+assert(scope.cancelCurrentWorkspaceSelection());
+assert.equal(scope.selectWorkspaceTarget({ node: scope.expressionRoot, firstPart: 0, lastPart: 0 }), true);
+assert.equal(advances, 3, 'An equivalent representation of the desired region is accepted');
+assert.equal(scope.selection.node, region, 'Successful selections use the recorded representation for the next tool');
+scope.expressionRoot = scope.normalizeExpressionTree(scope.parseParenthesizedExpressionStrict('((x+y)*(x+y))'));
+vm.runInContext('layoutExpressionWithSettings(expressionRoot, measure, SETTINGS, 20, 20)', scope);
+scope.selection = { node: null, clicks: [] };
+scope.step = { type: 'select', expression: '(x+y)', path: [0], firstPart: 0, lastPart: 1 };
+assert(scope.selectWorkspaceTarget({ node: scope.expressionRoot.args[1], firstPart: 0, lastPart: 1 }));
+assert.equal(advances, 3, 'An identical expression in the wrong location does not advance');
+assert(scope.cancelCurrentWorkspaceSelection());
+assert(scope.selectWorkspaceTarget({ node: scope.expressionRoot.args[0], firstPart: 0, lastPart: 1 }));
+assert.equal(advances, 4, 'The highlighted occurrence advances');
+console.log('Tours accept arbitrary attempts, resets, alternate paths, and equivalent ranges while preserving the target and tool scope.');

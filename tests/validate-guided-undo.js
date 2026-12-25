@@ -43,6 +43,7 @@ scope.compilingMoves = false;
 scope.workspaceZoom = 1.5; scope.workspacePanX = 70; scope.workspacePanY = 40; scope.workspaceViewManuallyPanned = true;
 scope.currentLevelIndex = 0;
 scope.originalRecording = 'unchanged';
+scope.clearSelection = () => { scope.selection = { clicks: [] }; scope.demoSelectionClickIndex = 0; };
 scope.loadLevel = () => {
   assert(scope.restoringGuidedUndo && scope.compilingMoves);
   scope.buildingStartingExpression = false; scope.demoStepIndex = 3; scope.demoSelectionClickIndex = 0;
@@ -52,7 +53,7 @@ let actions = 0;
 scope.replayGuidedActionForUndo = () => { actions++; scope.demoSelectionClickIndex++; return true; };
 for (const name of ['refreshDemoBodyClass', 'renderLevelInfo', 'renderToolArea', 'refreshStatus', 'drawExpression']) scope[name] = () => {};
 assert.equal(scope.undoGuidedAction(), true);
-assert.equal(actions, 1, 'Only the outstanding recorded prefix is reconstructed');
+assert.equal(actions, 0, 'The selection snapshot restores the target state after rebuilding the recorded prefix');
 assert.equal(scope.guidedUndoHistory.length, 1);
 assert.equal(scope.compilingMoves, false);
 assert.equal(scope.restoringGuidedUndo, false);
@@ -68,7 +69,8 @@ const replay = vm.createContext({
   getCurrentDemoStep: () => ({ type: 'select' }),
   buildingStartingExpression: false, demoStepIndex: 4, demoSelectionClickIndex: 0,
   expressionRoot: {}, nodeAtPath: (_root, path) => path[0] === 1 ? leaf : recordedLeaf,
-  getDemoSelectionClickTargets: () => [{ node: recordedLeaf }],
+  findDemoSelectionTarget: () => ({ node: recordedLeaf }),
+  selection: { node: null },
   selectWorkspaceTarget: target => { replay.chosen = target; return true; }
 });
 vm.runInContext(extract('replayGuidedActionForUndo'), replay);
