@@ -3973,6 +3973,7 @@
             border-radius: 8px;
         }
         .rewrite-matching-viewport {
+            margin-top: max(64px, calc(env(safe-area-inset-top) + 54px));
             position: relative;
             overflow: clip;
             touch-action: none;
@@ -4301,6 +4302,18 @@
             background: #fff;
             font: 1rem/1.4 Verdana, Arial, Helvetica, sans-serif;
         }
+        .matching-playback-menu { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+        .matching-playback-menu summary {
+            display: grid; place-items: center; list-style: none; width: 44px; height: 44px;
+            border: 1px solid #77746c; border-radius: 6px; background: #fff; cursor: pointer;
+        }
+        .matching-playback-menu summary::-webkit-details-marker { display: none; }
+        .matching-playback-menu [role="menu"] {
+            position: absolute; right: 0; top: calc(100% + 4px); width: max-content;
+            max-width: calc(100dvw - 20px); background: #fff; border: 1px solid #77746c;
+            border-radius: 6px; box-shadow: 0 4px 12px #0003;
+        }
+        .matching-playback-menu button { font: inherit; padding: 0.75rem; border: 0; background: transparent; cursor: pointer; }
         .workspace-dialog select { max-width: 100%; font: inherit; padding: 0.4rem; }
         .rewrite-matching-card.demo-target-button {
             background: #fff3bf;
@@ -4389,7 +4402,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T01:26:30-05:00">12/25/26, 1:26 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-25T12:51:33-05:00">12/25/26, 12:51 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4440,6 +4453,7 @@
                                 <button type="button" data-workspace-action="newExpression" role="menuitem">Free Play / New Expression</button>
                                 <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
                                 <button type="button" data-workspace-action="openExercise" role="menuitem" aria-haspopup="dialog">Open JSON Exercise…</button>
+                                <button type="button" data-workspace-action="changePlaybackMode" role="menuitem" aria-haspopup="dialog" hidden>Change Playback Mode…</button>
                                 <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
                             </div>
                         </div>
@@ -4484,6 +4498,12 @@
                 <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
             </div>
         </div>
+        <details id="matchingPlaybackMenu" class="matching-playback-menu">
+            <summary aria-label="Playback menu">☰</summary>
+            <div role="menu" aria-label="Playback options">
+                <button id="matchingChangePlaybackMode" type="button" role="menuitem" aria-haspopup="dialog">Change Playback Mode…</button>
+            </div>
+        </details>
         <p id="rewriteMatchingStatus" class="rewrite-matching-status" role="status" aria-atomic="true"></p>
     </section>
     <dialog id="openExerciseDialog" class="workspace-dialog" aria-labelledby="openExerciseTitle">
@@ -4500,10 +4520,11 @@
     </dialog>
     <dialog id="exerciseModeDialog" class="workspace-dialog" aria-labelledby="exerciseModeTitle">
         <form id="exerciseModeForm">
-            <h2 id="exerciseModeTitle">Choose an Exercise Mode</h2>
+            <h2 id="exerciseModeTitle">Choose a Playback Mode</h2>
             <label for="exerciseModeSelect">How would you like to work?</label>
             <select id="exerciseModeSelect" required></select>
             <p id="exerciseModeDescription"></p>
+            <p id="exerciseModeRestartNote" hidden>Changing modes restarts this exercise from its origin.</p>
             <div class="workspace-dialog-actions">
                 <button type="button" id="exerciseModeCancel">Cancel</button>
                 <button type="submit">Start</button>
@@ -4513,11 +4534,11 @@
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261220-symbol-cutouts"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
-    <script src="exercise-session.js?v=20261225-seven-modes"></script>
+    <script src="exercise-session.js?v=20261225-six-playback-modes"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261225-seven-modes"></script>
+    <script src="exploded-algebra-tool.js?v=20261225-six-playback-modes"></script>
 
 </body>
 </html>

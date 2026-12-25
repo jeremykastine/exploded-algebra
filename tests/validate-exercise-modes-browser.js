@@ -13,7 +13,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 step: demoStepIndex, next: getCurrentDemoStep(), index: numericalRewriteIndex,
                 complete: isMinimalPlaybackComplete(), message: uiState.message, guidedUndo: guidedUndoHistory.length }),
             select: (path, firstPart = 0, lastPart = firstPart) => selectWorkspaceTarget({ node: nodeAtPath(expressionRoot, path), firstPart, lastPart }),
-            snapshot: makeSessionDownload, launch: launchJsonExercise, install: installRecordingText,
+            original: () => loadedExerciseData, snapshot: makeSessionDownload, launch: launchJsonExercise, install: installRecordingText,
             performBuilderAction, activateTool, undo: undoExpressionStep, replay: replayGuidedActionForUndo,
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
@@ -42,7 +42,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: 'reduce' });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('https://**', route => route.abort());
+        await page.context().route('https://**', route => route.abort());
         const state = () => page.evaluate(() => testSession.state());
         const build = (action, value = '') => page.evaluate(([a, v]) => testSession.performBuilderAction(a, v), [action, value]);
         const select = (p, f = 0, l = f) => page.evaluate(([p, f, l]) => testSession.select(p, f, l), [p, f, l]);
@@ -84,7 +84,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
-        assert.equal((await state()).policy, 'constant');
+        assert.equal((await state()).policy, "constant");
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
         await page.locator('[data-builder-action="digit"][data-value="2"]').click();
         await page.locator('[data-builder-action="pendingOperation"][data-value="sum"]').click();
@@ -103,42 +103,84 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(fixture.rewrites, [['((2)+(3))', '(5)']]);
         // Download is JSON, not a URL, and does not navigate.
         await page.locator('#workspaceUtilityMenuToggle').click();
-        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
+        const [download, playback] = await Promise.all([page.waitForEvent('download'), page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
         assert(download.suggestedFilename().endsWith('.json'));
         const stream = await download.createReadStream(); let downloaded = '';
         for await (const chunk of stream) downloaded += chunk;
         assert.equal(JSON.parse(downloaded).destination, '(5)');
         assert.equal(page.url(), base);
-        // All seven modes have the agreed fixed stages; no independent build/matching flags.
-        for (const mode of ['all', 'constant', 'given', 'exact-build', 'exact', 'shortcuts', 'shortcuts-match']) {
-            await launch(mode);
-            assert.equal((await state()).building, mode === 'exact-build');
-            assert.equal(await page.locator('#rewriteMatchingStage').isVisible(), ['given', 'shortcuts-match'].includes(mode));
-            if (['all', 'constant', 'exact', 'exact-build'].includes(mode)) assert.deepEqual(await page.evaluate(() => testSession.getOrder()), []);
-            if (['given', 'shortcuts-match'].includes(mode)) await completeMatching(mode === 'shortcuts-match');
-            if (mode === 'exact-build') {
-                const before = await state();
-                assert.equal(await build('digit', '9'), false, 'Wrong guided construction input is ignored');
-                assert.equal((await state()).step, before.step);
+        playback.on('pageerror', error => errors.push(error.message));
+        await playback.waitForFunction(() => window.testSession?.state().mode === 'figure-it-out-yourself-mode');
+        assert.equal(new URL(playback.url()).searchParams.get('file'), download.suggestedFilename());
+        assert(new URL(playback.url()).search.length < 220, 'The recording is transferred outside the URL');
+        assert.deepEqual(await playback.evaluate(() => testSession.original()), JSON.parse(downloaded));
+        assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
+        assert.equal((await state()).mode, null, 'The author remains in Free Play');
+        // Switching uses the original recording, even after a different learner route.
+        await playback.evaluate(() => {
+            testSession.select([],0,1); testSession.activateTool('numericalRewrite');
+            for (const [a,v] of [['digit','1'],['pendingOperation','sum'],['digit','4'],['submit','']]) testSession.performBuilderAction(a,v);
+        });
+        const switchMode = async (mode, matching = false) => {
+            if (matching) {
+                await playback.locator('#matchingPlaybackMenu summary').click();
+                await playback.locator('#matchingChangePlaybackMode').click();
+            } else {
+                await playback.locator('#workspaceUtilityMenuToggle').click();
+                await playback.getByRole('menuitem', {name: 'Change Playback Mode…', exact:true}).click();
             }
-            if (mode === 'exact') {
+            assert(await playback.locator('#exerciseModeRestartNote').isVisible());
+            await playback.locator('#exerciseModeSelect').selectOption(mode);
+            await playback.getByRole('button', {name:'Start', exact:true}).click();
+            assert.equal(await playback.evaluate(() => testSession.state().mode), mode);
+            assert.equal(new URL(playback.url()).searchParams.get('mode'), mode);
+            assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
+        };
+        await switchMode('tour-mode-a');
+        assert.equal(await playback.evaluate(() => testSession.state().next.type), 'select');
+        await switchMode('have-some-rewrites-mode');
+        assert(await playback.locator('#rewriteMatchingStage').isVisible());
+        await switchMode('tour-mode-b', true);
+        assert.equal(await playback.locator('#rewriteMatchingStage').isVisible(), false);
+        await switchMode('tour-mode-c');
+        assert.equal(await playback.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
+        // Cancel leaves the active matching activity intact.
+        await playback.locator('#matchingPlaybackMenu summary').click();
+        await playback.locator('#matchingChangePlaybackMode').click();
+        await playback.locator('#exerciseModeCancel').click();
+        assert(await playback.locator('#rewriteMatchingStage').isVisible());
+        await switchMode('cheat-a-little-mode', true);
+        await playback.reload();
+        await playback.waitForFunction(() => window.testSession?.state().mode === 'cheat-a-little-mode');
+        assert.deepEqual(await playback.evaluate(() => testSession.original()), JSON.parse(downloaded));
+        // All six modes have the agreed fixed stages; no independent build/matching flags.
+        for (const mode of ['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'have-some-rewrites-mode', 'tour-mode-a', 'tour-mode-b', 'tour-mode-c']) {
+            await launch(mode);
+            assert.equal((await state()).building, false, 'Every playback mode supplies its origin');
+            assert.equal(await page.locator('#rewriteMatchingStage').isVisible(), ['have-some-rewrites-mode', 'tour-mode-c'].includes(mode));
+            if (['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'tour-mode-a'].includes(mode)) assert.deepEqual(await page.evaluate(() => testSession.getOrder()), []);
+            if (['have-some-rewrites-mode', 'tour-mode-c'].includes(mode)) await completeMatching(mode === 'tour-mode-c');
+            if (mode === 'tour-mode-a') {
                 assert.equal(await select([1]), false, 'Exact mode rejects a different selection route');
                 assert.equal((await state()).step, 0);
                 assert.equal(await select([], 0, 1), true);
                 await page.evaluate(() => testSession.undo());
                 assert.equal((await state()).step, 0, 'Guided Undo restores the previous recorded click');
             }
-            if (mode.startsWith('exact') || mode.startsWith('shortcuts')) await follow();
+            if (mode.startsWith('tour-mode-')) await follow();
         }
         // Hosted JSON and mode parameters; ask also works after uploading a file.
-        await page.goto(base + '?file=fixture.json&mode=exact');
-        await page.waitForFunction(() => window.testSession?.state().mode === 'exact');
+        await page.goto(base + '?file=fixture.json&mode=tour-mode-a');
+        await page.waitForFunction(() => window.testSession?.state().mode === 'tour-mode-a');
         assert.equal(await page.locator('#exerciseModeDialog').isVisible(), false);
         await follow();
         await page.goto(base + '?file=fixture.json&mode=ask');
         await page.locator('#exerciseModeDialog').waitFor({ state: 'visible' });
-        assert.equal(await page.locator('#exerciseModeSelect option').count(), 7);
-        await page.locator('#exerciseModeSelect').selectOption('shortcuts-match');
+        assert.deepEqual(await page.locator('#exerciseModeSelect option').allTextContents(), [
+            'Cheat-a-Little-Mode', 'Figure-It-Out-Yourself-Mode', 'Have-Some-Rewrites-Mode',
+            'Tour-Mode-A', 'Tour-Mode-B', 'Tour-Mode-C'
+        ]);
+        await page.locator('#exerciseModeSelect').selectOption('tour-mode-c');
         await page.getByRole('button', { name: 'Start', exact: true }).click();
         await completeMatching(true); await follow();
         await page.goto(base + '?mode=ask');
@@ -148,16 +190,16 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#levelFileInput').setInputFiles({ name: 'recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)) });
         await page.locator('#openExerciseSubmit').click();
         await page.locator('#exerciseModeDialog').waitFor({ state: 'visible' });
-        await page.locator('#exerciseModeSelect').selectOption('constant');
+        await page.locator('#exerciseModeSelect').selectOption('figure-it-out-yourself-mode');
         await page.getByRole('button', { name: 'Start', exact: true }).click();
-        assert.equal((await state()).mode, 'constant');
+        assert.equal((await state()).mode, 'figure-it-out-yourself-mode');
         // An unscripted route is accepted in endpoint-only modes.
         await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
         await build('digit', '5'); await build('submit');
         assert((await state()).complete);
         // Every supplied rewrite can be chosen in any order; Undo restores card ordering.
         fixture = { ...fixture, origin: '((1+2)*(3+4))', destination: '(3*7)', rewrites: [['(1+2)', '(3)'], ['(3+4)', '(7)']] };
-        await launch('given'); await completeMatching(false);
+        await launch('have-some-rewrites-mode'); await completeMatching(false);
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
         assert.equal((await state()).text, '(((1)+(2))*(7))');
@@ -168,14 +210,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert((await state()).complete);
         // Constant-only rejects a variable simplification; All accepts it.
         fixture = { ...fixture, origin: '(x+x)', destination: '(2*x)', rewrites: [], building: [], solution: [] };
-        for (const mode of ['constant', 'all']) {
+        for (const mode of ['figure-it-out-yourself-mode', 'cheat-a-little-mode']) {
             await launch(mode); await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
             await build('digit', '2'); await build('pendingOperation', 'prod'); await build('value', 'x');
-            assert.equal(await build('submit'), mode === 'all');
-            assert.equal((await state()).complete, mode === 'all');
+            assert.equal(await build('submit'), mode === 'cheat-a-little-mode');
+            assert.equal((await state()).complete, mode === 'cheat-a-little-mode');
         }
         fixture = { ...fixture, origin: '(x+(-1*x))', destination: '(0)' };
-        await launch('constant'); await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
+        await launch('figure-it-out-yourself-mode'); await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
         await build('digit', '0'); assert(await build('submit'));
         assert((await state()).complete, 'Variable expressions equal to zero may be rewritten');
         // Chronological Undo, clearing, and builder corrections survive download and exact replay.
@@ -191,7 +233,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         fixture = await page.evaluate(() => testSession.snapshot());
         assert(fixture.solution.some(step => step.type === 'undo'));
         assert(fixture.solution.some(step => step.type === 'clear'));
-        for (const mode of ['exact', 'exact-build', 'shortcuts']) { await launch(mode); await follow(); }
+        for (const mode of ['tour-mode-a', 'tour-mode-b']) { await launch(mode); await follow(); }
         // Undoing Enter and rebuilding the origin retains the entire construction prefix.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','6'); await build('submit');
@@ -199,7 +241,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await build('undo'); await build('digit','7'); await build('submit');
         fixture = await page.evaluate(() => testSession.snapshot());
         assert(fixture.building.some(step => step.type === 'undo'));
-        await launch('exact-build'); await follow();
+        await launch('tour-mode-a'); assert.equal((await state()).building, false); await follow();
         // Three-item commutation preserves original permutation clicks.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         for (const [action, value] of [['digit','1'], ['pendingOperation','sum'], ['digit','2'], ['pendingOperation','sum'], ['digit','3'], ['submit','']]) await build(action, value);
@@ -209,14 +251,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for (const i of [2,0,1]) { await page.evaluate(i => testSession.commute(i), i); await settle(); }
         fixture = await page.evaluate(() => testSession.snapshot());
         assert.equal(fixture.solution.filter(step => step.type === 'commuteChoice').length, 3);
-        await launch('exact'); await follow();
+        await launch('tour-mode-a'); await follow();
         // Property tools remain available when only given pencil rewrites are allowed.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(x*0)', destination: '(0)',
             building: [], solution: [{ type: 'select', expression: '((x)*(0))', path: [], firstPart: 0, lastPart: 1,
                 clicks: [{ path: [], firstPart: 0, lastPart: 1 }] }, { type: 'tool', tool: 'zeroProduct' }], rewrites: [] };
-        for (const mode of ['given', 'shortcuts']) {
+        for (const mode of ['have-some-rewrites-mode', 'tour-mode-b']) {
             await launch(mode);
-            if (mode === 'given') {
+            if (mode === 'have-some-rewrites-mode') {
                 await select([],0,1); await page.evaluate(() => testSession.activateTool('zeroProduct')); await settle();
                 assert((await state()).complete);
             } else await follow();
@@ -230,7 +272,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 { type: 'builder', action: 'submit', flowVersion: 5, numericalRewrite: {from: '(1+2)', to: '(3)'} }
             ] };
         await page.setViewportSize({width: 360, height: 800});
-        await launch('shortcuts-match'); await completeMatching(true); await follow();
+        await launch('tour-mode-c'); await completeMatching(true); await follow();
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.locator('#workspaceZoomMenuToggle').click();
         const menu = await page.locator('#workspaceUtilityMenuItems').boundingBox();
@@ -241,14 +283,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.getByRole('menuitem', { name: 'Allow All Equivalent Rewrites', exact: true }).click();
-        assert.equal((await state()).policy, 'all');
+        assert.equal((await state()).policy, "all");
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.getByRole('menuitem', { name: 'Allow Constant Rewrites Only', exact: true }).click();
-        assert.equal((await state()).policy, 'constant');
+        assert.equal((await state()).policy, "constant");
         // The animated card flow still completes before celebrating.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(1+2)', destination: '(3)',
             rewrites: [['(1+2)', '(3)']], building: [], solution: [] };
-        await launch('given'); await completeMatching(false);
+        await launch('have-some-rewrites-mode'); await completeMatching(false);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await select([],0,1);
         await page.evaluate(() => testSession.rewrite(0));
@@ -256,7 +298,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).complete, false);
         await settle();
         assert((await state()).complete);
+        await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
+        await build('digit','2'); await build('submit');
+        await page.evaluate(() => { window.savedOpenForTest = window.open; window.open = () => null; });
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        const [blockedDownload] = await Promise.all([
+            page.waitForEvent('download'), page.getByRole('menuitem', {name:'Download JSON', exact:true}).click()
+        ]);
+        assert(blockedDownload.suggestedFilename().endsWith('.json'));
+        assert.equal(page.url(), base);
+        assert((await page.locator('#workspaceError').textContent()).includes('JSON downloaded'));
+        await page.evaluate(() => { window.open = window.savedOpenForTest; });
         assert.deepEqual(errors, []);
-        console.log('Seven modes, JSON downloads/uploads, hosted links, ask, exact clicks, guided matching, unordered rewrites, Undo, and constant policies passed.');
+        console.log('Six named modes, download-to-playback, mode switching, hosted links, ask, guided matching, Undo, and constant policies passed.');
     } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

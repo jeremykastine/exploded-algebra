@@ -198,7 +198,7 @@ assert(playerJs.includes('selection.node.type === "prod"') && playerJs.includes(
 assert(!playerJs.includes("getNumericalRewriteProfile") &&
     !playerJs.includes("getNumericalRestrictionsTreeHtml"), "The player must omit the former permission matrix");
 assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
-    playerJs.includes('exerciseMode === "given"') && playerJs.includes("getMatchingPlaybackRewrite"),
+    playerJs.includes('exerciseMode === "have-some-rewrites-mode"') && playerJs.includes("getMatchingPlaybackRewrite"),
     "Manual Rewrite must use the supplied rewrite policy");
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));

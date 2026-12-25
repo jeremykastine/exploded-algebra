@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const session = require('../exercise-session');
-assert.equal(Object.keys(session.modes).length, 7);
+assert.equal(Object.keys(session.modes).length, 6);
 const sample = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(2)', destination: '(2)' };
 assert.deepEqual(session.validate(sample).rewrites, []);
 assert.throws(() => session.validate({ ...sample, defaultMode: 'no-such-mode' }));
@@ -22,10 +22,12 @@ assert.equal(shortcuts.length, 3);
 assert.deepEqual(shortcuts[1].rewrite, ['(2)', '(1+1)']);
 assert.equal(shortcuts.at(-1).type, 'undo');
 assert.equal(complete.solution.length, 7, 'Compiling shortcuts preserves the source history');
-assert.equal(session.availability(complete, 'exact-build'), '');
+assert.match(session.availability(complete, 'exact-build'), /Unknown/);
+assert.equal(session.availability(complete, 'tour-mode-a'), '');
 assert.match(session.availability(complete, 'toString'), /Unknown/);
 assert.throws(() => session.validate({...sample, solution: [{type: 'select', path: [-1]}]}), /selection/);
-assert.match(session.availability(session.validate(sample), 'exact-build'), /construction/);
+assert.equal(session.availability(session.validate(sample), 'tour-mode-a'), '');
+assert(!Object.values(session.modes).some(mode => mode.building), 'All playback modes supply the origin');
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync(require.resolve('../conventional-notation'), 'utf8') + '\nthis.notation = ExplodedAlgebraNotation;', context);
 const val = value => ({ type: 'value', value: String(value), args: [] });
@@ -40,4 +42,4 @@ for (const node of [val(3), sum(val(2),val(3)), prod(val('x'),val(0)),
 for (const node of [val('x'), sum(val('x'),val('x')), inv(val(0)), prod(val(0),inv(val(0)))]) {
     assert.equal(context.notation.isConstantTree(node), false, 'Variable expressions and undefined values are rejected');
 }
-console.log('JSON schema, seven modes, shortcut compilation, and exact constant detection passed.');
+console.log('JSON schema, six modes, shortcut compilation, and exact constant detection passed.');

@@ -1248,7 +1248,7 @@ Promise.resolve().then(() => {
         function isToolActuallyApplicable(toolName) {
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (toolName === "numericalRewrite" && (exerciseMode === "given" || getCurrentDemoStep()?.rewrite)) {
+                if (toolName === "numericalRewrite" && (exerciseMode === "have-some-rewrites-mode" || getCurrentDemoStep()?.rewrite)) {
                     return !!getMatchingPlaybackRewrite(selected);
                 }
             }
@@ -1338,6 +1338,8 @@ Promise.resolve().then(() => {
         let freeRewritePolicy = "constant";
         let sessionRecording = null;
         let pendingExercise = null;
+        let pendingModeSwitch = false;
+        let loadedExerciseData = null;
         const exerciseModeDialog = document.getElementById("exerciseModeDialog");
         const exerciseModeForm = document.getElementById("exerciseModeForm");
         const exerciseModeSelect = document.getElementById("exerciseModeSelect");
@@ -2858,7 +2860,7 @@ Promise.resolve().then(() => {
             try {
                 // Reconstruct the recorded prefix with the same math engine, without
                 // animation. Undo navigates the recording; it never becomes an event.
-                loadLevel(currentLevelIndex, exerciseMode === "exact-build");
+                loadLevel(currentLevelIndex);
                 let remaining = 100000;
                 while (!guidedProgressMatches(point)) {
                     const before = `${buildingStartingExpression}:${demoStepIndex}:${demoSelectionClickIndex}`;
@@ -3455,15 +3457,33 @@ Promise.resolve().then(() => {
 
         function downloadSessionJson() {
             const data = makeSessionDownload();
-            const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+            const text = JSON.stringify(data, null, 2) + "\n";
+            const blob = new Blob([text], { type: "application/json" });
             const url = URL.createObjectURL(blob);
+            const fileName = "exploded-algebra-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+            // Open during the menu click, before triggering the download, to retain
+            // the browser's user activation. The recording stays out of the URL.
+            let player = null;
+            try { player = window.open("about:blank", "_blank"); } catch {} // The JSON can still download if tabs are blocked.
             const link = document.createElement("a");
             link.href = url;
-            link.download = "exploded-algebra-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+            link.download = fileName;
             document.body.appendChild(link);
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+            if (!player) {
+                showWorkspaceError("JSON downloaded. Allow pop-ups to open its playback in a new tab.");
+                return;
+            }
+            try {
+                ExplodedAlgebraTransfer.open("exploded-algebra.html", {
+                    source: "custom", file: fileName, mode: "figure-it-out-yourself-mode"
+                }, { fileName, text }, player);
+            } catch (error) {
+                player.close();
+                showWorkspaceError("JSON downloaded, but its playback tab could not be opened: " + error.message);
+            }
         }
 
         function installRecordingText(text, sourceName) {
@@ -3489,7 +3509,13 @@ Promise.resolve().then(() => {
                 launchJsonExercise(data, mode);
                 return true;
             }
+            showExerciseModeChooser(data);
+            return true;
+        }
+
+        function showExerciseModeChooser(data, switching = false) {
             pendingExercise = data;
+            pendingModeSwitch = switching;
             exerciseModeSelect.replaceChildren();
             for (const [value, config] of Object.entries(ExplodedAlgebraSession.modes)) {
                 const option = document.createElement("option");
@@ -3499,10 +3525,16 @@ Promise.resolve().then(() => {
                 option.disabled = !!unavailable;
                 exerciseModeSelect.appendChild(option);
             }
-            exerciseModeSelect.value = "constant";
+            exerciseModeSelect.value = switching ? exerciseMode : "figure-it-out-yourself-mode";
+            document.getElementById("exerciseModeRestartNote").hidden = !switching;
             updateExerciseModeDescription();
             exerciseModeDialog.showModal();
-            return true;
+        }
+
+        function changePlaybackMode() {
+            if (!loadedExerciseData) return;
+            document.getElementById("matchingPlaybackMenu").open = false;
+            showExerciseModeChooser(loadedExerciseData, true);
         }
 
         function updateExerciseModeDescription() {
@@ -3514,17 +3546,17 @@ Promise.resolve().then(() => {
             const unavailable = ExplodedAlgebraSession.availability(data, mode);
             if (unavailable) throw new Error(unavailable);
             const config = ExplodedAlgebraSession.modes[mode];
+            loadedExerciseData = clonePlainData(data);
             exerciseMode = mode;
             const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(clonePlainData(data.solution)) : clonePlainData(data.solution);
-            const rewrites = mode === "given" ? data.rewrites : config.shortcuts
+            const rewrites = mode === "have-some-rewrites-mode" ? data.rewrites : config.shortcuts
                 ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
             const level = {
                 id: "json-exercise", title: data.title || "Exploded Algebra Exercise", kind: "interactive",
                 startExpression: data.origin, finalExpression: data.destination,
                 playbackData: { s: data.origin, g: data.destination, r: clonePlainData(rewrites) },
                 recordingRewrites: clonePlainData(rewrites),
-                initialBuilderActions: clonePlainData(data.building), fullRecording: true,
-                demo: { steps: config.building ? [...clonePlainData(data.building), ...demoSteps] : demoSteps },
+                fullRecording: true, demo: { steps: demoSteps },
                 variables: inferVariablesFromExpressionTextForLevel(data.origin),
                 steps: [{ expression: data.destination }]
             };
@@ -3566,6 +3598,7 @@ Promise.resolve().then(() => {
         }
 
         function startCreativeSession() {
+            loadedExerciseData = null;
             exerciseMode = null;
             freeRewritePolicy = "constant";
             LEVELS.splice(0, LEVELS.length, {
@@ -3733,7 +3766,7 @@ Promise.resolve().then(() => {
             assistanceMode = mode;
             document.body.classList.remove("no-level-loaded");
             exerciseLoadStatus.hidden = true;
-            loadLevel(0, level.creative === true || exerciseMode === "exact-build");
+            loadLevel(0, level.creative === true);
         }
 
         function getDemoTargetNode(step) {
@@ -4321,6 +4354,7 @@ Promise.resolve().then(() => {
         function updateExerciseMenu(level) {
             resetRunButton.disabled = !level;
             downloadJsonButton.disabled = !level;
+            document.querySelector('[data-workspace-action="changePlaybackMode"]').hidden = !loadedExerciseData;
             const policyButton = document.querySelector('[data-workspace-action="toggleRewritePolicy"]');
             policyButton.hidden = !level?.creative;
             policyButton.textContent = freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only";
@@ -4603,10 +4637,10 @@ Promise.resolve().then(() => {
             workspaceRewriteLists = null;
             if (level.recordingRewrites) level.playbackData.r = clonePlainData(level.recordingRewrites);
             currentLevelIndex = levelIndex;
-            prescribedRewritesEnabled = exerciseMode === "given" || !!ExplodedAlgebraSession.modes[exerciseMode]?.shortcuts;
+            prescribedRewritesEnabled = exerciseMode === "have-some-rewrites-mode" || !!ExplodedAlgebraSession.modes[exerciseMode]?.shortcuts;
             numericalRewriteIndex = 0;
             prescribedGuide = prescribedRewritesEnabled ? makePrescribedNumericalGuide(level) : null;
-            buildingStartingExpression = (level.creative === true || exerciseMode === "exact-build") && openBuilder;
+            buildingStartingExpression = level.creative === true && openBuilder;
             if (!restoringGuidedUndo) sessionRecording = {
                 started: Date.now(), origin: level.startExpression, building: [], solution: [], interactions: [], events: []
             };
@@ -4715,7 +4749,7 @@ Promise.resolve().then(() => {
         }
 
         function resetCurrentRun() {
-            loadLevel(currentLevelIndex, getCurrentLevel()?.creative || exerciseMode === "exact-build");
+            loadLevel(currentLevelIndex, getCurrentLevel()?.creative);
         }
 
         function initializeExplodedAlgebra() {
@@ -4731,15 +4765,25 @@ Promise.resolve().then(() => {
             exerciseModeForm.addEventListener("submit", event => {
                 event.preventDefault();
                 try {
-                    launchJsonExercise(pendingExercise, exerciseModeSelect.value);
+                    const mode = exerciseModeSelect.value;
+                    launchJsonExercise(pendingExercise, mode);
+                    if (pendingModeSwitch) {
+                        playerQuery.set("mode", mode);
+                        const url = new URL(window.location.href);
+                        url.searchParams.set("mode", mode);
+                        try { history.replaceState(null, "", url); } catch {}
+                    }
                     pendingExercise = null;
+                    pendingModeSwitch = false;
                     exerciseModeDialog.close();
                 } catch (error) { document.getElementById("exerciseModeDescription").textContent = error.message; }
             });
             document.getElementById("exerciseModeCancel").addEventListener("click", () => exerciseModeDialog.close());
+            document.getElementById("matchingChangePlaybackMode").addEventListener("click", changePlaybackMode);
             exerciseModeDialog.addEventListener("close", () => {
                 if (pendingExercise) {
                     pendingExercise = null;
+                    pendingModeSwitch = false;
                     if (!getCurrentLevel()) startCreativeSession();
                 }
             });
@@ -4834,6 +4878,8 @@ Promise.resolve().then(() => {
                         openExerciseForm.reset();
                         openExerciseError.hidden = true;
                         openExerciseDialog.showModal();
+                    } else if (button.dataset.workspaceAction === "changePlaybackMode") {
+                        changePlaybackMode();
                     } else if (button.dataset.workspaceAction === "toggleRewritePolicy") {
                         if (!getCurrentLevel()?.creative) return;
                         freeRewritePolicy = freeRewritePolicy === "constant" ? "all" : "constant";
@@ -4964,7 +5010,7 @@ Promise.resolve().then(() => {
                     return;
                 }
                 if (rewriteMatchingRun) {
-                    if (event.key === "Escape" && !rewriteMatchingRun.busy && exerciseMode !== "shortcuts-match") {
+                    if (event.key === "Escape" && !rewriteMatchingRun.busy && exerciseMode !== "tour-mode-c") {
                         setRewriteMatchingSelection(rewriteMatchingRun, null);
                     }
                     return;
@@ -6522,7 +6568,7 @@ ctx.font = SETTINGS.textFont;
 
         function getGuidedMatchingTarget() {
             const run = rewriteMatchingRun;
-            if (!run || exerciseMode !== "shortcuts-match") return null;
+            if (!run || exerciseMode !== "tour-mode-c") return null;
             const pair = [...run.remaining][0];
             return run.selected ? pair.after : pair.before;
         }
@@ -6572,6 +6618,7 @@ ctx.font = SETTINGS.textFont;
             rewriteMatchingRun = null;
             for (const animation of animations) animation.cancel();
             rewriteMatchingStage.hidden = true;
+            document.getElementById("matchingPlaybackMenu").open = false;
             rewriteMatchingStatus.textContent = "";
             rewriteMatchingCards.replaceChildren();
             appContainer.inert = false;
@@ -6849,7 +6896,7 @@ ctx.font = SETTINGS.textFont;
                 card.x = x;
                 card.y = y;
                 card.element.setAttribute("transform", `translate(${x} ${y})`);
-                const available = index >= numericalRewriteIndex && (exerciseMode === "given" || card === next);
+                const available = index >= numericalRewriteIndex && (exerciseMode === "have-some-rewrites-mode" || card === next);
                 const usable = available && !!selection.node && !!getMatchingPlaybackRewrite(cloneSelectedRangeNode(), index) &&
                     !workspaceRewriteFlight && uiState.stage === "idle";
                 card.element.classList.toggle("workspace-rewrite-next", available);
@@ -8973,7 +9020,7 @@ ctx.font = SETTINGS.textFont;
                 if (isDemoModeActive() && requestedIndex !== numericalRewriteIndex) return null;
                 return { ...rewrite, index: requestedIndex };
             }
-            const index = exerciseMode === "given"
+            const index = exerciseMode === "have-some-rewrites-mode"
                 ? prescribedGuide.rewrites.findIndex((rewrite, i) => i >= numericalRewriteIndex && matches(rewrite))
                 : numericalRewriteIndex;
             const rewrite = prescribedGuide?.rewrites[index];
@@ -11300,7 +11347,7 @@ ctx.font = SETTINGS.textFont;
                 if (!isValidRecordedRewrite(builder.originalSelectedNode, completed)) {
                     return builderValidationFailed("Build a different expression with the same value.");
                 }
-                const policy = getCurrentLevel().creative ? freeRewritePolicy : exerciseMode;
+                const policy = getCurrentLevel().creative ? freeRewritePolicy : ExplodedAlgebraSession.modes[exerciseMode]?.rewrites;
                 if (policy === "constant" && !ExplodedAlgebraNotation.isConstantTree(builder.originalSelectedNode)) {
                     return builderValidationFailed("Only constant pencil rewrites are allowed. Use the property tools to transform variable expressions.");
                 }
@@ -13121,7 +13168,7 @@ ctx.font = SETTINGS.textFont;
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {
                 const selected = cloneSelectedRangeNode();
-                if (toolName === "numericalRewrite" && (exerciseMode === "given" || getCurrentDemoStep()?.rewrite)) {
+                if (toolName === "numericalRewrite" && (exerciseMode === "have-some-rewrites-mode" || getCurrentDemoStep()?.rewrite)) {
                     if (compilingMoves) commitRestrictedNumericalRewrite(selected);
                     else playNextWorkspaceRewrite(selected);
                     return;
@@ -13726,7 +13773,7 @@ ctx.font = SETTINGS.textFont;
             const cardIndex = rewrites?.findIndex((card, index) => index >= numericalRewriteIndex &&
                 x >= card.x && x <= card.x + card.width && y >= card.y && y <= card.y + card.height) ?? -1;
             if (cardIndex >= 0) {
-                if ((exerciseMode === "given" || cardIndex === numericalRewriteIndex) && uiState.stage === "idle" &&
+                if ((exerciseMode === "have-some-rewrites-mode" || cardIndex === numericalRewriteIndex) && uiState.stage === "idle" &&
                     !playNextWorkspaceRewrite(cloneSelectedRangeNode(), cardIndex)) {
                     setStatus("Select the part of the expression that matches the left side of the next rewrite.");
                 }

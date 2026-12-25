@@ -1,13 +1,12 @@
-/* JSON recordings and the seven exercise modes. Also usable by Node tests. */
+/* JSON recordings and the six exercise modes. Also usable by Node tests. */
 const ExplodedAlgebraSession = (() => {
     const modes = Object.freeze({
-        all: { label: 'Unguided — All Rewrites', description: 'Find your own route with any equivalent pencil rewrite.' },
-        constant: { label: 'Unguided — Constant Rewrites', description: 'Find your own route using constant pencil rewrites and the property tools.' },
-        given: { label: 'Unguided — Given Rewrites', description: 'Match the supplied rewrites, then use them in any order.', matching: true },
-        'exact-build': { label: 'Guided — Exact, Including Building', description: 'Copy the recorded construction, selections, and solution.', guided: true, building: true },
-        exact: { label: 'Guided — Exact, Without Building', description: 'Copy the recorded selections and solution.', guided: true },
-        shortcuts: { label: 'Guided — Rewrite Shortcuts', description: 'Follow the solution using supplied rewrite cards.', guided: true, shortcuts: true },
-        'shortcuts-match': { label: 'Guided — Rewrite Shortcuts and Matching', description: 'Follow yellow matching prompts, then the guided solution.', guided: true, shortcuts: true, matching: true }
+        'cheat-a-little-mode': { label: 'Cheat-a-Little-Mode', rewrites: 'all', description: 'Take shortcuts with equivalent rewrites, but leave yourself some mathematics to do.' },
+        'figure-it-out-yourself-mode': { label: 'Figure-It-Out-Yourself-Mode', rewrites: 'constant', description: 'Choose your own route and handle the arithmetic. Pencil rewrites must represent constants.' },
+        'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Match the supplied rewrites, then decide where and when to use them.', matching: true },
+        'tour-mode-a': { label: 'Tour-Mode-A', description: 'Get acquainted with the tools by copying the recorded clicks, selections, and entries.', guided: true },
+        'tour-mode-b': { label: 'Tour-Mode-B', description: 'Follow a guided solution with supplied rewrite shortcuts.', guided: true, shortcuts: true },
+        'tour-mode-c': { label: 'Tour-Mode-C', description: 'Follow yellow matching prompts, then a guided solution with rewrite shortcuts.', guided: true, shortcuts: true, matching: true }
     });
     const types = new Set(['select', 'clear', 'tool', 'action', 'builder', 'commuteChoice', 'undo']);
     function validate(input) {
@@ -54,7 +53,6 @@ const ExplodedAlgebraSession = (() => {
     function availability(data, mode) {
         if (!Object.hasOwn(modes, mode)) return 'Unknown exercise mode.';
         if (modes[mode].guided && !data.solution.length && data.origin !== data.destination) return 'This JSON has no recorded solution.';
-        if (modes[mode].building && (!data.building.length || data.building.at(-1).action !== 'submit')) return 'This JSON has no complete construction recording.';
         return '';
     }
     function shortcutSteps(steps) {

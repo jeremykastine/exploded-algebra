@@ -5,7 +5,7 @@ from disk (file://) or when hosted, for example on GitHub Pages.
 
 FREE PLAY
 
-Free Play is separate from the seven JSON exercise modes. Build an origin,
+Free Play is separate from the six JSON exercise modes. Build an origin,
 transform it, and choose Download JSON from the workspace menu. The current
 completed expression becomes the destination. Finish the current entry or
 transformation before downloading. The session continues after downloading.
@@ -23,62 +23,63 @@ commutation choices, and Undo, including actions subsequently undone. A separate
 interaction log retains click, pointer-release and keyboard events plus rewrite
 policy changes. Pan and zoom do not change the mathematical recording.
 
-SEVEN JSON EXERCISE MODES
+SIX JSON EXERCISE MODES
 
-All seven modes load a JSON recording. Free Play is never one of these modes.
+Every playback mode supplies both the origin and destination from its JSON.
+Free Play is separate and still includes the expression builder for authoring.
+No playback mode replays the initial construction.
 
-all: Unguided - All Rewrites. Uses only origin and destination; any equivalent
-pencil replacement is allowed. No matching and no initial building stage.
+cheat-a-little-mode: Cheat-a-Little-Mode. Find any route using all equivalent
+pencil rewrites. No matching.
 
-constant: Unguided - Constant Rewrites. Uses only origin and destination;
-constant pencil replacements and all property tools. No matching or building.
+figure-it-out-yourself-mode: Figure-It-Out-Yourself-Mode. Find your own route
+using constant pencil rewrites and the property tools. No matching.
 
-given: Unguided - Given Rewrites. Starts with independent matching. The supplied
-pencil pairs are then available in any order, including repeated authored pairs.
-Select the matching subexpression and click its card or the pencil. No building.
+have-some-rewrites-mode: Have-Some-Rewrites-Mode. Match the supplied rewrite
+pairs independently, then decide where and when to use them. Given pairs can
+be used in any order, including repeated authored pairs.
 
-exact-build: Guided - Exact, Including Building. Yellow prompts require the
-recorded building inputs, selection clicks, tool choices, and transformations.
-No matching. Includes the complete history of the construction, including Undo.
+tour-mode-a: Tour-Mode-A. Get acquainted with the tools by reproducing the
+recorded clicks, selections, and entries exactly. No matching.
 
-exact: Guided - Exact, Without Building. Origin is supplied automatically, then
-yellow prompts require the original solution interactions. No matching.
+tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
+shortcuts instead of manually entering each pencil replacement. No matching.
 
-shortcuts: Guided - Rewrite Shortcuts. Follows the recorded solution, replacing
-each completed manual pencil entry with a supplied rewrite card. No building
-or matching. Other property operations and selections remain guided.
+tour-mode-c: Tour-Mode-C. Follow yellow prompts to match the rewrite pairs,
+then follow the guided solution using rewrite shortcuts. Matching prompts
+are generated from the pairs, without needing original matching clicks.
 
-shortcuts-match: Guided - Rewrite Shortcuts and Matching. Adds matching with
-yellow prompts for each first card and its partner. Those prompts are generated
-from the recorded pairs. Then follows the shortcut solution. No building.
+A matching stage with no pairs is skipped. Tours need a recorded solution;
+endpoint-only files can still use the three independent modes. Completion
+requires the destination's expression structure. Tours also require the full
+recorded sequence. Guided Undo restores the preceding interaction and its
+yellow prompt. Reset restarts the chosen mode, including matching if present.
 
-A matching stage with no pairs is skipped. Guided construction is unavailable
-when the recording has no complete initial construction. Recordings containing
-only endpoints can still open in all, constant, or given mode. The goal is an
-expression structure, not just an equivalent value. Unguided completion needs
-the destination; guided completion also needs the full recorded sequence.
+DOWNLOAD, OPENING, AND MODE SWITCHING
 
-Guided Undo returns to the preceding recorded interaction and restores its
-yellow prompt. A recorded Undo is itself highlighted and reproduced. Reset
-restarts the chosen mode, including its matching or construction stage.
+Download JSON saves the complete recording and immediately opens playback of
+that same file in a new tab in Figure-It-Out-Yourself-Mode. The authoring tab
+stays open. The recording is transferred through tab storage, with window.name
+as fallback; no mathematical data is embedded in the URL. If the browser blocks
+the new tab, the JSON still downloads and the app reports the blocked opening.
 
-OPENING AND LINKING
+Open JSON Exercise loads a recording from disk. Use Change Playback Mode in
+the workspace menu to select another mode. The matching screen has its own
+Playback menu with the same option. Mode changes restart the original
+recording from its origin and keep its authored rewrite pairs and solution,
+even if the learner has taken another route. Canceling keeps the current
+activity intact. The selected mode is reflected in the URL and survives reload.
 
-Open JSON Exercise loads a recording from disk. Download JSON replaces the old
-Open as an Exercise action. Sharing no longer embeds mathematical data in URLs.
-Old compressed moves links and old JSON level formats are retired.
-
-A hosted recording can use:
-  exploded-algebra.html?file=exercises/example.json&mode=constant
+Hosted recordings can use:
+  exploded-algebra.html?file=exercises/example.json&mode=figure-it-out-yourself-mode
   exploded-algebra.html?file=exercises/example.json&mode=ask
 
-mode accepts all, constant, given, exact-build, exact, shortcuts,
-shortcuts-match, or ask. Omit mode to use the JSON's defaultMode, or ask if that
-is absent. ask opens one mode chooser; building and matching are fixed by the
-selected mode rather than independent options. An explicit URL mode overrides
-the file default, including for files chosen through Open JSON Exercise.
-The Exercises.html uploader also passes mode through, defaulting to ask.
-A local file needs the file picker; file:// cannot fetch neighboring JSON.
+mode accepts the six lowercase, hyphenated names above, or ask. The displayed
+names use title capitalization. Omit mode to use the JSON's defaultMode, or ask
+if absent. ask opens the six-mode chooser. An explicit URL mode overrides the
+file default. The Exercises.html uploader passes mode through, defaulting to
+ask. A local file needs the file picker; file:// cannot fetch neighboring JSON.
+The previous short mode names and the building-playback mode are retired.
 
 JSON RECORDING FORMAT
 
@@ -95,6 +96,8 @@ Completed manual submissions also include numericalRewrite {from, to} and
 resultExpression. Initial submissions have initialSubmit: true. Events carry
 elapsed milliseconds in at. Building includes the entire chronological prefix
 through the final initial submission; solution starts from that origin.
+Construction remains in the JSON audit history; playback starts at the supplied
+origin and uses only the solution sequence.
 
 The full recording is retained independently of the current Undo cursor. The
 old moves-codec.js is used internally for selectable object numbering; its
@@ -155,7 +158,7 @@ VALIDATION
 node tests/validate-exercise-session.js checks JSON validation, mode availability,
 shortcut compilation, and exact symbolic constant detection.
 CHROMIUM_PATH=/path/to/chromium node tests/validate-exercise-modes-browser.js
-checks the seven modes through the real app: authoring, JSON download/upload,
+checks the six modes through the real app: authoring, JSON download/upload,
 hosted links, ask, guided clicks and Undo, matching prompts, unordered given
 rewrites, policy enforcement and completion. Other renderer, builder, selection,
 animation and notation validations remain in tests/.

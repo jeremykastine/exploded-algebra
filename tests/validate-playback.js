@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-tool.js'), 'utf8');
 const scope = vm.createContext({ window: {}, buildingStartingExpression: false, numericalRewriteIndex: 0,
-  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true, exerciseMode: 'given', isDemoModeActive: () => false, chooseAvailableRewrite() {} });
+  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true, exerciseMode: 'have-some-rewrites-mode', isDemoModeActive: () => false, chooseAvailableRewrite() {} });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'conventional-notation.js'), 'utf8'), scope);
 function load(name) {
