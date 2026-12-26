@@ -1,0 +1,143 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "How do I see division in an exploded diagram?",
+  "defaultMode": "tour-mode-b",
+  "origin": "((12)*((1)/(3)))",
+  "destination": "(4)",
+  "building": [],
+  "rewrites": [
+    [
+      "(12)",
+      "((4)*(3))"
+    ],
+    [
+      "((3)*((1)/(3)))",
+      "(1)"
+    ],
+    [
+      "((4)*(1))",
+      "(4)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(12)",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "4",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "pendingOperation",
+      "value": "prod",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "3",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "(12)",
+        "to": "((4)*(3))"
+      },
+      "resultExpression": "((4)*(3)*((1)/(3)))"
+    },
+    {
+      "type": "select",
+      "expression": "((3)*((1)/(3)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((3)*((1)/(3)))",
+        "to": "(1)"
+      },
+      "resultExpression": "((4)*(1))"
+    },
+    {
+      "type": "select",
+      "expression": "((4)*(1))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "4",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((4)*(1))",
+        "to": "(4)"
+      },
+      "resultExpression": "(4)"
+    }
+  ]
+}
