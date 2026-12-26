@@ -1,0 +1,63 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Make a bigger diagram",
+  "defaultMode": "tour-mode-a",
+  "origin": "(6)",
+  "destination": "((2)+(4))",
+  "building": [],
+  "rewrites": [
+    [
+      "(6)",
+      "((2)+(4))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(6)",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "2",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "pendingOperation",
+      "value": "sum",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "4",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "(6)",
+        "to": "((2)+(4))"
+      },
+      "resultExpression": "((2)+(4))"
+    }
+  ]
+}
