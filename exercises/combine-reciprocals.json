@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Combine two reciprocals",
+  "defaultMode": "tour-mode-a",
+  "origin": "(((1)/(3))*((1)/(4)))",
+  "destination": "((1)/((3)*(4)))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((1)/(3))*((1)/(4)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorProductOfInverses"
+    }
+  ]
+}
