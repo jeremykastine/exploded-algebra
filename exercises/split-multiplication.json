@@ -1,0 +1,187 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Split a tricky multiplication",
+  "defaultMode": "tour-mode-b",
+  "origin": "((7)*(12))",
+  "destination": "((70)+(14))",
+  "building": [],
+  "rewrites": [
+    [
+      "(12)",
+      "((10)+(2))"
+    ],
+    [
+      "((7)*(10))",
+      "(70)"
+    ],
+    [
+      "((7)*(2))",
+      "(14)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(12)",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "pendingOperation",
+      "value": "sum",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "2",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "(12)",
+        "to": "((10)+(2))"
+      },
+      "resultExpression": "((7)*((10)+(2)))"
+    },
+    {
+      "type": "select",
+      "expression": "((7)*((10)+(2)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((7)*(10))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "7",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((7)*(10))",
+        "to": "(70)"
+      },
+      "resultExpression": "((70)+((7)*(2)))"
+    },
+    {
+      "type": "select",
+      "expression": "((7)*(2))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "4",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((7)*(2))",
+        "to": "(14)"
+      },
+      "resultExpression": "((70)+(14))"
+    }
+  ]
+}
