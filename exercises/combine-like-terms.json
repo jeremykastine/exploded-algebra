@@ -1,0 +1,71 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Why can I add the coefficients of like terms?",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((3)*(x))+((2)*(x)))",
+  "destination": "((5)*(x))",
+  "building": [],
+  "rewrites": [
+    [
+      "((3)+(2))",
+      "(5)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((3)*(x))+((2)*(x)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((3)+(2))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((3)+(2))",
+        "to": "(5)"
+      },
+      "resultExpression": "((5)*(x))"
+    }
+  ]
+}
