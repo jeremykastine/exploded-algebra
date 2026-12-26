@@ -1,7 +1,7 @@
 {
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
-  "title": "Swap the terms, keep the value",
+  "title": "Swap the numbers, keep the value",
   "defaultMode": "tour-mode-a",
   "origin": "((2)+(7))",
   "destination": "((7)+(2))",
