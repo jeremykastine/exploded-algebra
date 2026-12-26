@@ -54,17 +54,63 @@
       line-height: 1.35;
     }
 
-    .mini-intros {
+    .getting-started, .faq-section {
       width: min(100%, 620px);
       margin: 44px auto 0;
       line-height: 1.5;
     }
-    .mini-intros h2 { margin: 0 0 12px; font-size: 1.35rem; }
-    .mini-intros h3 { margin: 24px 0 8px; font-size: 1.1rem; }
-    .mini-intros ul { margin-top: 6px; padding-left: 1.4rem; }
-    .mini-intros li { margin: 9px 0; }
-    .mini-intros a { color: #111; text-underline-offset: 3px; }
-    .mini-intros a:focus-visible { outline: 3px solid #78aeda; outline-offset: 3px; }
+    .getting-started h2, .faq-section h2 { margin: 0 0 12px; font-size: 1.35rem; }
+    .getting-started a, .faq-section a { color: #111; text-underline-offset: 3px; }
+    .faq-section a:focus-visible, .faq-section button:focus-visible, .faq summary:focus-visible, .getting-started a:focus-visible { outline: 3px solid #78aeda; outline-offset: 3px; }
+    .faq-filters {
+      box-sizing: border-box;
+      padding: 16px;
+      border: 1px solid #bbb;
+      border-radius: 10px;
+      background: #f7f7f7;
+      margin: 16px 0 20px;
+    }
+    .faq-filters fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+    .faq-filters legend { padding: 0; font-weight: bold; font-size: .9rem; margin-bottom: 5px; }
+    .faq-filters button {
+      font: inherit;
+      font-size: .85rem;
+      line-height: 1.3;
+      color: #222;
+      background: #fff;
+      padding: 10px 13px;
+      border: 1px solid #888;
+      border-radius: 20px;
+      margin: 4px 3px 4px 0;
+      cursor: pointer;
+    }
+    .faq-filters button[aria-pressed="true"] { color: #fff; background: #333; border-color: #333; font-weight: bold; }
+    .faq-filters button:disabled { opacity: .5; cursor: default; }
+    .filter-help { margin: 5px 0; color: #555; font-size: .8rem; }
+    .filter-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #faq-count { margin: 8px 0; font-size: .88rem; font-weight: bold; }
+    .faq {
+      margin: 10px 0;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .faq[hidden], .faq-filters[hidden], #faq-empty[hidden] { display: none !important; }
+    .faq summary {
+      cursor: pointer;
+      padding: 14px 16px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+    .faq summary:hover { background: #f6f6f6; border-radius: 8px; }
+    .faq-question { font-size: 1rem; }
+    .faq-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 7px 0 0; font-weight: normal; }
+    .faq-tag { display: inline-block; font-size: .72rem; line-height: 1.4; background: #eee; color: #444; padding: 3px 8px; border-radius: 10px; }
+    .faq-answer { padding: 0 16px 16px; }
+    .faq-answer p { margin: 4px 0 12px; }
+    .faq-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: .9rem; }
+    .faq-try { display: inline-block; font-weight: bold; border: 1px solid #555; border-radius: 6px; padding: 8px 12px; text-decoration: none; }
+    .faq-try:hover { background: #eee; }
 
     .choice:hover { background: #f3f3f3; }
     .choice:focus-visible { outline: 4px solid #78aeda; outline-offset: 4px; }
@@ -77,67 +123,319 @@
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-26T09:43:59-05:00">12/26/26, 9:43 AM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-26T10:33:36-05:00">12/26/26, 10:33 AM EST</time></p>
   <main>
     <h1>Welcome to Exploded Algebra</h1>
     <nav class="choices" aria-label="Choose how to begin">
       <a class="choice" href="exploded-algebra.html">Use Exploded Algebra</a>
       <a class="choice" href="Introduction.html">Learn About Exploded Algebra</a>
     </nav>
-    <section class="mini-intros" aria-labelledby="mini-intros-heading">
-      <h2 id="mini-intros-heading">Explore Exploded Algebra</h2>
+    <section class="getting-started" aria-labelledby="getting-started-heading">
+      <h2 id="getting-started-heading">Getting started</h2>
       <p><strong>Start here for all ages:</strong> <a href="intros/how-to-play.html">How to play Exploded Algebra</a>. An illustrated guide with three interactive examples and the game controls.</p>
-      <p>Or choose a short introduction below, each with a guided example to try.</p>
-      <section aria-labelledby="intros-kids">
-        <h3 id="intros-kids">For Kids</h3>
-        <ul>
-          <li><a href="intros/swap-terms.html">Swap the numbers, keep the value</a></li>
-          <li><a href="intros/visible-grouping.html">See what belongs together</a></li>
-          <li><a href="intros/make-ten-first.html">Make ten first</a></li>
-          <li><a href="intros/make-bigger-diagram.html">Make a bigger diagram</a></li>
-          <li><a href="intros/move-whole-group.html">Move a whole group</a></li>
-          <li><a href="intros/change-just-one-part.html">Change just one part</a></li>
-          <li><a href="intros/match-rewrite.html">Match a rewrite before using it</a></li>
-          <li><a href="intros/find-zero.html">Find the zero before calculating</a></li>
-          <li><a href="intros/different-routes.html">More than one way to finish</a></li>
-          <li><a href="intros/go-back-with-undo.html">Go back without starting over</a></li>
-          <li><a href="intros/split-multiplication.html">Split a tricky multiplication</a></li>
-        </ul>
-      </section>
-      <section aria-labelledby="intros-teachers">
-        <h3 id="intros-teachers">For Math Teachers</h3>
-        <ul>
-          <li><a href="intros/distribution-scope.html">See the scope of distribution</a></li>
-          <li><a href="intros/introduce-one.html">Make an expression longer on purpose</a></li>
-          <li><a href="intros/factor-first.html">Factor first, calculate less</a></li>
-          <li><a href="intros/combine-reciprocals.html">Combine two reciprocals</a></li>
-          <li><a href="intros/cancel-without-x.html">Cancel without knowing x</a></li>
-          <li><a href="intros/change-just-one-part.html">Change just one part</a></li>
-          <li><a href="intros/match-rewrite.html">Match a rewrite before using it</a></li>
-          <li><a href="intros/double-reciprocal.html">A reciprocal of a reciprocal</a></li>
-          <li><a href="intros/different-routes.html">More than one way to finish</a></li>
-          <li><a href="intros/go-back-with-undo.html">Go back without starting over</a></li>
-          <li><a href="intros/equivalent-fractions.html">Change a fraction without changing its value</a></li>
-        </ul>
-      </section>
-      <section aria-labelledby="intros-older-students-adults">
-        <h3 id="intros-older-students-adults">For Older Students / Adults</h3>
-        <ul>
-          <li><a href="intros/swap-terms.html">Swap the numbers, keep the value</a></li>
-          <li><a href="intros/visible-grouping.html">See what belongs together</a></li>
-          <li><a href="intros/factor-first.html">Factor first, calculate less</a></li>
-          <li><a href="intros/combine-reciprocals.html">Combine two reciprocals</a></li>
-          <li><a href="intros/cancel-without-x.html">Cancel without knowing x</a></li>
-          <li><a href="intros/change-just-one-part.html">Change just one part</a></li>
-          <li><a href="intros/match-rewrite.html">Match a rewrite before using it</a></li>
-          <li><a href="intros/double-reciprocal.html">A reciprocal of a reciprocal</a></li>
-          <li><a href="intros/different-routes.html">More than one way to finish</a></li>
-          <li><a href="intros/go-back-with-undo.html">Go back without starting over</a></li>
-          <li><a href="intros/equivalent-fractions.html">Change a fraction without changing its value</a></li>
-        </ul>
-      </section>
+    </section>
+    <section class="faq-section" aria-labelledby="faq-heading">
+      <h2 id="faq-heading">Frequently asked questions</h2>
+      <p>Choose a question to read its answer and try a guided example.</p>
+      <div class="faq-filters" id="faq-filters" hidden>
+        <fieldset>
+          <legend>Audience</legend>
+          <button type="button" data-filter-group="audience" data-filter-value="kids" aria-pressed="false">Kids</button>
+          <button type="button" data-filter-group="audience" data-filter-value="older" aria-pressed="false">Older students / adults</button>
+          <button type="button" data-filter-group="audience" data-filter-value="teachers" aria-pressed="false">Math teachers</button>
+        </fieldset>
+        <fieldset>
+          <legend>Math background</legend>
+          <button type="button" data-filter-group="level" data-filter-value="arithmetic" aria-pressed="false">Addition &amp; multiplication</button>
+          <button type="button" data-filter-group="level" data-filter-value="fractions" aria-pressed="false">Fractions &amp; reciprocals</button>
+          <button type="button" data-filter-group="level" data-filter-value="algebra" aria-pressed="false">Variables &amp; algebra</button>
+        </fieldset>
+        <p class="filter-help">Choose any tags to narrow the list. Selecting more tags within a group shows any of those tags; choosing from both groups shows questions that match both.</p>
+        <div class="filter-footer">
+          <p id="faq-count" role="status" aria-live="polite"></p>
+          <button type="button" id="faq-clear" disabled>Clear filters</button>
+        </div>
+      </div>
+      <div id="faq-list">
+        <details class="faq" id="faq-swap-terms" data-audience="kids older" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Can I swap numbers without changing their value?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Can you turn 2 + 7 into 7 + 2 without adding them? Tap the plus sign to select both numbers, and then tap the highlighted swap tool. They trade places, but both diagrams still add up to 9. In Exploded Algebra, reaching the destination can mean moving numbers rather than calculating an answer.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/swap-terms.json&amp;mode=tour-mode-a">Try swapping 2 and 7</a>
+              <a href="intros/swap-terms.html" aria-label="Open separately: Can I swap numbers without changing their value?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-visible-grouping" data-audience="kids older" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">How can I tell which numbers belong together?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>The expressions (2 + 3) × 4 and 2 + (3 × 4) have the same numbers in the same order, but their values are 20 and 14. In the first, 2 and 3 form a group; in the second, 3 and 4 do. Exploded Algebra uses lines and layout to show which numbers belong together. In the tour, select 2 and 3 and tap the green rewrite card to replace their sum with 5. Notice that the 4 stays outside the group.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/visible-grouping.json&amp;mode=tour-mode-b">Try replacing the inner group</a>
+              <a href="intros/visible-grouping.html" aria-label="Open separately: How can I tell which numbers belong together?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-move-whole-group" data-audience="kids" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Can I move a whole group at once?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>In Exploded Algebra, a whole little diagram can move just like a single number. Start with 4 multiplied by the group 1 + 2. Tap the multiplication dot, then use the green tool to swap the two sides. Watch the 1, the plus sign, and the 2 slide together to the other side of the dot: the group stays together.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/move-whole-group.json&amp;mode=tour-mode-a">Try moving the whole group</a>
+              <a href="intros/move-whole-group.html" aria-label="Open separately: Can I move a whole group at once?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-change-just-one-part" data-audience="kids older teachers" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Can I change one part without affecting the rest?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>In Exploded Algebra, you can change one part of a diagram without changing another part that looks exactly the same. This diagram has two copies of 2 + 7 multiplied together. Tap the plus sign in the second copy, then use the highlighted swap tool. Watch the second group become 7 + 2 while the first stays as it was.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/change-just-one-part.json&amp;mode=tour-mode-a">Try changing just one group</a>
+              <a href="intros/change-just-one-part.html" aria-label="Open separately: Can I change one part without affecting the rest?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-make-bigger-diagram" data-audience="kids" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Can I make a diagram bigger instead of smaller?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>You know that 2 + 4 makes 6, but in Exploded Algebra you can go the other way. Select the 6, tap the pencil tool, and enter 2, then +, then 4, then Enter. The new exploded diagram is bigger, but it still works out to 6. Sometimes the challenge is to build a bigger diagram rather than a smaller one.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/make-bigger-diagram.json&amp;mode=tour-mode-a">Try building 2 + 4</a>
+              <a href="intros/make-bigger-diagram.html" aria-label="Open separately: Can I make a diagram bigger instead of smaller?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-match-rewrite" data-audience="kids older teachers" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Why do some puzzles start with a matching game?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Some Exploded Algebra puzzles start with a matching game. Tap diagrams in pairs that have the same value: 2 + 3 with 5, and 1 + 5 with 6. The matched pairs become rewrite cards, ready to use in the puzzle. Select a matching group in the working diagram and tap its highlighted card to replace it. Matching first lets you get to know the moves you will use.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/match-rewrite.json&amp;mode=tour-mode-c">Try the matching game</a>
+              <a href="intros/match-rewrite.html" aria-label="Open separately: Why do some puzzles start with a matching game?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-go-back-with-undo" data-audience="kids older teachers" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Can I undo a move and try it again?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Want to watch a move again? In this tour, swap 3 and 6, then tap Undo to see the original arrangement return and the swap tool light up again. Repeat the swap and follow the green prompts to replace 6 + 3 with 9. Undo lets you revisit a move without restarting the puzzle.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/go-back-with-undo.json&amp;mode=tour-mode-b">Try a move twice</a>
+              <a href="intros/go-back-with-undo.html" aria-label="Open separately: Can I undo a move and try it again?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-different-routes" data-audience="kids older teachers" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">Is there more than one way to reach the destination?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>A guided tour shows one route to the destination, not necessarily the only one. In this tour, turn 4 + 2 into 6, then 3 × 6 into 18. When you finish, open the menu, choose Reset, select Figure-It-Out-Yourself-Mode, and tap Start. Now try selecting the whole starting diagram and using the pencil to replace it with 18 in one move. Same starting diagram, same destination, different route.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/different-routes.json&amp;mode=tour-mode-b">Try the guided route</a>
+              <a href="intros/different-routes.html" aria-label="Open separately: Is there more than one way to reach the destination?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-make-ten-first" data-audience="kids" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">How can changing the order make addition easier?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>When you add 8 + 5 + 2, look for two numbers that make ten. In Exploded Algebra, swap 5 and 2 so that 8 is next to 2. Use the first rewrite card to turn 8 + 2 into 10, then the next card to add 5. Changing the order of the numbers can make adding much easier.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/make-ten-first.json&amp;mode=tour-mode-b">Try making ten first</a>
+              <a href="intros/make-ten-first.html" aria-label="Open separately: How can changing the order make addition easier?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-find-zero" data-audience="kids" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">When can I skip a calculation?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>What is (8 + 7) × 0? You don’t have to add 8 and 7 first: any number multiplied by zero is zero. In Exploded Algebra, tap the multiplication dot to select the whole diagram, then tap the pencil tool, enter 0 and press Enter. Looking at how the whole diagram is put together can save you work.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/find-zero.json&amp;mode=tour-mode-a">Try going straight to zero</a>
+              <a href="intros/find-zero.html" aria-label="Open separately: When can I skip a calculation?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-split-multiplication" data-audience="kids" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">How can I break a hard multiplication into easier ones?</span>
+            <span class="faq-tags"><span class="faq-tag">Kids</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Stuck on 7 × 12? Select 12 and use the first card to turn it into 10 + 2. Next select the whole diagram and use the highlighted tool to multiply both pieces by 7, then use the last two cards to get 70 + 14. Exploded Algebra lets you break a harder multiplication problem into smaller ones you may already know.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/split-multiplication.json&amp;mode=tour-mode-b">Try splitting 7 × 12</a>
+              <a href="intros/split-multiplication.html" aria-label="Open separately: How can I break a hard multiplication into easier ones?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-factor-first" data-audience="older teachers" data-level="arithmetic">
+          <summary>
+            <span class="faq-question">How can factoring make arithmetic easier?</span>
+            <span class="faq-tags"><span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Addition &amp; multiplication</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Calculating 6 × 18 + 6 × 2 takes two multiplications, but both terms contain the same factor of 6. In Exploded Algebra, watch the two copies of 6 merge into one shared factor, leaving 6 × (18 + 2). Now the arithmetic is just 6 × 20 = 120. Factoring can make a calculation easier before you do it.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/factor-first.json&amp;mode=tour-mode-a">Try factoring out 6</a>
+              <a href="intros/factor-first.html" aria-label="Open separately: How can factoring make arithmetic easier?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-combine-reciprocals" data-audience="older teachers" data-level="fractions">
+          <summary>
+            <span class="faq-question">How does Exploded Algebra show multiplication of unit fractions?</span>
+            <span class="faq-tags"><span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Fractions &amp; reciprocals</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>A reciprocal is 1 divided by a nonzero number, such as 1/3 or 1/4. In Exploded Algebra, the Combine inverses tool joins the two reciprocals in (1/3) × (1/4) into a single reciprocal, 1/(3 × 4). The result is 1/12. You can see why multiplying unit fractions amounts to multiplying their denominators.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/combine-reciprocals.json&amp;mode=tour-mode-a">Try multiplying 1/3 and 1/4</a>
+              <a href="intros/combine-reciprocals.html" aria-label="Open separately: How does Exploded Algebra show multiplication of unit fractions?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-double-reciprocal" data-audience="older teachers" data-level="fractions">
+          <summary>
+            <span class="faq-question">What happens if I take a reciprocal twice?</span>
+            <span class="faq-tags"><span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Fractions &amp; reciprocals</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Taking the reciprocal of 5 gives 1/5; taking the reciprocal of that fraction brings you right back to 5. In Exploded Algebra, tap the topmost 1 to select the whole diagram, then use the Cancel double inverse tool. Watch both layers disappear together. This works for every nonzero number, not just 5.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/double-reciprocal.json&amp;mode=tour-mode-a">Try canceling both inverses</a>
+              <a href="intros/double-reciprocal.html" aria-label="Open separately: What happens if I take a reciprocal twice?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-equivalent-fractions" data-audience="older teachers" data-level="fractions">
+          <summary>
+            <span class="faq-question">Why does multiplying the top and bottom of a fraction by the same nonzero number work?</span>
+            <span class="faq-tags"><span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Fractions &amp; reciprocals</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>Why does multiplying the numerator and denominator by the same nonzero number leave a fraction unchanged? In this tour, start with 1 × (1/3) and use the first rewrite card to replace the first 1 with 2 × (1/2). Combine the two reciprocals into 1/(2 × 3), then use the last card to reach 2 × (1/6), or 2/6. Exploded Algebra makes the reason visible: the extra 2 and its reciprocal entered together, so the value never changed.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/equivalent-fractions.json&amp;mode=tour-mode-b">Turn one third into two sixths</a>
+              <a href="intros/equivalent-fractions.html" aria-label="Open separately: Why does multiplying the top and bottom of a fraction by the same nonzero number work?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-introduce-one" data-audience="teachers" data-level="algebra">
+          <summary>
+            <span class="faq-question">Why would I deliberately make an algebraic expression longer?</span>
+            <span class="faq-tags"><span class="faq-tag">Math teachers</span> <span class="faq-tag">Variables &amp; algebra</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>If students treat algebra as a race to make expressions shorter, they may miss useful ways to rewrite them. Exploded Algebra has a tool that introduces a factor of 1, turning x into x · 1 without changing its value. The same idea lets students multiply a fraction by 4/4 to obtain an equivalent fraction with a different denominator. Have students try the tool and explain why the new expression still equals x.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/introduce-one.json&amp;mode=tour-mode-a">Try introducing a factor of 1</a>
+              <a href="intros/introduce-one.html" aria-label="Open separately: Why would I deliberately make an algebraic expression longer?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-distribution-scope" data-audience="teachers" data-level="algebra">
+          <summary>
+            <span class="faq-question">How can I see where a factor needs to be distributed?</span>
+            <span class="faq-tags"><span class="faq-tag">Math teachers</span> <span class="faq-tag">Variables &amp; algebra</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>A student who writes 3(2 + x) as 6 + x has multiplied the first term but missed the second. Before using the distribution tool, ask the student where the factor 3 needs to go. In Exploded Algebra, the animation shows a copy of 3 moving into each term of the sum, producing 3 · 2 + 3 · x. The structure of the rule becomes visible before any arithmetic is performed.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/distribution-scope.json&amp;mode=tour-mode-a">Try distributing 3</a>
+              <a href="intros/distribution-scope.html" aria-label="Open separately: How can I see where a factor needs to be distributed?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+        <details class="faq" id="faq-cancel-without-x" data-audience="older teachers" data-level="algebra">
+          <summary>
+            <span class="faq-question">Can I simplify an expression without knowing the value of x?</span>
+            <span class="faq-tags"><span class="faq-tag">Older students / adults</span> <span class="faq-tag">Math teachers</span> <span class="faq-tag">Variables &amp; algebra</span></span>
+          </summary>
+          <div class="faq-answer">
+            <p>An expression containing a variable can still have a constant value. In x + (−1 × x), the two terms are opposites and add to zero for every value of x. In Exploded Algebra, select both terms and use the pencil to rewrite them as 0. The app accepts this as a constant rewrite; you never need to choose a number for x.</p>
+            <div class="faq-links">
+              <a class="faq-try" href="exploded-algebra.html?file=exercises/cancel-without-x.json&amp;mode=tour-mode-a">Try canceling the opposites</a>
+              <a href="intros/cancel-without-x.html" aria-label="Open separately: Can I simplify an expression without knowing the value of x?">Open this FAQ separately</a>
+            </div>
+          </div>
+        </details>
+      </div>
+      <p id="faq-empty" hidden>No questions match these filters. Try clearing or changing your selections.</p>
     </section>
   </main>
+  <script>
+    (() => {
+      const panel = document.getElementById("faq-filters");
+      const buttons = [...panel.querySelectorAll("[data-filter-group]")];
+      const entries = [...document.querySelectorAll("#faq-list .faq")];
+      const count = document.getElementById("faq-count");
+      const empty = document.getElementById("faq-empty");
+      const clear = document.getElementById("faq-clear");
+      const selected = { audience: new Set(), level: new Set() };
+      function applyFilters() {
+        let shown = 0;
+        for (const entry of entries) {
+          const visible = Object.keys(selected).every(group =>
+            selected[group].size === 0 ||
+            entry.dataset[group].split(" ").some(tag => selected[group].has(tag)));
+          entry.hidden = !visible;
+          if (visible) shown++;
+        }
+        count.textContent = "Showing " + shown + " of " + entries.length + " questions";
+        empty.hidden = shown !== 0;
+        clear.disabled = !Object.values(selected).some(set => set.size > 0);
+      }
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          const { filterGroup, filterValue } = button.dataset;
+          const set = selected[filterGroup];
+          if (set.has(filterValue)) set.delete(filterValue);
+          else set.add(filterValue);
+          button.setAttribute("aria-pressed", String(set.has(filterValue)));
+          applyFilters();
+        });
+      }
+      clear.addEventListener("click", () => {
+        Object.values(selected).forEach(set => set.clear());
+        buttons.forEach(button => button.setAttribute("aria-pressed", "false"));
+        applyFilters();
+      });
+      applyFilters();
+      panel.hidden = false;
+    })();
+  </script>
 </body>
 </html>
 
