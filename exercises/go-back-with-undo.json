@@ -1,0 +1,67 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Go back without starting over",
+  "defaultMode": "tour-mode-b",
+  "origin": "((3)+(6))",
+  "destination": "(9)",
+  "building": [],
+  "rewrites": [
+    [
+      "((6)+(3))",
+      "(9)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((3)+(6))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "((6)+(3))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "9"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((6)+(3))",
+        "to": "(9)"
+      },
+      "resultExpression": "(9)"
+    }
+  ]
+}
