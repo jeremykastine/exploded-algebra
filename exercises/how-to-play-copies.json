@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Make two copies",
+  "defaultMode": "tour-mode-a",
+  "origin": "((3)*((2)+(4)))",
+  "destination": "(((3)*(2))+((3)*(4)))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((3)*((2)+(4)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    }
+  ]
+}
