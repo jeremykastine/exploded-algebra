@@ -1,0 +1,113 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Make ten first",
+  "defaultMode": "tour-mode-b",
+  "origin": "((8)+(5)+(2))",
+  "destination": "(15)",
+  "building": [],
+  "rewrites": [
+    [
+      "((8)+(2))",
+      "(10)"
+    ],
+    [
+      "((10)+(5))",
+      "(15)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((5)+(2))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "((8)+(2))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((8)+(2))",
+        "to": "(10)"
+      },
+      "resultExpression": "((10)+(5))"
+    },
+    {
+      "type": "select",
+      "expression": "((10)+(5))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((10)+(5))",
+        "to": "(15)"
+      },
+      "resultExpression": "(15)"
+    }
+  ]
+}
