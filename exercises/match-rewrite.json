@@ -1,0 +1,93 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Match a rewrite before using it",
+  "defaultMode": "tour-mode-c",
+  "origin": "(((2)+(3))*((1)+(5)))",
+  "destination": "((5)*(6))",
+  "building": [],
+  "rewrites": [
+    [
+      "((2)+(3))",
+      "(5)"
+    ],
+    [
+      "((1)+(5))",
+      "(6)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((2)+(3))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((2)+(3))",
+        "to": "(5)"
+      },
+      "resultExpression": "((5)*((1)+(5)))"
+    },
+    {
+      "type": "select",
+      "expression": "((1)+(5))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "6"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((1)+(5))",
+        "to": "(6)"
+      },
+      "resultExpression": "((5)*(6))"
+    }
+  ]
+}
