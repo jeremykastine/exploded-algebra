@@ -1,0 +1,51 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Cancel without knowing x",
+  "defaultMode": "tour-mode-a",
+  "origin": "((x)+((-1)*(x)))",
+  "destination": "(0)",
+  "building": [],
+  "rewrites": [
+    [
+      "((x)+((-1)*(x)))",
+      "(0)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((x)+((-1)*(x)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((x)+((-1)*(x)))",
+        "to": "(0)"
+      },
+      "resultExpression": "(0)"
+    }
+  ]
+}
