@@ -1,0 +1,49 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Find the zero before calculating",
+  "defaultMode": "tour-mode-a",
+  "origin": "(((8)+(7))*(0))",
+  "destination": "(0)",
+  "building": [],
+  "rewrites": [
+    [
+      "(((8)+(7))*(0))",
+      "(0)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((8)+(7))*(0))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "(((8)+(7))*(0))",
+        "to": "(0)"
+      },
+      "resultExpression": "(0)"
+    }
+  ]
+}
