@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Move a whole group",
+  "defaultMode": "tour-mode-a",
+  "origin": "((4)*((1)+(2)))",
+  "destination": "(((1)+(2))*(4))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((4)*((1)+(2)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    }
+  ]
+}
