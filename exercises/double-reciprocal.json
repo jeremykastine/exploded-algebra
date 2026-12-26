@@ -1,0 +1,30 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "A reciprocal of a reciprocal",
+  "defaultMode": "tour-mode-a",
+  "origin": "((1)/((1)/(5)))",
+  "destination": "(5)",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((1)/((1)/(5)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateDoubleInverse"
+    }
+  ]
+}
