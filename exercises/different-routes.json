@@ -1,0 +1,94 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "More than one way to finish",
+  "defaultMode": "tour-mode-b",
+  "origin": "((3)*((4)+(2)))",
+  "destination": "(18)",
+  "building": [],
+  "rewrites": [
+    [
+      "((4)+(2))",
+      "(6)"
+    ],
+    [
+      "((3)*(6))",
+      "(18)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((4)+(2))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "6"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((4)+(2))",
+        "to": "(6)"
+      },
+      "resultExpression": "((3)*(6))"
+    },
+    {
+      "type": "select",
+      "expression": "((3)*(6))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "8"
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "numericalRewrite": {
+        "from": "((3)*(6))",
+        "to": "(18)"
+      },
+      "resultExpression": "(18)"
+    }
+  ]
+}
