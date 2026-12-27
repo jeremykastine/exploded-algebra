@@ -44,6 +44,7 @@ const functionNames = [
     "performCompactButton",
     "getCurrentDemoStep",
     "builderAllowsVariables",
+    "hidesNegativeOneAndInverses",
     "builderAllowsNegativeOne",
     "getBuilderOperationTypes",
     "appendIntegratedBuilderDigit",
@@ -54,6 +55,7 @@ const functionNames = [
 ];
 
 const context = {
+    getCurrentLevel: () => null,
     BUILDER_VARIABLES: ["x", "y", "z"],
     ExprNode: class ExprNode {
         constructor(type, args = [], value = null) {

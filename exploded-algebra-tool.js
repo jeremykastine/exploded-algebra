@@ -721,8 +721,8 @@ Promise.resolve().then(() => {
                         ${buildContextualCommuteButtonHtml("commuteTerms")}
                         ${buildContextualRuleButtonHtml("additive-identity", "vertical", "Introduce or remove an additive identity", buildRuleIconCells("+", "0"))}
                         ${buildContextualCommuteButtonHtml("commuteFactors")}
-                        ${buildContextualRuleButtonHtml("inverse", "vertical", "Combine or separate inverses", buildInverseBranchRuleIconHtml())}
-                        ${buildContextualRuleButtonHtml("double-inverse", "single", "Introduce or cancel a double inverse", buildDoubleInverseRuleIconHtml())}
+                        ${hidesNegativeOneAndInverses() ? "" : buildContextualRuleButtonHtml("inverse", "vertical", "Combine or separate inverses", buildInverseBranchRuleIconHtml())}
+                        ${hidesNegativeOneAndInverses() ? "" : buildContextualRuleButtonHtml("double-inverse", "single", "Introduce or cancel a double inverse", buildDoubleInverseRuleIconHtml())}
                         ${buildContextualRuleButtonHtml("multiplicative-identity", "horizontal", "Introduce or remove a multiplicative identity", buildRuleIconCells("·", "1"))}
                         ${buildDirectBranchRulePairHtml("distribute-left", "Factor or distribute on the left")}
                         ${buildDirectBranchRulePairHtml("distribute-right", "Distribute or factor on the right")}
@@ -3516,6 +3516,7 @@ Promise.resolve().then(() => {
                 createdAt: new Date(recording.started).toISOString(), defaultMode: "ask",
                 origin: recording.origin, destination: getExpressionTextForTrace(),
                 building, solution, rewrites,
+                ...(hidesNegativeOneAndInverses() && { hideNegativeOneAndInverses: true }),
                 interactions: clonePlainData(recording.interactions)
             };
         }
@@ -3605,6 +3606,7 @@ Promise.resolve().then(() => {
             return {
                 id: "json-exercise", title: data.title || "Exploded Algebra Exercise", kind: "interactive",
                 startExpression: data.origin, finalExpression: data.destination,
+                hideNegativeOneAndInverses: data.hideNegativeOneAndInverses === true,
                 playbackData: { s: data.origin, g: data.destination, r: clonePlainData(rewrites) },
                 recordingRewrites: clonePlainData(rewrites),
                 fullRecording: true, demo: { steps: demoSteps },
@@ -3803,7 +3805,21 @@ Promise.resolve().then(() => {
         }
 
         function isToolAllowedInCurrentLevel(toolName) {
+            if (hidesNegativeOneAndInverses() && (
+                isInverseRewriteTool(toolName) || [
+                    "replaceOneWithInverseProduct", "cancelProductWithInverse",
+                    "insertDoubleInverse", "eliminateDoubleInverse",
+                    "distributeInverseOverProduct", "factorProductOfInverses",
+                    "cancelOpposites", "doubleNegative", "reduceToOne",
+                    "numEvaluateSignedSum", "numEvaluateSignedProduct",
+                    "numExpressNumberAsDifference", "numProductWithNegatives", "numSumWithNegativeProducts"
+                ].includes(toolName)
+            )) return false;
             return getAllowedToolsForLevel(getCurrentLevel()).includes(toolName);
+        }
+
+        function hidesNegativeOneAndInverses() {
+            return getCurrentLevel()?.hideNegativeOneAndInverses === true;
         }
 
         function makePrescribedNumericalGuide(level) {
@@ -10056,6 +10072,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function builderAllowsNegativeOne(toolName) {
+            if (hidesNegativeOneAndInverses()) return false;
             if (isNumericalRewriteTool(toolName)) {
                 return true;
             }
@@ -10073,7 +10090,7 @@ ctx.font = SETTINGS.textFont;
             }
             if (isNumericalRewriteTool(toolName)) {
                 // Both manual rewrites and older arithmetic tools use the same operations.
-                return ["sum", "prod", "inv"];
+                return hidesNegativeOneAndInverses() ? ["sum", "prod"] : ["sum", "prod", "inv"];
             }
             if (toolName === "factorNumber" || toolName === "numWritePositiveNumberAsProduct" || toolName === "numProductPositive" || toolName === "numProductWithNegatives") {
                 return ["prod"];
@@ -10085,7 +10102,7 @@ ctx.font = SETTINGS.textFont;
                 return ["sum", "prod"];
             }
             if (["replaceOneWithInverseProduct", "studentInitial"].includes(toolName)) {
-                return ["sum", "prod", "inv"];
+                return hidesNegativeOneAndInverses() ? ["sum", "prod"] : ["sum", "prod", "inv"];
             }
             return ["sum", "prod"];
         }
@@ -12256,7 +12273,7 @@ ctx.font = SETTINGS.textFont;
         function buildExpressionBuilderHtml() {
             const builder = uiState.expressionBuilder;
             if (isIntegratedExpressionBuilder(builder)) {
-                const negativeOneButton = `<button class="builder-negative-one-button" data-builder-action="negativeOne" aria-label="Insert negative one" title="Keyboard shortcut: -">${getBuilderSymbolIcon("value", "−1")}</button>`;
+                const negativeOneButton = hidesNegativeOneAndInverses() ? "" : `<button class="builder-negative-one-button" data-builder-action="negativeOne" aria-label="Insert negative one" title="Keyboard shortcut: -">${getBuilderSymbolIcon("value", "−1")}</button>`;
                 const buildOperationButton = type => {
                     const glyph = type === "sum" ? "+" : "·";
                     const shortcut = type === "sum" ? "+" : "*";
@@ -12271,7 +12288,7 @@ ctx.font = SETTINGS.textFont;
                     <div class="builder-controls"><div class="builder-action-row" aria-label="Expression entry actions">
                         ${buildOperationButton("prod")}
                         ${buildOperationButton("sum")}
-                        <button class="builder-operator-button builder-inv-button" data-builder-action="enterInverse" aria-label="Insert inverse" title="Keyboard shortcut: /">${getBuilderSymbolIcon("inv")}</button>
+                        ${hidesNegativeOneAndInverses() ? "" : `<button class="builder-operator-button builder-inv-button" data-builder-action="enterInverse" aria-label="Insert inverse" title="Keyboard shortcut: /">${getBuilderSymbolIcon("inv")}</button>`}
                         <button class="builder-submit-button" data-builder-action="submit" title="Keyboard shortcut: Enter">Enter</button>
                         ${negativeOneButton}
                     </div></div>
@@ -12290,7 +12307,7 @@ ctx.font = SETTINGS.textFont;
                 const keyClass = plainGlyph ? " builder-labeled-key" : "";
                 return `<button class="builder-operator-button builder-${type}-button${keyClass}" aria-label="${operationNames[type]}"${actionAttrs}${title}>${content}</button>`;
             };
-            const negativeOneButton = `<button class="builder-negative-one-button" data-builder-action="negativeOne" aria-label="Insert negative one" title="Keyboard shortcut: -">${getBuilderSymbolIcon("value", "−1")}</button>`;
+            const negativeOneButton = hidesNegativeOneAndInverses() ? "" : `<button class="builder-negative-one-button" data-builder-action="negativeOne" aria-label="Insert negative one" title="Keyboard shortcut: -">${getBuilderSymbolIcon("value", "−1")}</button>`;
             const hasNextPlaceholder = !!(builder && findNextPlaceholderPath(builder.root, builder.currentPath));
             const nextOrSubmitAction = hasNextPlaceholder ? "next" : "submit";
             const nextOrSubmitTitle = hasNextPlaceholder
@@ -12304,13 +12321,14 @@ ctx.font = SETTINGS.textFont;
                         ${negativeOneButton}
                         ${buildOperationButton("sum")}
                         ${buildOperationButton("prod")}
-                        ${buildOperationButton("inv")}
+                        ${hidesNegativeOneAndInverses() ? "" : buildOperationButton("inv")}
                     </div>
                 </div>
             </div>`;
         }
 
         function buildToolModeHtml() {
+            if (hidesNegativeOneAndInverses()) return "";
             const mode = getCurrentToolMode();
             return `<div class="tool-mode" role="radiogroup" aria-label="Tool list">
                 <span class="panel-menu-title">Tool list</span>
@@ -12553,6 +12571,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function resolveContextualRulePair(pairName) {
+            if (hidesNegativeOneAndInverses() && ["inverse", "double-inverse", "additive-inverse", "multiplicative-inverse"].includes(pairName)) return null;
             if (pairName === "inverse") {
                 if (canFactorProductOfInverses()) {
                     return { toolName: "factorProductOfInverses", label: "Combine inverses" };
@@ -13274,6 +13293,7 @@ ctx.font = SETTINGS.textFont;
 
         function activateTool(toolName) {
             if (workspaceRewriteFlight || uiState.commuteAnimation || uiState.simpleToolAnimation) return;
+            if (hidesNegativeOneAndInverses() && !isToolAllowedInCurrentLevel(toolName)) return false;
             if (!isDemoToolAllowed(toolName)) return;
             const undoPoint = captureGuidedUndoPoint();
             if (prescribedRewritesEnabled) {

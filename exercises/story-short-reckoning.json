@@ -1,0 +1,134 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Aren\u2019s dream: the short reckoning",
+  "defaultMode": "tour-mode-b",
+  "hideNegativeOneAndInverses": true,
+  "origin": "(((10)*((x)+(4)))+(10)+(50))",
+  "destination": "(((10)*(x))+(100))",
+  "building": [],
+  "rewrites": [
+    [
+      "((10)*(4))",
+      "(40)"
+    ],
+    [
+      "((40)+(10)+(50))",
+      "(100)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((10)*((x)+(4)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((10)*(4))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "4",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((10)*(4))",
+        "to": "(40)"
+      },
+      "resultExpression": "(((10)*(x))+(40)+(10)+(50))"
+    },
+    {
+      "type": "select",
+      "expression": "((40)+(10)+(50))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((40)+(10)+(50))",
+        "to": "(100)"
+      },
+      "resultExpression": "(((10)*(x))+(100))"
+    }
+  ]
+}

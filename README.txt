@@ -101,6 +101,14 @@ rewrites as [from, to] pairs, building and solution as chronological action arra
 and optional title, createdAt, defaultMode, and interactions. Downloaded files
 include all of these. Endpoint-only files may omit the action arrays and rewrites.
 
+For an addition-and-multiplication introduction, set the optional top-level
+JSON boolean "hideNegativeOneAndInverses": true. It hides the negative-one
+and inverse entry keys, inverse rule buttons and inverse tool choices, and
+blocks their keyboard shortcuts. It applies in every playback mode, survives
+Reset, mode changes and JSON downloads, and defaults to false when omitted.
+It does not change the expression renderer or remove existing mathematical
+content from a recording. The origin story uses this setting in every simulation.
+
 Action types are select (expression, path, firstPart, lastPart, and individual
 click targets), clear, tool (tool), builder (action and optional value/flowVersion),
 action (action and optional value/input), commuteChoice (relativeIndex), and undo.
@@ -114,6 +122,14 @@ origin and uses only the solution sequence.
 The full recording is retained independently of the current Undo cursor. The
 old moves-codec.js is used internally for selectable object numbering; its
 compressed-URL exporter is not part of the sharing or exercise-loading flow.
+
+ORIGIN STORY
+
+Origin-story.html tells The Keeper of the Long Reckoning, with an oral
+calculation poem, mental-diagram previews, a working comparison of the original
+procedure and its shortcut, and embedded guided Exploded Algebra simulations.
+Its recordings are in exercises/story-*.json. The story uses only addition
+and multiplication and follows one calculation all the way to 10x + 100.
 
 DISTRIBUTION ANIMATION
 

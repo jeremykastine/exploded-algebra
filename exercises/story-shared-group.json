@@ -1,0 +1,37 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Aren\u2019s dream: the shared group",
+  "defaultMode": "tour-mode-b",
+  "hideNegativeOneAndInverses": true,
+  "origin": "(((2)*(((3)*((x)+(4)))+((2)*((x)+(4)))+(5)))+(((6)+(4))*(5)))",
+  "destination": "(((2)*((((3)+(2))*((x)+(4)))+(5)))+(((6)+(4))*(5)))",
+  "building": [],
+  "rewrites": [],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((3)*((x)+(4)))+((2)*((x)+(4))))",
+      "path": [
+        0,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    }
+  ]
+}

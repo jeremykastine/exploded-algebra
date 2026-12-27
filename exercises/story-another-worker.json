@@ -1,0 +1,146 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Mira\u2019s reckoning: a different calculation",
+  "defaultMode": "tour-mode-b",
+  "hideNegativeOneAndInverses": true,
+  "origin": "(((4)*((y)+(3)))+((6)*((y)+(3))))",
+  "destination": "(((10)*(y))+(30))",
+  "building": [],
+  "rewrites": [
+    [
+      "((4)+(6))",
+      "(10)"
+    ],
+    [
+      "((10)*(3))",
+      "(30)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((4)*((y)+(3)))+((6)*((y)+(3))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((4)+(6))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((4)+(6))",
+        "to": "(10)"
+      },
+      "resultExpression": "((10)*((y)+(3)))"
+    },
+    {
+      "type": "select",
+      "expression": "((10)*((y)+(3)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((10)*(3))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "3",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((10)*(3))",
+        "to": "(30)"
+      },
+      "resultExpression": "(((10)*(y))+(30))"
+    }
+  ]
+}

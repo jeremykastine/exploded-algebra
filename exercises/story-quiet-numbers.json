@@ -1,0 +1,160 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Aren\u2019s dream: the quiet numbers",
+  "defaultMode": "tour-mode-b",
+  "hideNegativeOneAndInverses": true,
+  "origin": "(((2)*((((3)+(2))*((x)+(4)))+(5)))+(((6)+(4))*(5)))",
+  "destination": "(((2)*(((5)*((x)+(4)))+(5)))+(50))",
+  "building": [],
+  "rewrites": [
+    [
+      "((3)+(2))",
+      "(5)"
+    ],
+    [
+      "((6)+(4))",
+      "(10)"
+    ],
+    [
+      "((10)*(5))",
+      "(50)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((3)+(2))",
+      "path": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((3)+(2))",
+        "to": "(5)"
+      },
+      "resultExpression": "(((2)*(((5)*((x)+(4)))+(5)))+(((6)+(4))*(5)))"
+    },
+    {
+      "type": "select",
+      "expression": "((6)+(4))",
+      "path": [
+        1,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "1",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((6)+(4))",
+        "to": "(10)"
+      },
+      "resultExpression": "(((2)*(((5)*((x)+(4)))+(5)))+((10)*(5)))"
+    },
+    {
+      "type": "select",
+      "expression": "((10)*(5))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "5",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "digit",
+      "value": "0",
+      "flowVersion": 5
+    },
+    {
+      "type": "builder",
+      "action": "submit",
+      "flowVersion": 5,
+      "numericalRewrite": {
+        "from": "((10)*(5))",
+        "to": "(50)"
+      },
+      "resultExpression": "(((2)*(((5)*((x)+(4)))+(5)))+(50))"
+    }
+  ]
+}

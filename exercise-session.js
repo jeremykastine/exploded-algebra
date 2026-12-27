@@ -20,6 +20,9 @@ const ExplodedAlgebraSession = (() => {
         if (data.defaultMode !== undefined && data.defaultMode !== 'ask' && !Object.hasOwn(modes, data.defaultMode)) {
             throw new Error('The JSON has an unknown default mode.');
         }
+        if (data.hideNegativeOneAndInverses !== undefined && typeof data.hideNegativeOneAndInverses !== 'boolean') {
+            throw new Error('hideNegativeOneAndInverses must be true or false.');
+        }
         for (const key of ['building', 'solution']) {
             if (data[key] !== undefined && (!Array.isArray(data[key]) || data[key].some(step => !step || !types.has(step.type)))) {
                 throw new Error(`The JSON has an invalid ${key} recording.`);
