@@ -135,6 +135,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.waitForFunction(() => document.querySelector('.dream-player iframe')?.contentWindow?.storyTest?.state().hidden);
         const mobileFrame = page.frames().find(candidate => candidate.url().includes('file=exercises/story-turning.json'));
         await mobileFrame.waitForFunction(() => window.storyTest?.state().hidden);
+        await mobileFrame.locator('#skipWorkspaceIntroduction').click();
         assert(await mobileFrame.locator('#bottomControlsPanel').isVisible());
         await first.locator('.dream-toggle').click();
         await page.locator('#first-dream').scrollIntoViewIfNeeded();

@@ -20,6 +20,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const client=pt.matrixTransform(workspaceSvg.getScreenCTM()); return {x:client.x,y:client.y};
             },
             original: () => loadedExerciseData, snapshot: makeSessionDownload, launch: launchJsonExercise, install: installRecordingText,
+            skipIntroduction: finishWorkspaceIntroduction,
             performBuilderAction, activateTool, undo: undoExpressionStep, replay: replayGuidedActionForUndo,
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
@@ -62,9 +63,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const state = () => page.evaluate(() => testSession.state());
         const build = (action, value = '') => page.evaluate(([a, v]) => testSession.performBuilderAction(a, v), [action, value]);
         const select = (p, f = 0, l = f) => page.evaluate(([p, f, l]) => testSession.select(p, f, l), [p, f, l]);
-        const launch = mode => page.evaluate(([data, mode]) => testSession.launch(data, mode), [fixture, mode]);
+        // View timing is covered by validate-workspace-layout-browser.js.
+        const launch = mode => page.evaluate(([data, mode]) => { testSession.launch(data, mode); testSession.skipIntroduction(); }, [fixture, mode]);
         const settle = () => page.waitForFunction(() => !testSession.busy());
         const completeMatching = async guided => {
+            await page.evaluate(() => testSession.skipIntroduction());
             while (await page.evaluate(() => !!testSession.match())) {
                 await page.waitForFunction(() => !testSession.match()?.busy);
                 if (!await page.evaluate(() => !!testSession.match())) break;
@@ -81,6 +84,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             }
         };
         const follow = async () => {
+            await page.evaluate(() => testSession.skipIntroduction());
             for (let i = 0; i < 300 && !(await state()).complete; i++) {
                 const before = await state();
                 assert(before.next, `Guided replay stalled: ${JSON.stringify(before)}`);
@@ -263,6 +267,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await openReset(matching);
             await playback.locator('#exerciseModeSelect').selectOption(mode);
             await playback.getByRole('button', {name:'Start', exact:true}).click();
+            await playback.getByRole('button', {name:'Start now', exact:true}).click();
             assert.equal(await playback.evaluate(() => testSession.state().mode), mode);
             assert.equal(new URL(playback.url()).searchParams.get('mode'), mode);
             assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
@@ -276,6 +281,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await switchMode('tour-mode-a');
         assert.equal(await playback.evaluate(() => testSession.state().next.type), 'select');
         await switchMode('have-some-rewrites-mode');
+        await playback.locator('#rewriteMatchingStage').waitFor({ state: 'visible' });
         assert(await playback.locator('#rewriteMatchingStage').isVisible());
         await switchMode('tour-mode-b', true);
         assert.equal(await playback.locator('#rewriteMatchingStage').isVisible(), false);

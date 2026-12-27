@@ -148,6 +148,20 @@ Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 
+When a JSON exercise starts, its origin and destination sit side by side in a
+fixed reference area well above the working expression. The opening view fits
+both references, holds for three seconds, then pans and zooms to the current
+expression. Start now skips the introduction. Reduced-motion users see a direct
+view change after the hold. Rewrites and Undo leave the references in place;
+pan upward to revisit them. A matching stage, when required, follows this
+introduction. Free Play starts directly in the expression builder.
+
+The workspace background is light green. Supplied rewrite pairs form a
+horizontal row below the working expression, with each before card above its
+after card. The next pair aligns with the current expression's left edge.
+As a pair is used, it moves left and the remaining row shifts left into place.
+Before and after cards retain independent dimensions and share a center line.
+
 Exploded expressions and rewrite cards pan and zoom together. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan to the upper-left of the

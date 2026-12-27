@@ -39,6 +39,7 @@ const context = vm.createContext({
     WORKSPACE_ZOOM_STEP: 1.25,
     workspaceViewManuallyPanned: false,
     workspaceRewriteFlight: null,
+    workspaceIntroduction: null,
     workspacePanX: 0,
     workspacePanY: 0,
     svgContainer: workspace,

@@ -1,0 +1,159 @@
+// CHROMIUM_PATH=/path/to/chromium node tests/validate-workspace-layout-browser.js
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf8');
+const instrumented = source.replace('        let expressionRoot = null;', `
+        window.layoutTest = {
+            state: () => ({ introduction: workspaceIntroduction?.phase ?? null, zoom: workspaceZoom,
+                pan: {x: workspacePanX, y: workspacePanY},
+                index: numericalRewriteIndex, next: getCurrentDemoStep(), text: getExpressionTextForTrace(),
+                busy: !!workspaceRewriteFlight, phase: workspaceSvg.dataset.rewritePhase,
+                building: buildingStartingExpression, matching: !!rewriteMatchingRun }),
+            layout: () => workspaceRewriteLists && ({ bounds: {...workspaceRewriteLists.bounds},
+                endpoints: clonePlainData(workspaceRewriteLists.endpoints),
+                cards: workspaceRewriteLists.cards.map(card => ({x:card.x,y:card.y,width:card.width,height:card.height,
+                    before: {x:card.beforeSide.x,y:card.beforeSide.y,width:card.beforeSide.width,height:card.beforeSide.height},
+                    after: {x:card.afterSide.x,y:card.afterSide.y,width:card.afterSide.width,height:card.afterSide.height}})) }),
+            replay: replayGuidedActionForUndo, undo: undoExpressionStep, launch: launchJsonExercise,
+            creative: startCreativeSession, pan: (x,y) => { workspaceViewManuallyPanned=true; setWorkspacePan(x,y); },
+            home: () => {workspaceViewManuallyPanned=false; resetWorkspacePanToDefault();}
+        };
+        let expressionRoot = null;`);
+
+(async () => {
+    const server = http.createServer((request, response) => {
+        const pathname = new URL(request.url, 'http://localhost').pathname;
+        const filename = path.resolve(root, '.' + (pathname === '/' ? '/exploded-algebra.html' : pathname));
+        if (!filename.startsWith(root + path.sep)) return response.writeHead(404).end();
+        try {
+            response.setHeader('Content-Type', {'.js':'application/javascript','.json':'application/json','.css':'text/css','.html':'text/html'}[path.extname(filename)] || 'text/plain');
+            response.end(filename.endsWith('/exploded-algebra-tool.js') ? instrumented : fs.readFileSync(filename));
+        } catch { response.writeHead(404).end(); }
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    let browser;
+    try {
+        browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
+            args: ['--no-sandbox','--no-zygote','--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+        const page = await browser.newPage({ viewport:{width:1100,height:850} });
+        await page.context().route('https://**', route => route.abort());
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const state = () => page.evaluate(() => layoutTest.state());
+        const layout = () => page.evaluate(() => layoutTest.layout());
+        const referenceTransforms = () => page.locator('[data-workspace-exploded]').evaluateAll(elements => elements.map(element => element.getAttribute('transform')));
+        const currentBox = () => page.evaluate(() => {
+            const bounds=layoutTest.layout().bounds, svg=document.getElementById('expressionWorkspaceSvg');
+            const point=svg.createSVGPoint();point.x=bounds.left;point.y=bounds.top;
+            const screen=point.matrixTransform(svg.getScreenCTM());return {x:screen.x,y:screen.y};
+        });
+        const close = (a,b,message) => assert(Math.abs(a-b)<1, `${message}: ${a} vs ${b}`);
+        const assertReferencesVisible = async () => {
+            const boxes=await page.locator('[data-workspace-exploded]').evaluateAll(elements => elements.map(element => {
+                const box=element.getBoundingClientRect();return {left:box.left,right:box.right,top:box.top,bottom:box.bottom};
+            }));
+            assert.equal(boxes.length,2);
+            close(boxes[0].top,boxes[1].top,'Reference cards share a top edge');
+            assert(boxes[1].left>boxes[0].right,'References are side by side');
+            const viewport=page.viewportSize();
+            for(const box of boxes) assert(box.left>=0 && box.right<=viewport.width+1 && box.top>=0 && box.bottom<viewport.height,'The overview fits both references');
+        };
+        const assertRow = snapshot => {
+            const step=snapshot.cards[(snapshot.index ?? 0)];
+            if(step) close(step.x,snapshot.bounds.left,'The next pair aligns with the current expression');
+            for(const card of snapshot.cards) {
+                assert(card.y>snapshot.bounds.bottom,'Rewrite pairs stay below the expression');
+                close(card.y,snapshot.cards[0].y,'All pairs share one row');
+                assert(card.before.y+card.before.height<card.after.y,'The before card is above the after card');
+                close(card.before.x+card.before.width/2,card.after.x+card.after.width/2,'Unequal card widths share a center line');
+            }
+            for(let i=1;i<snapshot.cards.length;i++) assert(snapshot.cards[i].x>snapshot.cards[i-1].x+snapshot.cards[i-1].width,'Pair columns do not overlap');
+        };
+
+        const started=Date.now();
+        await page.goto(`${base}/exploded-algebra.html?file=exercises/story-quiet-numbers.json`);
+        await page.waitForFunction(() => window.layoutTest?.state().introduction === 'hold');
+        await assertReferencesVisible();
+        const fixed=await referenceTransforms(), initial=await layout();
+        assert((await currentBox()).y>850,'The current expression begins below the overview');
+        assert.equal(await page.locator('#bottomControlsPanel').isVisible(),false);
+        assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(232, 245, 233)');
+        const heldView=await state();
+        await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(850,600,{steps:5});await page.mouse.up();
+        await page.mouse.wheel(0,-200);
+        assert.deepEqual((await state()).pan,heldView.pan,'Gestures cannot fight the opening view');
+        assert.equal((await state()).zoom,heldView.zoom);
+        await page.setViewportSize({width:390,height:844});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await assertReferencesVisible();
+        assert.deepEqual(await referenceTransforms(),fixed,'Resizing reframes the view without moving reference cards');
+        await page.waitForFunction(() => layoutTest.state().introduction === 'panning');
+        assert(Date.now()-started>=2900,'References are held for about three seconds');
+        await page.waitForFunction(() => !layoutTest.state().introduction);
+        const home=await currentBox();close(home.x,0,'The current expression starts at the left');close(home.y,0,'The current expression starts at the top');
+        assert.equal(await page.locator('#bottomControlsPanel').isVisible(),true);
+        assert.deepEqual(await referenceTransforms(),fixed,'Panning leaves reference coordinates fixed');
+        console.log('Three-second overview, smooth arrival, portrait fit and fixed reference positions passed.');
+
+        await page.setViewportSize({width:1100,height:850});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await page.screenshot({path:process.env.LAYOUT_SCREENSHOT || '/tmp/exploded-algebra-layout.png'});
+        while((await state()).next) {
+            const before=await state();
+            if(before.next.type==='select') {
+                assert.notEqual(await page.evaluate(()=>layoutTest.replay()),false);
+                continue;
+            }
+            assert(before.next.rewrite,'This fixture supplies arithmetic shortcuts');
+            const positions=await layout();positions.index=before.index;assertRow(positions);
+            await page.locator('.workspace-rewrite-card.demo-target-button .workspace-rewrite-card-hit-area').click();
+            await page.waitForFunction(()=>layoutTest.state().phase==='resize-blank');
+            assert.deepEqual(await referenceTransforms(),fixed,'References do not move during the rewrite flight');
+            await page.waitForFunction(()=>!layoutTest.state().busy);
+            const after=await state(), shifted=await layout();shifted.index=after.index;assertRow(shifted);
+            assert(shifted.cards[before.index].x+shifted.cards[before.index].width<shifted.bounds.left,'The used pair exits to the left');
+            assert.deepEqual(await referenceTransforms(),fixed,'Arithmetic and resizing preserve reference positions');
+        }
+        assert.notEqual((await layout()).bounds.bottom,initial.bounds.bottom,'The fixture exercises a change in expression height');
+        await page.evaluate(()=>layoutTest.undo());
+        const undone=await layout();undone.index=(await state()).index;assertRow(undone);
+        assert.deepEqual(await referenceTransforms(),fixed,'Undo preserves the reference area');
+        const refs=(await layout()).endpoints;
+        await page.evaluate(ref=>layoutTest.pan(24-ref.origin.x,24-ref.origin.y),refs);
+        await assertReferencesVisible();
+        assert.deepEqual(await referenceTransforms(),fixed,'Panning back up reaches the same reference cards');
+        await page.evaluate(()=>layoutTest.home());
+        console.log('Stacked card dimensions, horizontal queue, animated left shifts, Undo and panning back to references passed.');
+
+        const endpointOnly={format:'exploded-algebra-recording',formatVersion:1,origin:'((2)+(3))',destination:'(5)',solution:[],rewrites:[]};
+        await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
+        assert.equal((await state()).introduction,'hold');
+        assert.equal((await layout()).cards.length,0,'Endpoint-only JSON still has an overview');
+        await page.getByRole('button',{name:'Start now',exact:true}).click();
+        assert.equal((await state()).introduction,null);
+        const matchFixture=JSON.parse(fs.readFileSync(path.join(root,'exercises/story-quiet-numbers.json'),'utf8'));
+        await page.evaluate(data=>layoutTest.launch(data,'tour-mode-c'),matchFixture);
+        assert.equal((await state()).matching,false,'The overview precedes matching');
+        await page.getByRole('button',{name:'Start now',exact:true}).click();
+        assert.equal((await state()).matching,true);
+        await page.evaluate(()=>layoutTest.creative());
+        assert.equal((await state()).introduction,null);
+        assert.equal((await state()).building,true,'Free Play goes directly to its builder');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
+        await page.evaluate(()=>{
+            window.introductionPhases=[];
+            new MutationObserver(()=>introductionPhases.push(document.getElementById('expressionWorkspaceSvg').dataset.introductionPhase))
+                .observe(document.getElementById('expressionWorkspaceSvg'),{attributes:true,attributeFilter:['data-introduction-phase']});
+        });
+        await page.waitForFunction(()=>!layoutTest.state().introduction);
+        assert.equal(await page.evaluate(()=>introductionPhases.includes('panning')),false,'Reduced motion changes views without an animated pan');
+        assert.deepEqual(errors,[]);
+        console.log('Skip, endpoint-only JSON, matching order, canceled introductions, Free Play and reduced motion passed.');
+    } finally { await browser?.close(); await new Promise(resolve=>server.close(resolve)); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

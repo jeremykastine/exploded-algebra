@@ -11,6 +11,7 @@ function extract(name) {
 let advances = 0;
 const painted = [], points = [];
 const scope = {
+  workspaceIntroduction: null,
   ExplodedAlgebraMoves: require('../moves-codec'), workspaceRewriteFlight: null,
   recordSessionStep() {}, captureSelectionUndoState: () => null, rememberSelectionChangeForUndo() {},
   window: {}, demoSelectionClickIndex: 0, compilingMoves: false, restoringGuidedUndo: false,
