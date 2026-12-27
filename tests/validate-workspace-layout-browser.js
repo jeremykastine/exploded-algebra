@@ -20,6 +20,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                     after: {x:card.afterSide.x,y:card.afterSide.y,width:card.afterSide.width,height:card.afterSide.height}})) }),
             replay: replayGuidedActionForUndo, undo: undoExpressionStep, launch: launchJsonExercise,
             creative: startCreativeSession, pan: (x,y) => { workspaceViewManuallyPanned=true; setWorkspacePan(x,y); },
+            zoom: setWorkspaceZoomPreset,
             home: () => {workspaceViewManuallyPanned=false; resetWorkspacePanToDefault();}
         };
         let expressionRoot = null;`);
@@ -63,16 +64,21 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const viewport=page.viewportSize();
             for(const box of boxes) assert(box.left>=0 && box.right<=viewport.width+1 && box.top>=0 && box.bottom<viewport.height,'The overview fits both references');
         };
-        const assertRow = snapshot => {
+        const assertNext = async snapshot => {
             const step=snapshot.cards[(snapshot.index ?? 0)];
-            if(step) close(step.x,snapshot.bounds.left,'The next pair aligns with the current expression');
+            close(snapshot.endpoints.origin.x,snapshot.bounds.left,'Origin and current cards share their left edge');
+            assert.equal(await page.locator('.workspace-rewrite-card').count(),step ? 1 : 0,'Only the next replacement is displayed');
+            assert.equal(await page.locator('[data-rewrite-group="used"]').count(),0,'Completed replacements are not displayed');
+            if(step) {
+                const card=await page.locator('.workspace-rewrite-card-hit-area').boundingBox();
+                const pencil=await page.locator('[data-contextual-manual-rewrite]').boundingBox();
+                close(card.x+card.width/2,pencil.x+pencil.width/2,'The next replacement is centered over the pencil');
+                close(card.y+card.height,pencil.y-20,'The next replacement stays directly above the pencil');
+            }
             for(const card of snapshot.cards) {
-                assert(card.y>snapshot.bounds.bottom,'Rewrite pairs stay below the expression');
-                close(card.y,snapshot.cards[0].y,'All pairs share one row');
                 assert(card.before.y+card.before.height<card.after.y,'The before card is above the after card');
                 close(card.before.x+card.before.width/2,card.after.x+card.after.width/2,'Unequal card widths share a center line');
             }
-            for(let i=1;i<snapshot.cards.length;i++) assert(snapshot.cards[i].x-snapshot.cards[i-1].x-snapshot.cards[i-1].width>=28,'Pair columns have extra horizontal space');
         };
 
         const started=Date.now();
@@ -110,25 +116,24 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 continue;
             }
             assert(before.next.rewrite,'This fixture supplies arithmetic shortcuts');
-            const positions=await layout();positions.index=before.index;assertRow(positions);
+            const positions=await layout();positions.index=before.index;await assertNext(positions);
             await page.locator('.workspace-rewrite-card.demo-target-button .workspace-rewrite-card-hit-area').click();
             await page.waitForFunction(()=>layoutTest.state().phase==='resize-blank');
             assert.deepEqual(await referenceTransforms(),fixed,'References do not move during the rewrite flight');
             await page.waitForFunction(()=>!layoutTest.state().busy);
-            const after=await state(), shifted=await layout();shifted.index=after.index;assertRow(shifted);
-            assert(shifted.cards[before.index].x+shifted.cards[before.index].width<shifted.bounds.left,'The used pair exits to the left');
+            const after=await state(), shifted=await layout();shifted.index=after.index;await assertNext(shifted);
             assert.deepEqual(await referenceTransforms(),fixed,'Arithmetic and resizing preserve reference positions');
         }
         assert.notEqual((await layout()).bounds.bottom,initial.bounds.bottom,'The fixture exercises a change in expression height');
         await page.evaluate(()=>layoutTest.undo());
-        const undone=await layout();undone.index=(await state()).index;assertRow(undone);
+        const undone=await layout();undone.index=(await state()).index;await assertNext(undone);
         assert.deepEqual(await referenceTransforms(),fixed,'Undo preserves the reference area');
         const refs=(await layout()).endpoints;
         await page.evaluate(ref=>layoutTest.pan(24-ref.origin.x,24-ref.origin.y),refs);
         await assertReferencesVisible();
         assert.deepEqual(await referenceTransforms(),fixed,'Panning back up reaches the same reference cards');
         await page.evaluate(()=>layoutTest.home());
-        console.log('Stacked card dimensions, horizontal queue, animated left shifts, Undo and panning back to references passed.');
+        console.log('One replacement over the pencil, stacked dimensions, animated rewrites, Undo and aligned reference cards passed.');
 
         const endpointOnly={format:'exploded-algebra-recording',formatVersion:1,origin:'((2)+(3))',destination:'(5)',solution:[],rewrites:[]};
         await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
@@ -142,6 +147,33 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).matching,false,'JSON exercises do not start matching');
         await page.getByRole('button',{name:'Start now',exact:true}).click();
         assert.equal((await state()).matching,false,'Given rewrites are ready immediately after the overview');
+        const snapshot=await layout();snapshot.index=(await state()).index;await assertNext(snapshot);
+        const nextBox=()=>page.locator('.workspace-rewrite-card-hit-area').boundingBox();
+        const anchored=await nextBox(), oldView=await state();
+        await page.evaluate(view=>layoutTest.pan(view.pan.x-120,view.pan.y-90),oldView);
+        assert.notDeepEqual((await state()).pan,oldView.pan,'The workspace actually pans');
+        assert.deepEqual(await nextBox(),anchored,'The replacement does not pan with the workspace');
+        await page.evaluate(()=>layoutTest.zoom(1.5));
+        const enlarged=await nextBox();
+        close(enlarged.width,anchored.width*1.5,'Replacement width follows workspace zoom');
+        close(enlarged.height,anchored.height*1.5,'Replacement height follows workspace zoom');
+        await assertNext(await layout());
+        const move=await page.locator('[data-palette-handle="move"]').boundingBox();
+        await page.mouse.move(move.x+move.width/2,move.y+move.height/2);await page.mouse.down();
+        await page.mouse.move(move.x+move.width/2+140,move.y-300,{steps:5});await page.mouse.up();
+        const toolbar=()=>page.locator('#bottomControlsPanel').boundingBox();
+        let bar=await toolbar();close(bar.y+bar.height,850,'Dragging cannot detach the toolbar from the bottom');
+        await assertNext(await layout());
+        await page.locator('[data-palette-handle="resize-left"]').press('ArrowLeft');
+        bar=await toolbar();close(bar.y+bar.height,850,'Resizing keeps the toolbar at the bottom');
+        await assertNext(await layout());
+        for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024,height:768}]) {
+            await page.setViewportSize(viewport);
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            bar=await toolbar();close(bar.y+bar.height,viewport.height,'Rotation preserves bottom docking');
+            await assertNext(await layout());
+        }
+        console.log('Replacement anchoring through pan, zoom, toolbar dragging/resizing and phone/tablet rotation passed.');
         await page.evaluate(()=>layoutTest.creative());
         assert.equal((await state()).introduction,null);
         assert.equal((await state()).building,true,'Free Play goes directly to its builder');

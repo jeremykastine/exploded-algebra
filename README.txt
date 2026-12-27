@@ -162,18 +162,19 @@ When a JSON exercise starts, its origin and destination sit side by side in a
 fixed reference area well above the working expression. The opening view fits
 both references, holds for three seconds, then pans and zooms to the current
 expression. Start now skips the introduction. Reduced-motion users see a direct
-view change after the hold. Rewrites and Undo leave the references in place;
+view change after the hold. The origin's left edge stays aligned with the current
+card's left edge. Rewrites and Undo preserve the reference area's vertical position;
 pan upward to revisit them. A continuous two-way arrow connects the current
 expression to both references. Free Play starts directly in the expression builder.
 
-The workspace background is light green. Supplied rewrite pairs form a
-horizontal row below the working expression, with each before card above its
-after card. The next pair aligns with the current expression's left edge.
-Pair columns have 28 pixels of horizontal space. As a pair is used, it moves
-left and the remaining row shifts left into place.
-Before and after cards retain independent dimensions and share a center line.
+The workspace background is light green. Only the next supplied rewrite pair
+is displayed, directly above the Manual Rewrite pencil. Its before card sits
+above its after card. Before and after cards retain independent dimensions
+and share a center line. Completed pairs disappear from the display.
 
-Exploded expressions and rewrite cards pan and zoom together. Pinch on a
+Exploded expressions pan and zoom. The next rewrite scales with workspace zoom
+and follows the pencil when the toolbar moves or resizes, while workspace
+panning leaves it in place above the pencil. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan to the upper-left of the
 viewport, independently of the controls. On portrait viewports up to 600 CSS
@@ -183,8 +184,10 @@ initial working expression's right edge; the default builder numeral font
 matches the workspace at 100% zoom. The palette fits the available viewport,
 and does not follow changes to the expression during manipulation. Drag either
 side handle horizontally to resize its square cells, or drag the top center
-grip to move it. Manual size and position choices are saved across reloads.
-The bottom row holds the distributive rules and the Manual Rewrite pencil.
+grip to move it horizontally. The palette stays attached to the bottom edge
+through dragging, resizing, reloads and rotation. Manual width and horizontal
+position choices are saved across reloads.
+The top row holds the distributive rules and the Manual Rewrite pencil.
 The menu sits above Undo in the right column. Before selection, the
 contextual actions remain visible but inactive.
 

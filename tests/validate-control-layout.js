@@ -113,16 +113,16 @@ assert(
     "Every Expression Builder refresh must update the live conventional workspace line"
 );
 assert(!playerHtml.includes("cancel-selection-button") && !playerJs.includes("data-cancel-selection"), "The action grid must not include a Cancel Selection button");
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1 / span 2; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 3; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 2 / span 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 1; }'));
 const expectedContextualButtonPositions = [
-    ["additive-identity", "2", "1 / span 2"],
-    ["multiplicative-identity", "3 / span 2", "2"],
-    ["distribute-left", "1 / span 2", "3"],
-    ["distribute-right", "3 / span 2", "3"],
-    ["inverse", "5", "1 / span 2"],
-    ["double-inverse", "6", "1 / span 2"]
+    ["additive-identity", "2", "2 / span 2"],
+    ["multiplicative-identity", "3 / span 2", "3"],
+    ["distribute-left", "1 / span 2", "1"],
+    ["distribute-right", "3 / span 2", "1"],
+    ["inverse", "5", "2 / span 2"],
+    ["double-inverse", "6", "2 / span 2"]
 ];
 for (const [pair, column, row] of expectedContextualButtonPositions) {
     assert(playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"] { grid-column: ${column}; grid-row: ${row}; }`),
@@ -207,8 +207,8 @@ assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
-assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V200'));
-assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 200 H600'));
+assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 100 V300'));
+assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 100 H600'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
@@ -296,6 +296,7 @@ const paletteContext = vm.createContext({
     bottomControlsPanel: palette,
     workspaceUtilityMenuToggle: null,
     applyResponsiveMainButtonSize() {},
+    positionNextWorkspaceRewrite() {},
     document: { documentElement: {}, body: { style: { setProperty() {} } } },
     window: {
         visualViewport: { offsetLeft: 0, offsetTop: 20, width: 1000, height: 660 },
@@ -341,6 +342,11 @@ const assertSquarePalette = bounds => {
 paletteContext.setFloatingPaletteRect({ width: 360 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
 assert.deepEqual(paletteRect(), { left: 630, right: 990, top: 560, width: 360 });
 assertSquarePalette(viewport);
+paletteContext.setFloatingPaletteRect({ left: 630, top: 20, bottom: 250, width: 360 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
+assert.equal(paletteRect().top, 560, "Old saved vertical offsets cannot detach the toolbar");
+paletteContext.adjustFloatingPalette("move", -50, paletteRect(), viewport, -400);
+assert.deepEqual(paletteRect(), { left: 580, right: 940, top: 560, width: 360 }, "Dragging changes only horizontal position");
+paletteContext.adjustFloatingPalette("move", 50, paletteRect(), viewport);
 paletteContext.adjustFloatingPalette("resize-left", -72, paletteRect(), viewport);
 assert.deepEqual(paletteRect(), { left: 558, right: 990, top: 536, width: 432 });
 assertSquarePalette(viewport);

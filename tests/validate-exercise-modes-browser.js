@@ -161,12 +161,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.mouse.down(); await page.mouse.move(grip.x+grip.width/2+90,grip.y+grip.height/2-100,{steps:4}); await page.mouse.up();
         const movedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         assert(Math.abs(movedToolbar.x-initialToolbar.x-90)<1);
-        assert(Math.abs(movedToolbar.y-initialToolbar.y+100)<1);
+        closeTo(movedToolbar.y+movedToolbar.height,800,'Dragging keeps the toolbar docked at the bottom');
         closeTo((await box()).x,0,'Manually moving toolbar does not shift the expression');
         closeTo((await box()).y,0,'Manually moving toolbar does not shift the expression');
         await page.locator('[data-palette-handle="resize-right"]').focus(); await page.keyboard.press('ArrowRight');
         const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         assert(resizedToolbar.width>movedToolbar.width);
+        closeTo(resizedToolbar.y+resizedToolbar.height,800,'Resizing keeps the toolbar docked at the bottom');
         closeTo((await box()).x,0,'Resizing toolbar does not shift expression');
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         const savedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
