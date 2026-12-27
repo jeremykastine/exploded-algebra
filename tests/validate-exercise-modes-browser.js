@@ -53,9 +53,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}/exploded-algebra.html`;
-    const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
-        args: ['--no-sandbox', '--no-zygote', '--single-process', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    let browser;
     try {
+        browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
+            args: ['--no-sandbox', '--no-zygote', '--single-process', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
         const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: 'reduce' });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
@@ -66,23 +67,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // View timing is covered by validate-workspace-layout-browser.js.
         const launch = mode => page.evaluate(([data, mode]) => { testSession.launch(data, mode); testSession.skipIntroduction(); }, [fixture, mode]);
         const settle = () => page.waitForFunction(() => !testSession.busy());
-        const completeMatching = async guided => {
-            await page.evaluate(() => testSession.skipIntroduction());
-            while (await page.evaluate(() => !!testSession.match())) {
-                await page.waitForFunction(() => !testSession.match()?.busy);
-                if (!await page.evaluate(() => !!testSession.match())) break;
-                if (guided) {
-                    assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
-                    assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').evaluate(button=>getComputedStyle(button).borderColor),'rgb(25, 128, 56)');
-                    await page.locator('#rewriteMatchingCards .demo-target-button').click();
-                    assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
-                    await page.locator('#rewriteMatchingCards .demo-target-button').click();
-                } else {
-                    assert.equal(await page.locator('#rewriteMatchingCards .demo-target-button').count(), 0);
-                    await page.evaluate(() => { const pair = [...testSession.match().remaining][0]; testSession.clickMatch(pair.before, true); testSession.clickMatch(pair.after, true); });
-                }
-            }
-        };
         const follow = async () => {
             await page.evaluate(() => testSession.skipIntroduction());
             for (let i = 0; i < 300 && !(await state()).complete; i++) {
@@ -251,26 +235,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             testSession.select([],0,1); testSession.activateTool('numericalRewrite');
             for (const [a,v] of [['digit','1'],['pendingOperation','sum'],['digit','4'],['submit','']]) testSession.performBuilderAction(a,v);
         });
-        const openReset = async (matching = false) => {
+        const openReset = async () => {
             const currentMode = await playback.evaluate(() => testSession.state().mode);
-            if (matching) {
-                await playback.locator('#matchingPlaybackMenu summary').click();
-                await playback.locator('#matchingResetRun').click();
-            } else {
-                await playback.locator('#workspaceUtilityMenuToggle').click();
-                await playback.getByRole('menuitem', {name: 'Reset', exact:true}).click();
-            }
+            await playback.locator('#workspaceUtilityMenuToggle').click();
+            await playback.getByRole('menuitem', {name: 'Reset', exact:true}).click();
             assert(await playback.locator('#exerciseModeRestartNote').isVisible());
             assert.equal(await playback.locator('#exerciseModeSelect').inputValue(),currentMode,'Reset keeps the current mode selected');
         };
-        const switchMode = async (mode, matching = false) => {
-            await openReset(matching);
+        const switchMode = async mode => {
+            await openReset();
             await playback.locator('#exerciseModeSelect').selectOption(mode);
             await playback.getByRole('button', {name:'Start', exact:true}).click();
             await playback.getByRole('button', {name:'Start now', exact:true}).click();
             assert.equal(await playback.evaluate(() => testSession.state().mode), mode);
             assert.equal(new URL(playback.url()).searchParams.get('mode'), mode);
             assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
+            assert.equal(await playback.locator('#rewriteMatchingStage').isVisible(), false);
         };
         const learnerPosition = await playback.evaluate(() => testSession.state().text);
         await openReset();
@@ -281,28 +261,18 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await switchMode('tour-mode-a');
         assert.equal(await playback.evaluate(() => testSession.state().next.type), 'select');
         await switchMode('have-some-rewrites-mode');
-        await playback.locator('#rewriteMatchingStage').waitFor({ state: 'visible' });
-        assert(await playback.locator('#rewriteMatchingStage').isVisible());
-        await switchMode('tour-mode-b', true);
-        assert.equal(await playback.locator('#rewriteMatchingStage').isVisible(), false);
-        await switchMode('tour-mode-c');
-        assert.equal(await playback.locator('#rewriteMatchingCards .demo-target-button').count(), 1);
-        // Cancel leaves the active matching activity intact.
-        await playback.locator('#matchingPlaybackMenu summary').click();
-        await playback.locator('#matchingResetRun').click();
-        await playback.locator('#exerciseModeCancel').click();
-        assert(await playback.locator('#rewriteMatchingStage').isVisible());
-        await switchMode('cheat-a-little-mode', true);
+        assert.equal(await playback.locator('#rewriteMatchingStage').isVisible(),false,'Supplied rewrites start without matching');
+        await switchMode('tour-mode-b');
+        await switchMode('cheat-a-little-mode');
         await playback.reload();
         await playback.waitForFunction(() => window.testSession?.state().mode === 'cheat-a-little-mode');
         assert.deepEqual(await playback.evaluate(() => testSession.original()), JSON.parse(downloaded));
-        // All six modes have the agreed fixed stages; no independent build/matching flags.
-        for (const mode of ['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'have-some-rewrites-mode', 'tour-mode-a', 'tour-mode-b', 'tour-mode-c']) {
+        // All five modes have the agreed fixed stages; no independent build/matching flags.
+        for (const mode of ['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'have-some-rewrites-mode', 'tour-mode-a', 'tour-mode-b']) {
             await launch(mode);
             assert.equal((await state()).building, false, 'Every playback mode supplies its origin');
-            assert.equal(await page.locator('#rewriteMatchingStage').isVisible(), ['have-some-rewrites-mode', 'tour-mode-c'].includes(mode));
+            assert.equal(await page.locator('#rewriteMatchingStage').isVisible(), false, 'Every JSON mode skips matching');
             if (['cheat-a-little-mode', 'figure-it-out-yourself-mode', 'tour-mode-a'].includes(mode)) assert.deepEqual(await page.evaluate(() => testSession.getOrder()), []);
-            if (['have-some-rewrites-mode', 'tour-mode-c'].includes(mode)) await completeMatching(mode === 'tour-mode-c');
             if (mode === 'tour-mode-a') {
                 assert.equal(await select([1]), true, 'Tours allow arbitrary selection attempts');
                 assert(await page.evaluate(() => testSession.cancel()), 'A tour selection can be reset');
@@ -322,11 +292,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#exerciseModeDialog').waitFor({ state: 'visible' });
         assert.deepEqual(await page.locator('#exerciseModeSelect option').allTextContents(), [
             'Cheat-a-Little-Mode', 'Figure-It-Out-Yourself-Mode', 'Have-Some-Rewrites-Mode',
-            'Tour-Mode-A', 'Tour-Mode-B', 'Tour-Mode-C'
+            'Tour-Mode-A', 'Tour-Mode-B'
         ]);
-        await page.locator('#exerciseModeSelect').selectOption('tour-mode-c');
+        assert.equal(await page.locator('#exerciseModeSelect option[value="tour-mode-c"]').count(),0);
+        await page.locator('#exerciseModeSelect').selectOption('tour-mode-b');
         await page.getByRole('button', { name: 'Start', exact: true }).click();
-        await completeMatching(true); await follow();
+        await follow();
         await page.goto(base + '?mode=ask');
         await page.waitForFunction(() => window.testSession?.state().building);
         await page.locator('#workspaceUtilityMenuToggle').click();
@@ -343,7 +314,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert((await state()).complete);
         // Every supplied rewrite can be chosen in any order; Undo restores card ordering.
         fixture = { ...fixture, origin: '((1+2)*(3+4))', destination: '(3*7)', rewrites: [['(1+2)', '(3)'], ['(3+4)', '(7)']] };
-        await launch('have-some-rewrites-mode'); await completeMatching(false);
+        await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
         assert.equal((await state()).text, '(((1)+(2))*(7))');
@@ -378,7 +349,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(fixture.solution.some(step => step.type === 'undo'));
         assert(fixture.solution.some(step => step.type === 'clear'));
         const sourceHistory=JSON.stringify(fixture);
-        for (const mode of ['tour-mode-a', 'tour-mode-b', 'tour-mode-c']) {
+        for (const mode of ['tour-mode-a', 'tour-mode-b']) {
             await launch(mode);
             assert.equal(JSON.stringify(await page.evaluate(()=>testSession.original())),sourceHistory,'The JSON audit history stays intact');
             const steps=await page.evaluate(()=>testSession.steps());
@@ -389,7 +360,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             } else {
                 assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),[[fixture.origin,'((2)+(1))']],'Undone pairs do not enter matching or shortcut cards');
             }
-            if(mode==='tour-mode-c')await completeMatching(true);
             await followTourUI();
         }
         // Repeated Undo crosses mathematical operations and intervening selections.
@@ -402,7 +372,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#mainActionPanel [data-resolved-tool="insertIdentityAddZeroBottom"], #mainActionPanel [data-tool="insertIdentityAddZeroBottom"]').click(); await settle();
         fixture=await page.evaluate(()=>testSession.snapshot());
         assert.equal(fixture.solution.filter(step=>step.type==='undo').length,3);
-        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+        for(const mode of ['tour-mode-a','tour-mode-b']) {
             await launch(mode);
             assert.deepEqual((await page.evaluate(()=>testSession.steps())).filter(step=>step.type==='tool').map(step=>step.tool),['insertIdentityAddZeroBottom']);
             await followTourUI();
@@ -413,7 +383,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#mainActionPanel [data-resolved-tool="insertDoubleInverse"], #mainActionPanel [data-tool="insertDoubleInverse"]').click(); await settle();
         assert(await page.evaluate(()=>testSession.undo()));
         fixture=await page.evaluate(()=>testSession.snapshot());
-        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
+        for(const mode of ['tour-mode-a','tour-mode-b']) {
             await launch(mode); assert.deepEqual(await page.evaluate(()=>testSession.steps()),[]);
             assert((await state()).complete); assert.equal(await page.locator('button.demo-target-button:visible').count(),0);
         }
@@ -454,9 +424,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 {type:'builder',action:'digit',value:'85680',flowVersion:5},
                 {type:'builder',action:'submit',flowVersion:5,numericalRewrite:{from:'(12*34*5*6*7)',to:'(85680)'}}
             ]};
-        for (const mode of ['tour-mode-b','tour-mode-c']) {
+        for (const mode of ['tour-mode-b']) {
             await launch(mode);
-            if(mode==='tour-mode-c') await completeMatching(true);
             await nextFrame();
             const beforeBox=await box(), beforeToolbar=await toolbarRect();
             closeTo(beforeBox.x,0,'Playback box starts at viewport left');
@@ -493,7 +462,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             closeTo(afterToolbar.width,beforeToolbar.width,'Toolbar width does not follow expression changes');
             await page.setViewportSize({width:1100,height:800}); await nextFrame();
         }
-        // Mobile matching and the zoom submenu retain reachable targets and compact bounds.
+        // Mobile tours and the zoom submenu retain reachable targets and compact bounds.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(1+2)', destination: '(3)',
             rewrites: [['(1+2)', '(3)']], building: [], solution: [
                 { type: 'select', expression: '(1+2)', path: [], firstPart: 0, lastPart: 1, clicks: [{path: [], firstPart: 0, lastPart: 1}] },
@@ -502,7 +471,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 { type: 'builder', action: 'submit', flowVersion: 5, numericalRewrite: {from: '(1+2)', to: '(3)'} }
             ] };
         await page.setViewportSize({width: 360, height: 800});
-        await launch('tour-mode-c'); await completeMatching(true); await follow();
+        await launch('tour-mode-b'); await follow();
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.locator('#workspaceZoomMenuToggle').click();
         const menu = await page.locator('#workspaceUtilityMenuItems').boundingBox();
@@ -519,8 +488,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 {type:'builder',action:'digit',value:'9',flowVersion:5},
                 {type:'builder',action:'submit',flowVersion:5,numericalRewrite:{from:'(2+3+4)',to:'(9)'}}
             ]};
-        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
-            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+        for(const mode of ['tour-mode-a','tour-mode-b']) {
+            await launch(mode);
             assert.equal((await state()).next.expression,'(2+3+4)','The final selection, not the recorded first tap, is requested');
             assert(await select([1]),'A different occurrence with the same value may be tried');
             assert.equal((await state()).step,0,'The wrong occurrence does not advance');
@@ -570,8 +539,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             if(order)for(const index of order){await page.evaluate(i=>testSession.commute(i),index);await settle();}
             fixture=await page.evaluate(()=>testSession.snapshot());
             assert.notEqual(fixture.origin,fixture.destination,`${tool} produced a complete transformation`);
-            for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
-                await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+            for(const mode of ['tour-mode-a','tour-mode-b']) {
+                await launch(mode);
                 if(tool==='commuteFactors') {
                     assert(await select([],0,0),'A parent slice can select the product');
                     assert.deepEqual(await page.evaluate(()=>testSession.selected()),{path:[0],firstPart:0,lastPart:1});
@@ -594,8 +563,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
             for(const [a,v] of actions)assert(await build(a,v),`Authoring ${origin}: ${a} ${v}`);
             fixture=await page.evaluate(()=>testSession.snapshot());
-            for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
-                await launch(mode); if(mode==='tour-mode-c')await completeMatching(true);
+            for(const mode of ['tour-mode-a','tour-mode-b']) {
+                await launch(mode);
                 await followTourUI();
             }
         }
@@ -606,8 +575,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([]); await page.locator('#mainActionPanel [data-contextual-manual-rewrite]').click();
         for(const [a,v] of [['digit','2'],['pendingOperation','prod'],['digit','3'],['submit','']])assert(await build(a,v));
         fixture=await page.evaluate(()=>testSession.snapshot());
-        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
-            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true); await followTourUI();
+        for(const mode of ['tour-mode-a','tour-mode-b']) {
+            await launch(mode); await followTourUI();
         }
         // Escape cannot abandon a guided builder while the tour is still waiting for input.
         await launch('tour-mode-a'); await select([]);
@@ -627,8 +596,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         for(const [a,v] of [['digit','2'],['pendingOperation','prod'],['digit','3'],['submit','']])assert(await build(a,v));
         fixture=await page.evaluate(()=>testSession.snapshot());
         assert(fixture.solution.some(step=>step.type==='builder' && step.action==='cancel'),'Escape belongs to the replayable trace');
-        for(const mode of ['tour-mode-a','tour-mode-b','tour-mode-c']) {
-            await launch(mode); if(mode==='tour-mode-c')await completeMatching(true); await followTourUI();
+        for(const mode of ['tour-mode-a','tour-mode-b']) {
+            await launch(mode); await followTourUI();
         }
         // Free Play can switch pencil policy; it remains separate from the JSON modes.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
@@ -641,7 +610,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // The animated card flow still completes before celebrating.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(1+2)', destination: '(3)',
             rewrites: [['(1+2)', '(3)']], building: [], solution: [] };
-        await launch('have-some-rewrites-mode'); await completeMatching(false);
+        await launch('have-some-rewrites-mode');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await select([],0,1);
         await page.evaluate(() => testSession.rewrite(0));
@@ -661,6 +630,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert((await page.locator('#workspaceError').textContent()).includes('JSON downloaded'));
         await page.evaluate(() => { window.open = window.savedOpenForTest; });
         assert.deepEqual(errors, []);
-        console.log('Six named modes, download-to-playback, unified Reset, hosted links, ask, guided matching, Undo, and constant policies passed.');
-    } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+        console.log('Five named modes, download-to-playback, unified Reset, hosted links, ask, Undo, and constant policies passed.');
+    } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

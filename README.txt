@@ -5,7 +5,7 @@ from disk (file://) or when hosted, for example on GitHub Pages.
 
 FREE PLAY
 
-Free Play is separate from the six JSON exercise modes. Build an origin,
+Free Play is separate from the five JSON exercise modes. Build an origin,
 transform it, and choose Download JSON from the workspace menu. The current
 completed expression becomes the destination. Finish the current entry or
 transformation before downloading. The session continues after downloading.
@@ -23,7 +23,7 @@ commutation choices, and Undo, including actions subsequently undone. A separate
 interaction log retains click, pointer-release and keyboard events plus rewrite
 policy changes. Pan and zoom do not change the mathematical recording.
 
-SIX JSON EXERCISE MODES
+FIVE JSON EXERCISE MODES
 
 Every playback mode supplies both the origin and destination from its JSON.
 Free Play is separate and still includes the expression builder for authoring.
@@ -35,9 +35,9 @@ pencil rewrites. No matching.
 figure-it-out-yourself-mode: Figure-It-Out-Yourself-Mode. Find your own route
 using constant pencil rewrites and the property tools. No matching.
 
-have-some-rewrites-mode: Have-Some-Rewrites-Mode. Match the supplied rewrite
-pairs independently, then decide where and when to use them. Given pairs can
-be used in any order, including repeated authored pairs.
+have-some-rewrites-mode: Have-Some-Rewrites-Mode. Supplied rewrite cards are
+ready to use as soon as the level starts. Decide where and when to use them
+in any order, including repeated authored pairs.
 
 tour-mode-a: Tour-Mode-A. Get acquainted with the tools by reproducing the
 recorded tool choices and entries. No matching.
@@ -45,25 +45,36 @@ recorded tool choices and entries. No matching.
 tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
 shortcuts instead of manually entering each pencil replacement. No matching.
 
-tour-mode-c: Tour-Mode-C. Follow green prompts to match the rewrite pairs,
-then follow the guided solution using rewrite shortcuts. Matching prompts
-are generated from the pairs, without needing original matching clicks.
-
 During selection, every tour allows arbitrary taps, alternate orders, and
 resets. The complete desired region stays highlighted. Once that occurrence
 matches, the tour advances and gives the next tool the recorded region.
 Tours omit all actions removed by Undo, including discarded whole rewrites,
-corrected builder entries, and canceled attempts. Tour C matches only the
-surviving rewrites. The original JSON history is preserved. A learner can
-still use Undo to revisit a preceding tour step. Unrecorded Escape presses
+corrected builder entries, and canceled attempts. The original JSON history is
+preserved. A learner can still use Undo to revisit a preceding tour step.
+Unrecorded Escape presses
 cannot leave a tour waiting for a hidden builder.
 
-A matching stage with no pairs is skipped. Tours need a recorded solution;
-endpoint-only files can still use the three independent modes. Completion
+Tours need a recorded solution; endpoint-only files can still use the three
+independent modes. Completion
 requires the destination's expression structure. Tours also require the full
 recorded sequence. Guided Undo restores the preceding interaction and its
 green prompt. Reset offers the mode chooser again, with the current mode
-selected. Starting again includes matching if present.
+selected. JSON exercise modes never include a matching stage.
+
+STANDALONE MATCHING PRACTICE
+
+Matching.html is a separate main-menu activity with no JSON or playback mode.
+It embeds the shared matching engine using ?practice=matching. Each set has six
+random pairs, covering addition, multiplication, nested arithmetic, distribution,
+commutation and identities. Values are unique within a set, so each diagram has
+one partner. It currently uses only nonnegative whole numbers, addition and
+multiplication. New problems replaces the board, including after completion.
+The generation families live in matching-problems.js for further expansion.
+
+The existing matching cards, selection, feedback, exit/shift animations, keyboard
+access, pan and zoom are retained. Optional guided matching is retained as an
+engine capability, independently of the five JSON playback modes. Tour-Mode-C
+has been removed; the built-in recording that used it now defaults to Tour-Mode-B.
 
 DOWNLOAD, OPENING, AND MODE SWITCHING
 
@@ -75,9 +86,8 @@ the new tab, the JSON still downloads and the app reports the blocked opening.
 
 Open JSON Exercise loads a recording from disk. Reset is the single menu
 option for starting again: in Free Play it opens a fresh expression builder;
-in playback it offers the current JSON's mode chooser. The matching screen
-has Reset in its Playback menu too. Restarting in the same or another mode
-uses the original recording from its origin and keeps its authored rewrite
+in playback it offers the current JSON's mode chooser. Restarting in the same
+or another mode uses the original recording from its origin and keeps its authored rewrite
 pairs and solution, even if the learner has taken another route. Canceling
 keeps the current activity intact. The selected mode is reflected in the URL
 and survives reload.
@@ -86,9 +96,9 @@ Hosted recordings can use:
   exploded-algebra.html?file=exercises/example.json&mode=figure-it-out-yourself-mode
   exploded-algebra.html?file=exercises/example.json&mode=ask
 
-mode accepts the six lowercase, hyphenated names above, or ask. The displayed
+mode accepts the five lowercase, hyphenated names above, or ask. The displayed
 names use title capitalization. Omit mode to use the JSON's defaultMode, or ask
-if absent. ask opens the six-mode chooser. An explicit URL mode overrides the
+if absent. ask opens the five-mode chooser. An explicit URL mode overrides the
 file default. The Exercises.html uploader passes mode through, defaulting to
 ask. A local file needs the file picker; file:// cannot fetch neighboring JSON.
 The previous short mode names and the building-playback mode are retired.
@@ -153,13 +163,14 @@ fixed reference area well above the working expression. The opening view fits
 both references, holds for three seconds, then pans and zooms to the current
 expression. Start now skips the introduction. Reduced-motion users see a direct
 view change after the hold. Rewrites and Undo leave the references in place;
-pan upward to revisit them. A matching stage, when required, follows this
-introduction. Free Play starts directly in the expression builder.
+pan upward to revisit them. A continuous two-way arrow connects the current
+expression to both references. Free Play starts directly in the expression builder.
 
 The workspace background is light green. Supplied rewrite pairs form a
 horizontal row below the working expression, with each before card above its
 after card. The next pair aligns with the current expression's left edge.
-As a pair is used, it moves left and the remaining row shifts left into place.
+Pair columns have 28 pixels of horizontal space. As a pair is used, it moves
+left and the remaining row shifts left into place.
 Before and after cards retain independent dimensions and share a center line.
 
 Exploded expressions and rewrite cards pan and zoom together. Pinch on a
@@ -206,7 +217,12 @@ VALIDATION
 node tests/validate-exercise-session.js checks JSON validation, mode availability,
 shortcut compilation, and exact symbolic constant detection.
 CHROMIUM_PATH=/path/to/chromium node tests/validate-exercise-modes-browser.js
-checks the six modes through the real app: authoring, JSON download/upload,
-hosted links, ask, guided clicks and Undo, matching prompts, unordered given
+checks the five modes through the real app: authoring, JSON download/upload,
+hosted links, ask, guided clicks and Undo, unordered given
 rewrites, policy enforcement and completion. Other renderer, builder, selection,
 animation and notation validations remain in tests/.
+
+node tests/validate-matching-problems.js checks exact equivalence, unique partners,
+variety and bounded generation. CHROMIUM_PATH=/path/to/chromium node
+tests/validate-matching-practice-browser.js checks standalone rounds, feedback,
+completion, new sets, keyboard controls, animations, responsive views and pan/zoom.

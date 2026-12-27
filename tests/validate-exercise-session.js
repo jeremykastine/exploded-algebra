@@ -2,7 +2,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const session = require('../exercise-session');
-assert.equal(Object.keys(session.modes).length, 6);
+assert.equal(Object.keys(session.modes).length, 5);
+assert.equal(session.modes['tour-mode-c'], undefined);
+assert(Object.values(session.modes).every(mode => !mode.matching));
 const sample = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(2)', destination: '(2)' };
 assert.deepEqual(session.validate(sample).rewrites, []);
 assert.equal(session.validate({ ...sample, hideNegativeOneAndInverses: true }).hideNegativeOneAndInverses, true);
@@ -52,4 +54,4 @@ for (const node of [val(3), sum(val(2),val(3)), prod(val('x'),val(0)),
 for (const node of [val('x'), sum(val('x'),val('x')), inv(val(0)), prod(val(0),inv(val(0)))]) {
     assert.equal(context.notation.isConstantTree(node), false, 'Variable expressions and undefined values are rejected');
 }
-console.log('JSON schema, six modes, shortcut compilation, and exact constant detection passed.');
+console.log('JSON schema, five modes, shortcut compilation, and exact constant detection passed.');

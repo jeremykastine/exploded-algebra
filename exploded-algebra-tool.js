@@ -1330,6 +1330,8 @@ Promise.resolve().then(() => {
         };
 
         const playerQuery = new URLSearchParams(window.location.search);
+        const matchingPracticeRequested = playerQuery.get("practice") === "matching";
+        let matchingPracticeActive = false;
         const requestedLevelFile = String(playerQuery.get("file") || playerQuery.get("level") || "").trim();
         const navigationSource = String(playerQuery.get("source") || "").toLowerCase();
         const exerciseSources = ["custom", "builtin"];
@@ -3731,6 +3733,11 @@ Promise.resolve().then(() => {
         }
 
         function loadInitialLevelFromNavigation() {
+            if (matchingPracticeRequested && !compilingMoves) {
+                startCreativeSession();
+                startMatchingPractice();
+                return true;
+            }
             if (creativeSessionActive || compilingMoves) {
                 startCreativeSession();
                 return true;
@@ -4767,6 +4774,9 @@ Promise.resolve().then(() => {
 
             cancelWorkspaceIntroduction();
             closeRewriteMatching();
+            matchingPracticeActive = false;
+            document.body.classList.remove("matching-practice-active");
+            document.getElementById("matchingPracticeHeader").hidden = true;
             stopWorkspaceMomentum();
             workspaceRewriteLists = null;
             workspaceEndpointPositions = null;
@@ -4826,13 +4836,7 @@ Promise.resolve().then(() => {
             resetWorkspacePanToDefault();
             stableExpressionState = captureExpressionUndoState();
             updateWorkspaceToolbar();
-            const beginMatching = () => {
-                if (!restoringGuidedUndo && ExplodedAlgebraSession.modes[exerciseMode]?.matching && level.playbackData.r.length) {
-                    startRewriteMatching(level.playbackData.r);
-                }
-            };
-            if (level.playbackData && !compilingMoves && !restoringGuidedUndo) startWorkspaceIntroduction(beginMatching);
-            else beginMatching();
+            if (level.playbackData && !compilingMoves && !restoringGuidedUndo) startWorkspaceIntroduction();
         }
 
         function selectWholeExpression() {
@@ -4890,6 +4894,7 @@ Promise.resolve().then(() => {
         }
 
         function resetCurrentRun() {
+            if (matchingPracticeActive) { startMatchingPractice(); return; }
             if (loadedExerciseData) {
                 document.getElementById("matchingPlaybackMenu").open = false;
                 showExerciseModeChooser(loadedExerciseData, true);
@@ -4926,6 +4931,7 @@ Promise.resolve().then(() => {
             });
             document.getElementById("exerciseModeCancel").addEventListener("click", () => exerciseModeDialog.close());
             document.getElementById("matchingResetRun").addEventListener("click", resetCurrentRun);
+            document.getElementById("matchingPracticeNewSet").addEventListener("click", startMatchingPractice);
             exerciseModeDialog.addEventListener("close", () => {
                 if (pendingExercise) {
                     pendingExercise = null;
@@ -5144,7 +5150,7 @@ Promise.resolve().then(() => {
                     return;
                 }
                 if (rewriteMatchingRun) {
-                    if (event.key === "Escape" && !rewriteMatchingRun.busy && exerciseMode !== "tour-mode-c") {
+                    if (event.key === "Escape" && !rewriteMatchingRun.busy && !rewriteMatchingRun.guided) {
                         setRewriteMatchingSelection(rewriteMatchingRun, null);
                     }
                     return;
@@ -5576,6 +5582,7 @@ ctx.font = SETTINGS.textFont;
                 if (expressionRoot) {
                     drawExpression();
                 }
+                if (rewriteMatchingRun?.practice) fitMatchingPracticeBoard();
                 if (workspaceIntroduction) {
                     if (workspaceIntroduction.phase === "hold") frameWorkspaceEndpoints();
                 } else if (pendingResponsiveWorkspaceView) {
@@ -6631,6 +6638,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         const REWRITE_LIST_GAP = 8;
+        const REWRITE_COLUMN_GAP = 28;
         const REWRITE_EXPRESSION_GAP = 20;
         const WORKSPACE_EXPRESSION_LABEL_FONT = "600 12px system-ui, sans-serif";
         const WORKSPACE_EXPRESSION_LABEL_HEIGHT = 18;
@@ -6765,6 +6773,9 @@ ctx.font = SETTINGS.textFont;
             button.addEventListener("click", event => {
                 if (event.detail === 0) chooseRewriteMatchingCard(card, true);
             });
+            button.addEventListener("focus", () => {
+                if (rewriteMatchingRun?.practice) revealRewriteMatchingCard(button);
+            });
             return card;
         }
 
@@ -6781,8 +6792,9 @@ ctx.font = SETTINGS.textFont;
 
         function getGuidedMatchingTarget() {
             const run = rewriteMatchingRun;
-            if (!run || exerciseMode !== "tour-mode-c") return null;
+            if (!run || !run.guided) return null;
             const pair = [...run.remaining][0];
+            if (!pair) return null;
             return run.selected ? pair.after : pair.before;
         }
 
@@ -6795,7 +6807,7 @@ ctx.font = SETTINGS.textFont;
             }
         }
 
-        function startRewriteMatching(rewrites) {
+        function startRewriteMatching(rewrites, options = {}) {
             const pairs = shuffleRewriteMatchingItems(rewrites.map(([from, to]) => ({
                 before: makeRewriteMatchingCard("before", from),
                 after: makeRewriteMatchingCard("after", to)
@@ -6813,6 +6825,7 @@ ctx.font = SETTINGS.textFont;
             }
             clearWorkspaceGesture();
             const run = { groups, remaining: new Set(pairs), selected: null, feedback: null, busy: false, animations: [],
+                guided: options.guided === true, practice: options.practice === true, total: pairs.length,
                 view: { x: 0, y: 0, zoom: 1 } };
             rewriteMatchingRun = run;
             renderRewriteMatchingCards(run);
@@ -6821,7 +6834,32 @@ ctx.font = SETTINGS.textFont;
             const centeredX = (rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth) / 2;
             setRewriteMatchingView(Math.max(0, centeredX), 0, 1);
             highlightRewriteMatch();
+            if (run.practice) fitMatchingPracticeBoard();
             rewriteMatchingStage.focus({ preventScroll: true });
+        }
+
+        function fitMatchingPracticeBoard() {
+            const run = rewriteMatchingRun;
+            if (!run?.practice || !run.remaining.size) return;
+            const zoom = Math.min(1, Math.max(1, rewriteMatchingViewport.clientWidth - 16) / rewriteMatchingBoard.offsetWidth);
+            setRewriteMatchingView((rewriteMatchingViewport.clientWidth - rewriteMatchingBoard.offsetWidth * zoom) / 2, 0, zoom);
+        }
+
+        function updateMatchingPracticeProgress(run) {
+            if (!run.practice) return;
+            const matched = run.total - run.remaining.size;
+            document.getElementById("matchingPracticeProgress").textContent = `${matched} of ${run.total} pairs matched`;
+        }
+
+        function startMatchingPractice() {
+            closeRewriteMatching();
+            matchingPracticeActive = true;
+            document.body.classList.add("matching-practice-active");
+            document.title = "Matching Practice — Exploded Algebra";
+            document.getElementById("matchingPracticeHeader").hidden = false;
+            const pairs = ExplodedAlgebraMatchingProblems.generatePairs();
+            startRewriteMatching(pairs, { practice: true });
+            updateMatchingPracticeProgress(rewriteMatchingRun);
         }
 
         function closeRewriteMatching() {
@@ -6939,7 +6977,16 @@ ctx.font = SETTINGS.textFont;
                 for (const animation of run.animations) animation.cancel();
             }
             run.remaining.delete(match);
+            updateMatchingPracticeProgress(run);
             if (!run.remaining.size) {
+                if (run.practice) {
+                    renderRewriteMatchingCards(run);
+                    run.animations = [];
+                    run.busy = false;
+                    rewriteMatchingStatus.textContent = "All pairs matched. Choose New problems for another set.";
+                    document.getElementById("matchingPracticeNewSet").focus({ preventScroll: true });
+                    return;
+                }
                 closeRewriteMatching();
                 workspaceSvg.focus({ preventScroll: true });
                 return;
@@ -6986,7 +7033,7 @@ ctx.font = SETTINGS.textFont;
                 let offsetX = 0;
                 const cards = rewrites.map(([from, to], index) => {
                     const card = createWorkspaceRewriteCard(from, to, index, offsetX);
-                    offsetX += card.width + REWRITE_LIST_GAP;
+                    offsetX += card.width + REWRITE_COLUMN_GAP;
                     return card;
                 });
                 const currentLabel = createWorkspaceExpressionLabel("Current Position");
@@ -7007,7 +7054,7 @@ ctx.font = SETTINGS.textFont;
 
         function positionWorkspaceRewriteCard(card, index, cards, step, bounds) {
             const last = cards[cards.length - 1];
-            const offset = cards[step]?.offsetX ?? last.offsetX + last.width + REWRITE_LIST_GAP;
+            const offset = cards[step]?.offsetX ?? last.offsetX + last.width + REWRITE_COLUMN_GAP;
             return {
                 x: bounds.left + card.offsetX - offset,
                 y: bounds.bottom + REWRITE_EXPRESSION_GAP
@@ -7034,10 +7081,10 @@ ctx.font = SETTINGS.textFont;
                 const card = cards[flight.index];
                 if (flight.index === numericalRewriteIndex) {
                     const progress = flight.archiveProgress;
-                    usedX = -(card.width + REWRITE_LIST_GAP) * progress;
+                    usedX = -(card.width + REWRITE_COLUMN_GAP) * progress;
                 } else {
                     const progress = 1 - flight.upcomingProgress;
-                    upcomingX = (flight.previousBounds.left + card.width + REWRITE_LIST_GAP - bounds.left) * progress;
+                    upcomingX = (flight.previousBounds.left + card.width + REWRITE_COLUMN_GAP - bounds.left) * progress;
                     upcomingY = (flight.previousBounds.bottom - bounds.bottom) * progress;
                 }
             }
@@ -7045,6 +7092,41 @@ ctx.font = SETTINGS.textFont;
             remaining.setAttribute("transform", `translate(${upcomingX} ${upcomingY})`);
             original.element.setAttribute("transform", `translate(${endpoints.origin.x} ${endpoints.origin.y})`);
             destination.element.setAttribute("transform", `translate(${endpoints.destination.x} ${endpoints.destination.y})`);
+        }
+
+        function drawWorkspaceReferenceArrows(lists) {
+            const { bounds, endpoints, original, destination } = lists;
+            const group = document.createElementNS(SVG_NS, "g");
+            group.id = "workspaceReferenceArrows";
+            group.setAttribute("aria-hidden", "true");
+            group.setAttribute("pointer-events", "none");
+            const defs = document.createElementNS(SVG_NS, "defs");
+            const marker = document.createElementNS(SVG_NS, "marker");
+            for (const [key, value] of Object.entries({ id: "workspaceReferenceArrowHead", viewBox: "0 0 10 10",
+                refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: "auto-start-reverse", markerUnits: "userSpaceOnUse" })) marker.setAttribute(key, value);
+            const head = document.createElementNS(SVG_NS, "path");
+            head.setAttribute("d", "M0 0 L10 5 L0 10 Z");
+            head.setAttribute("fill", "#4f8058");
+            marker.appendChild(head); defs.appendChild(marker); group.appendChild(defs);
+            const x = bounds.right + 40;
+            const y = bounds.top + Math.min(36, (bounds.bottom - bounds.top) / 2);
+            const referenceBottom = Math.max(endpoints.origin.y + original.height, endpoints.destination.y + destination.height);
+            const junctionY = referenceBottom + (bounds.top - referenceBottom) * 0.45;
+            const path = (d, arrow) => {
+                const element = document.createElementNS(SVG_NS, "path");
+                element.setAttribute("class", "workspace-reference-arrow");
+                element.setAttribute("d", d);
+                element.setAttribute(arrow, "url(#workspaceReferenceArrowHead)");
+                group.appendChild(element);
+            };
+            path(`M${bounds.right + 12} ${y} H${x} V${junctionY}`, "marker-start");
+            for (const [position, card] of [[endpoints.origin, original], [endpoints.destination, destination]]) {
+                const targetX = position.x + card.width / 2;
+                const targetY = position.y + card.height + 12;
+                const middleY = (junctionY + targetY) / 2;
+                path(`M${x} ${junctionY} C${x} ${middleY} ${targetX} ${middleY} ${targetX} ${targetY}`, "marker-end");
+            }
+            workspaceSvg.appendChild(group);
         }
 
         function drawWorkspaceExpressions(current, accessibleRoot, outline) {
@@ -7098,6 +7180,7 @@ ctx.font = SETTINGS.textFont;
                     card.element.removeAttribute("aria-disabled");
                 }
             });
+            drawWorkspaceReferenceArrows(lists);
             workspaceSvg.appendChild(original.element);
             if (numericalRewriteIndex > 0) workspaceSvg.appendChild(used);
             if (next) workspaceSvg.appendChild(remaining);
@@ -7112,6 +7195,7 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
             const scene = { ...bounds };
+            scene.right = Math.max(scene.right, bounds.right + 48);
             for (const box of [
                 { ...endpoints.origin, width: original.width, height: original.height },
                 { ...endpoints.destination, width: destination.width, height: destination.height }, ...cards

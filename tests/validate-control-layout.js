@@ -21,11 +21,13 @@ const lastUpdatedValues = htmlFileNames.map(fileName => {
 });
 assert(new Set(lastUpdatedValues).size === 1, "Every HTML page must carry the same current Last updated timestamp");
 assert(/\.page-last-updated \{[\s\S]*?position: fixed;[\s\S]*?top: max\(3px,[\s\S]*?right: max\(5px,[\s\S]*?font-size: 9px;[\s\S]*?pointer-events: none;/.test(lastUpdatedCss), "The shared Last updated marker must remain tiny, fixed in the top-right, and noninteractive");
-const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice" href="([^"]+)">([^<]+)<\/a>/g), match => ({ href: match[1], label: match[2] }));
+const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice" href="([^"]+)">([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
 assert.deepEqual(indexChoices, [
     { href: "exploded-algebra.html", label: "Use Exploded Algebra" },
-    { href: "Introduction.html", label: "Learn About Exploded Algebra" }
-], "The landing page must offer only the player and introduction");
+    { href: "Matching.html", label: "Matching Practice" },
+    { href: "Introduction.html", label: "Learn About Exploded Algebra" },
+    { href: "Origin-story.html", label: "Read the Origin Story and Try the Dreams" }
+], "The landing page includes standalone matching practice and the origin story");
 assert(indexHtml.includes("Welcome to Exploded Algebra") && indexHtml.includes("Introduction.html"), "The landing page must welcome users and provide the introduction");
 assert(exercisesHtml.includes('id="customLevelFileInput"') && !exercisesHtml.includes("builtInLevelData"),
     "The exercise launcher must provide file uploads without the old bundled moves");

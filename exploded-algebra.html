@@ -3938,6 +3938,13 @@
             fill: #3c3932;
             pointer-events: none;
         }
+        .workspace-reference-arrow {
+            fill: none;
+            stroke: #4f8058;
+            stroke-width: 2.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
         .workspace-rewrite-card-hit-area {
             fill: none;
         }
@@ -3987,6 +3994,25 @@
             color: #242529;
         }
         .rewrite-matching:focus { outline: none; }
+        .matching-practice-header[hidden] { display: none; }
+        .matching-practice-header {
+            padding: max(14px, env(safe-area-inset-top)) 16px 12px;
+            border-bottom: 1px solid #b2cbb5;
+            background: #f4fbf5;
+        }
+        .matching-practice-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+        .matching-practice-header h1 { font-size: 1.12rem; margin: 0; line-height: 1.3; }
+        .matching-practice-header p { font-size: .8rem; line-height: 1.5; margin: 8px 0 0; }
+        #matchingPracticeProgress { font-size: .85rem; }
+        #matchingPracticeNewSet {
+            min-height: 44px; padding: 8px 13px; border: 1px solid #426b4a;
+            border-radius: 6px; background: #fff; color: #253c29; font: inherit; cursor: pointer;
+        }
+        .matching-practice-header a { font-size: .85rem; color: #253c29; text-underline-offset: 3px; }
+        .matching-practice-header :is(a,button):focus-visible { outline: 3px solid #198038; outline-offset: 3px; }
+        body.matching-practice-active .rewrite-matching { grid-template-rows: auto minmax(0, 1fr); }
+        body.matching-practice-active .rewrite-matching-viewport { margin-top: 0; }
+        body.matching-practice-active #matchingPlaybackMenu { display: none; }
         .rewrite-matching-status {
             position: absolute;
             z-index: 1;
@@ -4464,7 +4490,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T12:50:06-05:00">12/27/26, 12:50 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T13:37:21-05:00">12/27/26, 01:37 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4558,6 +4584,15 @@
         </div>
     </div>
     <section id="rewriteMatchingStage" class="rewrite-matching" aria-label="Match the rewrites" tabindex="-1" hidden>
+        <header id="matchingPracticeHeader" class="matching-practice-header" hidden>
+            <div class="matching-practice-bar">
+                <h1>Matching Practice</h1>
+                <span id="matchingPracticeProgress" role="status" aria-live="polite"></span>
+                <button type="button" id="matchingPracticeNewSet">New problems</button>
+                <a href="index.html" target="_top">Main menu</a>
+            </div>
+            <p>Choose one diagram from each column with the same value. Drag to pan; pinch or scroll to zoom.</p>
+        </header>
         <div id="rewriteMatchingViewport" class="rewrite-matching-viewport">
             <div id="rewriteMatchingBoard" class="rewrite-matching-board">
                 <div id="rewriteMatchingCards" class="rewrite-matching-cards" role="group" aria-label="Rewrite cards"></div>
@@ -4599,11 +4634,12 @@
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
     <script src="exploded-algebra-renderer.js?v=20261225-rewrite-gradient"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
-    <script src="exercise-session.js?v=20261227-basic-arithmetic"></script>
+    <script src="exercise-session.js?v=20261227-five-modes"></script>
+    <script src="matching-problems.js?v=20261227-practice"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261227-reference-overview"></script>
+    <script src="exploded-algebra-tool.js?v=20261227-matching-and-arrows"></script>
 
 </body>
 </html>

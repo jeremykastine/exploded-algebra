@@ -72,7 +72,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 assert(card.before.y+card.before.height<card.after.y,'The before card is above the after card');
                 close(card.before.x+card.before.width/2,card.after.x+card.after.width/2,'Unequal card widths share a center line');
             }
-            for(let i=1;i<snapshot.cards.length;i++) assert(snapshot.cards[i].x>snapshot.cards[i-1].x+snapshot.cards[i-1].width,'Pair columns do not overlap');
+            for(let i=1;i<snapshot.cards.length;i++) assert(snapshot.cards[i].x-snapshot.cards[i-1].x-snapshot.cards[i-1].width>=28,'Pair columns have extra horizontal space');
         };
 
         const started=Date.now();
@@ -136,11 +136,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await layout()).cards.length,0,'Endpoint-only JSON still has an overview');
         await page.getByRole('button',{name:'Start now',exact:true}).click();
         assert.equal((await state()).introduction,null);
+        assert.equal(await page.locator('#workspaceReferenceArrows > path').count(),3,'A continuous trunk branches to both references');
         const matchFixture=JSON.parse(fs.readFileSync(path.join(root,'exercises/story-quiet-numbers.json'),'utf8'));
-        await page.evaluate(data=>layoutTest.launch(data,'tour-mode-c'),matchFixture);
-        assert.equal((await state()).matching,false,'The overview precedes matching');
+        await page.evaluate(data=>layoutTest.launch(data,'have-some-rewrites-mode'),matchFixture);
+        assert.equal((await state()).matching,false,'JSON exercises do not start matching');
         await page.getByRole('button',{name:'Start now',exact:true}).click();
-        assert.equal((await state()).matching,true);
+        assert.equal((await state()).matching,false,'Given rewrites are ready immediately after the overview');
         await page.evaluate(()=>layoutTest.creative());
         assert.equal((await state()).introduction,null);
         assert.equal((await state()).building,true,'Free Play goes directly to its builder');
@@ -154,6 +155,6 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.waitForFunction(()=>!layoutTest.state().introduction);
         assert.equal(await page.evaluate(()=>introductionPhases.includes('panning')),false,'Reduced motion changes views without an animated pan');
         assert.deepEqual(errors,[]);
-        console.log('Skip, endpoint-only JSON, matching order, canceled introductions, Free Play and reduced motion passed.');
+        console.log('Skip, endpoint-only JSON, given rewrites, canceled introductions, Free Play and reduced motion passed.');
     } finally { await browser?.close(); await new Promise(resolve=>server.close(resolve)); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
