@@ -67,6 +67,17 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             }
             const viewport=page.viewportSize();
             for(const box of boxes) assert(box.left>=-1 && box.right<=viewport.width+1 && box.top>=-1 && box.bottom<viewport.height,'The overview fits both references');
+            return boxes;
+        };
+        const assertIntroductionBelowCards = async boxes => {
+            const message=await page.locator('#workspaceIntroductionMessage').boundingBox();
+            const countdown=await page.locator('#workspaceIntroductionCountdown').boundingBox();
+            const skip=await page.locator('#skipWorkspaceIntroduction').boundingBox();
+            close(message.y,Math.max(...boxes.map(box=>box.bottom))+16,'The panning message sits directly below both cards');
+            assert(countdown.y>=message.y+message.height+7,'The countdown is below the panning message');
+            assert(countdown.height>=63,'The countdown is large');
+            assert(skip.y>=countdown.y+countdown.height,'Start now follows the countdown');
+            assert(skip.y+skip.height<=page.viewportSize().height+1,'Cards, message and countdown fit the opening view');
         };
         const assertNext = async snapshot => {
             const step=snapshot.cards[(snapshot.index ?? 0)];
@@ -90,10 +101,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const started=Date.now();
         await page.goto(`${base}/exploded-algebra.html?file=exercises/story-quiet-numbers.json`);
         await page.waitForFunction(() => window.layoutTest?.state().introduction === 'hold');
-        await assertReferencesVisible(true);
+        await page.evaluate(()=>{
+            const counter=document.getElementById('workspaceIntroductionCountdown');
+            window.countdownStates=[{value:counter.textContent,phase:layoutTest.state().introduction}];
+            window.openingPhases=[];
+            new MutationObserver(()=>countdownStates.push({value:counter.textContent,phase:layoutTest.state().introduction}))
+                .observe(counter,{childList:true,characterData:true,subtree:true});
+            new MutationObserver(()=>openingPhases.push({phase:layoutTest.state().introduction,countdownHidden:counter.hidden}))
+                .observe(document.getElementById('expressionWorkspaceSvg'),{attributes:true,attributeFilter:['data-introduction-phase']});
+        });
+        await assertIntroductionBelowCards(await assertReferencesVisible(true));
         assert.equal(await page.locator('#workspaceIntroductionCountdown').textContent(),'3');
         const fixed=await referenceTransforms(), initial=await layout();
-        assert((await currentBox()).y>850,'The current expression begins below the overview');
+        close(initial.bounds.top-initial.endpoints.origin.y,850,'Reference tops are exactly one load-time screen above the current top');
+        close((await currentBox()).y,850,'The current card begins one full screen below the reference tops at 100% zoom');
         assert.equal(await page.locator('#bottomControlsPanel').isVisible(),false);
         assert.equal(await page.locator('.workspace-rewrite-card').isVisible(),false,'Only the reference cards are shown during the countdown');
         assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(232, 245, 233)');
@@ -104,16 +125,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).zoom,heldView.zoom);
         await page.setViewportSize({width:390,height:844});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        await assertReferencesVisible(true);
+        await assertIntroductionBelowCards(await assertReferencesVisible(true));
         assert.deepEqual(await referenceTransforms(),fixed,'Resizing reframes the view without moving reference cards');
-        await page.waitForFunction(()=>document.getElementById('workspaceIntroductionCountdown').textContent==='2');
-        assert.equal((await state()).introduction,'hold');
-        await page.waitForFunction(()=>document.getElementById('workspaceIntroductionCountdown').textContent==='1');
-        assert.equal((await state()).introduction,'hold');
-        await page.waitForFunction(() => layoutTest.state().introduction === 'panning');
-        assert.equal(await page.locator('#workspaceIntroductionCountdown').isVisible(),false,'The countdown disappears before scrolling');
-        assert(Date.now()-started>=2900,'References are held for about three seconds');
+        close((await layout()).bounds.top-(await layout()).endpoints.origin.y,850,'Resizing keeps the load-time screen distance');
+        await page.setViewportSize({width:844,height:390});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await assertIntroductionBelowCards(await assertReferencesVisible(true));
+        assert.deepEqual(await referenceTransforms(),fixed,'Landscape rotation preserves the captured reference distance');
+        await page.setViewportSize({width:390,height:844});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         await page.waitForFunction(() => !layoutTest.state().introduction);
+        const countdownStates=await page.evaluate(()=>window.countdownStates);
+        assert.deepEqual([...new Set(countdownStates.map(state=>state.value))],['3','2','1'],'The countdown runs in order');
+        assert(countdownStates.every(state=>state.phase==='hold'),'Countdown digits precede scrolling');
+        assert(await page.evaluate(()=>openingPhases.some(state=>state.phase==='panning'&&state.countdownHidden)),
+            'The countdown disappears before scrolling');
+        assert(Date.now()-started>=2900,'References are held for about three seconds');
         const home=await currentBox();close(home.x,0,'The current expression starts at the left');close(home.y,0,'The current expression starts at the top');
         assert.equal(await page.locator('#bottomControlsPanel').isVisible(),true);
         assert.deepEqual(await referenceTransforms(),fixed,'Panning leaves reference coordinates fixed');
@@ -135,11 +162,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.deepEqual(await referenceTransforms(),fixed,'References do not move during the rewrite flight');
             await page.waitForFunction(()=>!layoutTest.state().busy);
             const after=await state(), shifted=await layout();shifted.index=after.index;await assertNext(shifted);
+            close(shifted.bounds.top-shifted.endpoints.origin.y,850,'Rewrites preserve the captured one-screen separation');
             assert.deepEqual(await referenceTransforms(),fixed,'Arithmetic and resizing preserve reference positions');
         }
         assert.notEqual((await layout()).bounds.bottom,initial.bounds.bottom,'The fixture exercises a change in expression height');
         await page.evaluate(()=>layoutTest.undo());
         const undone=await layout();undone.index=(await state()).index;await assertNext(undone);
+        close(undone.bounds.top-undone.endpoints.origin.y,850,'Undo preserves the one-screen separation');
         assert.deepEqual(await referenceTransforms(),fixed,'Undo preserves the reference area');
         const refs=(await layout()).endpoints;
         await page.evaluate(ref=>layoutTest.pan(24-ref.origin.x,24-ref.origin.y),refs);
@@ -150,6 +179,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 
         const endpointOnly={format:'exploded-algebra-recording',formatVersion:1,origin:'((2)+(3))',destination:'(5)',solution:[],rewrites:[]};
         await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
+        const reloaded=await layout();
+        close(reloaded.bounds.top-reloaded.endpoints.origin.y,page.viewportSize().height,'A new exercise captures the current screen height');
         assert.equal((await state()).introduction,'hold');
         assert.equal((await layout()).cards.length,0,'Endpoint-only JSON still has an overview');
         await page.getByRole('button',{name:'Start now',exact:true}).click();
@@ -191,6 +222,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).building,true,'Free Play goes directly to its builder');
         await page.emulateMedia({reducedMotion:'reduce'});
         await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
+        const reducedLoad=await layout();
+        close(reducedLoad.bounds.top-reducedLoad.endpoints.origin.y,page.viewportSize().height,'Reloading after rotation captures the new screen height');
         await page.evaluate(()=>{
             window.introductionPhases=[];
             new MutationObserver(()=>introductionPhases.push(document.getElementById('expressionWorkspaceSvg').dataset.introductionPhase))

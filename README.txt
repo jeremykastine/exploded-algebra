@@ -159,10 +159,13 @@ Reduced-motion mode performs the distribution without spatial movement.
 WORKSPACE AND EXPRESSION ENTRY
 
 When a JSON exercise starts, its origin and destination sit side by side in a
-fixed reference area well above the working expression. The opening view fits
-both references at the upper-left corner, shows a 3, 2, 1 countdown over three
-seconds, then pans and zooms to the current
-expression. Start now skips the introduction. Reduced-motion users see a direct
+fixed reference area one load-time screen height above the top of the current
+card at 100% zoom. This vertical distance is captured on load and is preserved
+through resizing, rotation, rewrites and Undo. The opening view fits both
+references at the upper-left corner, with the panning message directly below
+the cards and a large 3, 2, 1 countdown below the message. After three seconds
+it pans and zooms to the current expression. Start now skips the introduction.
+Reduced-motion users see a direct
 view change after the hold. The origin's left edge stays aligned with the current
 card's left edge. Rewrites and Undo preserve the reference area's vertical position;
 pan upward to revisit them. A continuous two-way arrow connects the current

@@ -5317,6 +5317,7 @@ ctx.font = SETTINGS.textFont;
         function applyWorkspaceContentTransform() {
             workspaceSvg.style.transform = `translate3d(${workspacePanX}px, ${workspacePanY}px, 0)`;
             positionNextWorkspaceRewrite();
+            positionWorkspaceIntroduction();
         }
 
         function updateWorkspaceToolbar() {
@@ -5476,12 +5477,37 @@ ctx.font = SETTINGS.textFont;
         const WORKSPACE_INTRODUCTION_HOLD_MS = 3000;
         const WORKSPACE_INTRODUCTION_PAN_MS = 900;
         const WORKSPACE_ENDPOINT_GAP = 48;
+        const WORKSPACE_INTRODUCTION_GAP = 16;
+
+        function getWorkspaceIntroductionWidth(lists, zoom) {
+            const width = lists.original.width + WORKSPACE_ENDPOINT_GAP + lists.destination.width;
+            return Math.min(Math.max(1, svgContainer.clientWidth - 24), Math.max(240, width * zoom));
+        }
+
+        function positionWorkspaceIntroduction() {
+            const lists = workspaceRewriteLists;
+            if (!workspaceIntroduction || !lists?.endpoints) return;
+            const panel = document.getElementById("workspaceIntroduction");
+            const { origin, destination } = lists.endpoints;
+            const bottom = Math.max(origin.y + lists.original.height, destination.y + lists.destination.height);
+            panel.style.left = `${origin.x * workspaceZoom + workspacePanX}px`;
+            panel.style.top = `${bottom * workspaceZoom + workspacePanY + WORKSPACE_INTRODUCTION_GAP}px`;
+            panel.style.width = `${getWorkspaceIntroductionWidth(lists, workspaceZoom)}px`;
+        }
 
         function getWorkspaceOverviewZoom(lists) {
             const width = lists.original.width + WORKSPACE_ENDPOINT_GAP + lists.destination.width;
             const height = Math.max(lists.original.height, lists.destination.height);
-            return Math.min(1, Math.max(1, svgContainer.clientWidth - 48) / width,
-                Math.max(1, svgContainer.clientHeight - 104) / height);
+            const panel = document.getElementById("workspaceIntroduction");
+            let zoom = Math.min(1, Math.max(1, svgContainer.clientWidth - 24) / width);
+            for (let pass = 0; pass < 6; pass++) {
+                panel.style.width = `${getWorkspaceIntroductionWidth(lists, zoom)}px`;
+                const reserved = panel.getBoundingClientRect().height + WORKSPACE_INTRODUCTION_GAP + 12;
+                const fitted = Math.min(zoom, Math.max(1, svgContainer.clientHeight - reserved) / height);
+                if (zoom - fitted < 0.0001) return fitted;
+                zoom = fitted;
+            }
+            return zoom;
         }
 
         function frameWorkspaceEndpoints() {
@@ -7088,10 +7114,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getWorkspaceEndpointPositions(lists) {
-            const { bounds, original, destination } = lists;
+            const { bounds, original } = lists;
             if (!workspaceEndpointPositions) {
-                const gap = Math.max(240, svgContainer.clientHeight / getWorkspaceOverviewZoom(lists));
-                const y = bounds.top - gap - Math.max(original.height, destination.height);
+                const y = bounds.top - getViewportHeight();
                 workspaceEndpointPositions = { origin: { x: bounds.left, y },
                     destination: { x: bounds.left + original.width + WORKSPACE_ENDPOINT_GAP, y } };
             }

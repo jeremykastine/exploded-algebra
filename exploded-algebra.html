@@ -3901,30 +3901,30 @@
         .workspace-introduction {
             position: absolute;
             z-index: 80;
-            left: 50%;
-            bottom: max(18px, env(safe-area-inset-bottom));
-            transform: translateX(-50%);
+            left: 0;
+            top: 0;
             display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: 12px;
+            gap: 8px;
             box-sizing: border-box;
-            width: max-content;
-            max-width: calc(100% - 24px);
-            padding: 10px 14px;
-            border: 1px solid #98b39c;
-            border-radius: 8px;
-            background: #fff;
+            width: 240px;
+            max-width: 100%;
+            padding: 0;
+            background: #e8f5e9;
             color: #253c29;
             font-size: 0.85rem;
             line-height: 1.45;
+            text-align: center;
         }
         .workspace-introduction[hidden] { display: none; }
         .workspace-introduction-countdown {
             flex: 0 0 auto;
             min-width: 1.2em;
-            font-size: 1.75rem;
+            font-size: clamp(4rem, 12vmin, 7rem);
             font-weight: 700;
             font-variant-numeric: tabular-nums;
+            line-height: 1;
             text-align: center;
         }
         .workspace-introduction button {
@@ -4485,7 +4485,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T19:59:27-05:00">12/27/26, 07:59 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T20:38:10-05:00">12/27/26, 08:38 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4568,8 +4568,8 @@
                 <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace" tabindex="-1"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
                 <div id="workspaceIntroduction" class="workspace-introduction" hidden>
+                    <span id="workspaceIntroductionMessage" role="status">Origin and destination. You can pan back here any time.</span>
                     <span id="workspaceIntroductionCountdown" class="workspace-introduction-countdown" role="timer" aria-live="polite" aria-atomic="true">3</span>
-                    <span role="status">Origin and destination. You can pan back here any time.</span>
                     <button type="button" id="skipWorkspaceIntroduction">Start now</button>
                 </div>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
@@ -4634,7 +4634,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261227-instant-preview-countdown"></script>
+    <script src="exploded-algebra-tool.js?v=20261227-reference-screen-gap"></script>
 
 </body>
 </html>
