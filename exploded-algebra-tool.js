@@ -2428,10 +2428,6 @@ Promise.resolve().then(() => {
 
         function adjustFloatingPalette(action, offsetX, startRect, bounds) {
             const limits = getFloatingPaletteLimits(bounds);
-            if (action === "move") {
-                setFloatingPaletteRect({ left: startRect.left + offsetX, width: startRect.width }, bounds, limits);
-                return;
-            }
             const resizeLeft = action === "resize-left";
             const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
             const requestedWidth = startRect.width + (resizeLeft ? -offsetX : offsetX);
@@ -5301,6 +5297,7 @@ ctx.font = SETTINGS.textFont;
         let workspaceEndpointPositions = null;
         let workspaceRewriteLists = null;
         let workspaceRewriteFlight = null;
+        let workspaceRewritePreview = null;
         let workspaceIntroduction = null;
         let workspaceViewManuallyPanned = false;
         let responsiveLayoutFrame = null;
@@ -6717,26 +6714,24 @@ ctx.font = SETTINGS.textFont;
         function createWorkspaceRewriteCard(from, to, index, offsetX) {
             const beforeSide = measureWorkspaceRewriteSide("before", from, 0);
             const afterSide = measureWorkspaceRewriteSide("after", to, 0);
-            const width = Math.max(beforeSide.width, afterSide.width);
-            const height = beforeSide.height + REWRITE_LIST_GAP + afterSide.height;
+            const { width, height } = beforeSide;
             for (const side of [beforeSide, afterSide]) {
-                side.x = (width - side.width) / 2;
+                side.y = 0;
+                side.element = drawWorkspaceRewriteSide(side);
             }
-            beforeSide.y = 0;
-            afterSide.y = beforeSide.height + REWRITE_LIST_GAP;
 
             const element = document.createElementNS(SVG_NS, "g");
             element.dataset.rewriteIndex = index;
             element.setAttribute("class", "workspace-rewrite-card");
-            element.setAttribute("aria-label", `Rewrite ${index + 1}: ${from} to ${to}`);
+            element.setAttribute("aria-label", `Rewrite ${index + 1}, pre: ${from}`);
             const hitArea = document.createElementNS(SVG_NS, "rect");
             hitArea.setAttribute("class", "workspace-rewrite-card-hit-area");
             hitArea.setAttribute("width", width);
             hitArea.setAttribute("height", height);
             element.appendChild(hitArea);
 
-            element.append(drawWorkspaceRewriteSide(beforeSide), drawWorkspaceRewriteSide(afterSide));
-            return { element, offsetX, width, height, beforeSide, afterSide };
+            element.appendChild(beforeSide.element);
+            return { element, offsetX, width, height, beforeSide, afterSide, hitArea, from, to };
         }
 
         function shuffleRewriteMatchingItems(items) {
@@ -7058,6 +7053,14 @@ ctx.font = SETTINGS.textFont;
             const lists = workspaceRewriteLists;
             const card = lists?.cards[numericalRewriteIndex];
             if (!card || !lists.bounds) return;
+            const preview = workspaceRewritePreview?.active && workspaceRewritePreview.index === numericalRewriteIndex;
+            const side = preview ? card.afterSide : card.beforeSide;
+            card.width = side.width;
+            card.height = side.height;
+            card.hitArea.setAttribute("width", card.width);
+            card.hitArea.setAttribute("height", card.height);
+            if (card.element.lastChild !== side.element) card.element.replaceChildren(card.hitArea, side.element);
+            card.element.setAttribute("aria-label", `Rewrite ${numericalRewriteIndex + 1}, ${preview ? "post" : "pre"}: ${preview ? card.to : card.from}`);
             const pencil = mainActionPanel.querySelector("[data-contextual-manual-rewrite]");
             const button = pencil?.getBoundingClientRect();
             const visible = button && button.width > 0 && button.height > 0;
@@ -7065,7 +7068,7 @@ ctx.font = SETTINGS.textFont;
             if (!visible) return;
             const container = svgContainer.getBoundingClientRect();
             // Cancel the workspace translation while retaining its zoom. The
-            // pair follows the pencil when the toolbar moves or changes size.
+            // card follows the pencil when the toolbar changes size.
             card.x = (button.left + button.width / 2 - container.left - workspacePanX) / workspaceZoom - card.width / 2;
             card.y = (button.top - REWRITE_EXPRESSION_GAP - container.top - workspacePanY) / workspaceZoom - card.height;
             card.element.setAttribute("transform", `translate(${card.x} ${card.y})`);
@@ -7182,8 +7185,8 @@ ctx.font = SETTINGS.textFont;
 
             let label = `Current Position: ${currentText}`;
             if (next) {
-                const [from, to] = playback.r[numericalRewriteIndex];
-                label += `. Next rewrite: ${from} to ${to}`;
+                const [from] = playback.r[numericalRewriteIndex];
+                label += `. Next rewrite, pre: ${from}. Hold the pencil to preview the post card`;
             }
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
@@ -7258,6 +7261,7 @@ ctx.font = SETTINGS.textFont;
             };
             const before = createFlyingSide(card.beforeSide);
             const after = createFlyingSide(card.afterSide);
+            after.setAttribute("visibility", "hidden");
             const flight = { before, after, index, frameId: null };
             const slot = new ExprNode("animation");
             slot.drawDistributionFrame = drawingContext => {
@@ -7327,6 +7331,7 @@ ctx.font = SETTINGS.textFont;
             };
 
             const approachAfter = () => {
+                after.removeAttribute("visibility");
                 const afterTarget = sideAtSlot(card.afterSide);
                 const currentCard = workspaceRewriteLists.cards[index];
                 const afterSource = sideAtCard(card.afterSide, currentCard);
@@ -12838,6 +12843,76 @@ ctx.font = SETTINGS.textFont;
                 : null;
         }
 
+        function cancelWorkspaceRewritePreview() {
+            workspaceRewritePreview?.cancel();
+        }
+
+        function attachManualRewriteButtonListeners(button) {
+            if (getCurrentLevel()?.playbackData?.r[numericalRewriteIndex]) {
+                button.setAttribute("aria-description", "Press and hold to preview the post card. Release to restore the pre card. A quick press applies an available rewrite to the selection.");
+            }
+            let press = null;
+            let suppressClick = false;
+            const finish = () => {
+                if (!press) return false;
+                const previewed = press.active;
+                clearTimeout(press.timer);
+                if (workspaceRewritePreview === press) workspaceRewritePreview = null;
+                suppressClick ||= previewed;
+                press = null;
+                positionNextWorkspaceRewrite();
+                return previewed;
+            };
+            const begin = input => {
+                if (press || workspaceRewriteFlight || uiState.stage !== "idle" || !workspaceRewriteLists?.cards[numericalRewriteIndex]) return false;
+                cancelWorkspaceRewritePreview();
+                suppressClick = false;
+                press = { ...input, index: numericalRewriteIndex, active: false, cancel: finish };
+                workspaceRewritePreview = press;
+                press.timer = setTimeout(() => {
+                    if (!press || !button.isConnected) return;
+                    press.active = true;
+                    positionNextWorkspaceRewrite();
+                }, 350);
+                return true;
+            };
+            button.addEventListener("pointerdown", event => {
+                if (event.button !== 0) return;
+                if (begin({ pointerId: event.pointerId })) button.setPointerCapture(event.pointerId);
+            });
+            for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+                button.addEventListener(type, event => {
+                    if (press?.pointerId === event.pointerId) finish();
+                });
+            }
+            button.addEventListener("contextmenu", event => {
+                if (press || workspaceRewriteLists?.cards[numericalRewriteIndex]) event.preventDefault();
+            });
+            button.addEventListener("keydown", event => {
+                if (![" ", "Enter"].includes(event.key)) return;
+                if (press?.key === event.key || begin({ key: event.key })) event.preventDefault();
+            });
+            button.addEventListener("keyup", event => {
+                if (press?.key !== event.key) return;
+                event.preventDefault();
+                if (!finish()) button.click();
+            });
+            button.addEventListener("blur", finish);
+            button.addEventListener("click", event => {
+                if (suppressClick || press) {
+                    suppressClick = false;
+                    event.preventDefault();
+                    return;
+                }
+                const resolved = resolveContextualManualRewriteAction();
+                if (!resolved || !isDemoToolAllowed(resolved.toolName)) {
+                    if (!isDemoModeActive() && selection.node) markToolButtonNotApplicable(button);
+                    return;
+                }
+                activateTool(resolved.toolName);
+            });
+        }
+
         function refreshContextualRuleButtons(container) {
             if (!container) {
                 return;
@@ -13083,16 +13158,7 @@ ctx.font = SETTINGS.textFont;
 
             const manualRewriteButton = container.querySelector("button[data-contextual-manual-rewrite]");
             if (manualRewriteButton) {
-                manualRewriteButton.addEventListener("click", () => {
-                    const resolved = resolveContextualManualRewriteAction();
-                    if (!resolved || !isDemoToolAllowed(resolved.toolName)) {
-                        if (!isDemoModeActive()) {
-                            markToolButtonNotApplicable(manualRewriteButton);
-                        }
-                        return;
-                    }
-                    activateTool(resolved.toolName);
-                });
+                attachManualRewriteButtonListeners(manualRewriteButton);
             }
 
             container.querySelectorAll("button[data-contextual-rule-pair]").forEach(button => {
@@ -13246,11 +13312,18 @@ ctx.font = SETTINGS.textFont;
             mainActionPanel.innerHTML = `<div class="panel-tool-menu">${buildIntentCategoryMenuHtml()}</div>`;
             mainActionPanel.classList.remove("hidden");
             mainActionPanel.classList.add("preselection-action-preview");
-            mainActionPanel.setAttribute("aria-disabled", "true");
-            mainActionPanel.inert = true;
+            const canPreview = !!getCurrentLevel()?.playbackData?.r[numericalRewriteIndex];
+            if (canPreview) mainActionPanel.removeAttribute("aria-disabled");
+            else mainActionPanel.setAttribute("aria-disabled", "true");
+            mainActionPanel.inert = !canPreview;
             mainActionPanel.querySelectorAll("button").forEach(button => {
-                button.disabled = true;
-                button.tabIndex = -1;
+                const previewPencil = canPreview && button.hasAttribute("data-contextual-manual-rewrite");
+                button.disabled = !previewPencil;
+                button.tabIndex = previewPencil ? 0 : -1;
+                if (previewPencil) {
+                    button.title = "Hold to preview the post card";
+                    attachManualRewriteButtonListeners(button);
+                }
             });
         }
 
@@ -13286,6 +13359,7 @@ ctx.font = SETTINGS.textFont;
 
         function renderToolArea() {
             if (compilingMoves) return;
+            cancelWorkspaceRewritePreview();
             syncGuidedShortcutPair();
             // The old floating menu is intentionally kept in the document for
             // possible future restoration. Main-workspace and builder actions
@@ -14432,6 +14506,7 @@ ctx.font = SETTINGS.textFont;
             if (!getWorkspaceGestureViewport().contains(event.target)) stopWorkspaceMomentum();
         }, true);
         window.addEventListener("blur", stopWorkspaceMomentum);
+        window.addEventListener("blur", cancelWorkspaceRewritePreview);
         window.addEventListener("resize", () => {
             if (rewriteMatchingRun) {
                 const { x, y, zoom } = rewriteMatchingRun.view;

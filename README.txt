@@ -167,13 +167,16 @@ card's left edge. Rewrites and Undo preserve the reference area's vertical posit
 pan upward to revisit them. A continuous two-way arrow connects the current
 expression to both references. Free Play starts directly in the expression builder.
 
-The workspace background is light green. Only the next supplied rewrite pair
-is displayed, directly above the Manual Rewrite pencil. Its before card sits
-above its after card. Before and after cards retain independent dimensions
-and share a center line. Completed pairs disappear from the display.
+The workspace background is light green. Only the pre card for the next
+supplied rewrite is displayed, directly above the Manual Rewrite pencil.
+Press and hold the pencil to replace that preview with the post card in the
+same position. Releasing restores the pre card without applying a rewrite.
+A quick tap still applies an available rewrite to the selected expression.
+The hold preview also works before selecting an expression, with a mouse,
+touch, or a held Space/Enter key. Completed cards disappear from the display.
 
 Exploded expressions pan and zoom. The next rewrite scales with workspace zoom
-and follows the pencil when the toolbar moves or resizes, while workspace
+and follows the pencil when the toolbar resizes, while workspace
 panning leaves it in place above the pencil. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan to the upper-left of the
@@ -183,13 +186,12 @@ Otherwise the palette starts at the bottom, with its left edge aligned to the
 initial working expression's right edge; the default builder numeral font
 matches the workspace at 100% zoom. The palette fits the available viewport,
 and does not follow changes to the expression during manipulation. Drag either
-side handle horizontally to resize its square cells, or drag the top center
-grip to move it horizontally. The palette stays attached to the bottom edge
-through dragging, resizing, reloads and rotation. Manual width and horizontal
+side handle horizontally to resize its square cells. The palette stays attached
+to the bottom edge through resizing, reloads and rotation. Manual width and horizontal
 position choices are saved across reloads.
 The top row holds the distributive rules and the Manual Rewrite pencil.
-The menu sits above Undo in the right column. Before selection, the
-contextual actions remain visible but inactive.
+The menu sits above Undo in the right column. Before selection, property
+actions remain visible but inactive; the pencil can preview the next rewrite.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
 the selection. Tap inside the selection or outside the expression to clear it.

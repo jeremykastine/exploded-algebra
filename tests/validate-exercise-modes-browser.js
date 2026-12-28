@@ -152,15 +152,16 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                     'Builder numerals match the workspace 20px font at default zoom',0.15);
             }
         }
-        // Dragging and resizing remain user-controlled, and persist across a reload.
+        // Side resizing remains user-controlled and persists across a reload.
         await page.setViewportSize({width:1100,height:800});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         const initialToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        const grip=await page.locator('[data-palette-handle="move"]').boundingBox();
+        assert.equal(await page.locator('[data-palette-handle="move"]').count(),0);
+        const grip=await page.locator('[data-palette-handle="resize-left"]').boundingBox();
         await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
-        await page.mouse.down(); await page.mouse.move(grip.x+grip.width/2+90,grip.y+grip.height/2-100,{steps:4}); await page.mouse.up();
+        await page.mouse.down(); await page.mouse.move(grip.x+grip.width/2+60,grip.y+grip.height/2-100,{steps:4}); await page.mouse.up();
         const movedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        assert(Math.abs(movedToolbar.x-initialToolbar.x-90)<1);
+        assert(Math.abs(movedToolbar.x-initialToolbar.x-60)<1);
         closeTo(movedToolbar.y+movedToolbar.height,800,'Dragging keeps the toolbar docked at the bottom');
         closeTo((await box()).x,0,'Manually moving toolbar does not shift the expression');
         closeTo((await box()).y,0,'Manually moving toolbar does not shift the expression');
@@ -316,6 +317,50 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Every supplied rewrite can be chosen in any order; Undo restores card ordering.
         fixture = { ...fixture, origin: '((1+2)*(3+4))', destination: '(3*7)', rewrites: [['(1+2)', '(3)'], ['(3+4)', '(7)']] };
         await launch('have-some-rewrites-mode');
+        // Holding the pencil swaps the single preview without applying anything.
+        const pencil=()=>page.locator('[data-contextual-manual-rewrite]');
+        const pre=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="before"]');
+        const post=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]');
+        const previewBox=()=>page.locator('.workspace-rewrite-card-hit-area').boundingBox();
+        const unchanged=await state(), beforePreview=await previewBox();
+        assert.equal(await pre().count(),1);assert.equal(await post().count(),0);
+        assert.equal(await pencil().isEnabled(),true,'Preview is available before selection');
+        await pencil().hover();await page.mouse.down();
+        await post().waitFor({state:'attached'});
+        assert.equal(await pre().count(),0,'Post replaces pre while held');
+        const duringPreview=await previewBox();
+        closeTo(duringPreview.x+duringPreview.width/2,beforePreview.x+beforePreview.width/2,'Pre and post share the pencil center');
+        closeTo(duringPreview.y+duringPreview.height,beforePreview.y+beforePreview.height,'Post appears in place of pre');
+        await page.mouse.up();
+        assert.equal(await pre().count(),1);assert.equal(await post().count(),0);
+        assert.equal((await state()).index,unchanged.index);assert.equal((await state()).text,unchanged.text);
+        // Touch cancellation also restores the pre card and never applies it.
+        const touch=await page.context().newCDPSession(page), touchButton=await pencil().boundingBox();
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchButton.x+touchButton.width/2,y:touchButton.y+touchButton.height/2}]});
+        await post().waitFor({state:'attached'});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+        assert.equal(await pre().count(),1);assert.equal((await state()).index,0);
+        await touch.detach();
+        // Previewing a matching selection must suppress the release click.
+        await select([0],0,1);
+        await pencil().hover();await page.mouse.down();await post().waitFor({state:'attached'});
+        await page.mouse.move(1050,100);await page.mouse.up();
+        assert.equal((await state()).index,0);assert.equal((await state()).text,fixture.origin.replace(/1\+2/,'(1)+(2)').replace(/3\+4/,'(3)+(4)'));
+        assert.equal(await pre().count(),1);
+        for(const key of ['Space','Enter']) {
+            await pencil().focus();await page.keyboard.down(key);await post().waitFor({state:'attached'});
+            await page.keyboard.up(key);
+            assert.equal((await state()).index,0,'A held key previews without rewriting');
+            assert.equal(await pre().count(),1);
+        }
+        await pencil().hover();await page.mouse.down();await post().waitFor({state:'attached'});
+        await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.mouse.up();
+        assert.equal(await pre().count(),1);assert.equal((await state()).index,0);
+        await pencil().click();await settle();assert.equal((await state()).index,1,'A short tap still applies the matching rewrite');
+        await page.evaluate(()=>testSession.undo());
+        assert.equal((await state()).index,0);assert.equal(await pre().count(),1);
+        console.log('Pre-only display, in-place mouse/touch/keyboard hold previews, cancellation, quick tap and Undo passed.');
+        await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
         assert.equal((await state()).text, '(((1)+(2))*(7))');
@@ -445,9 +490,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             }));
             assert.equal(styles.outline,'none');
             assert.equal(styles.shadow,'none');
-            assert.equal(styles.faces.length,2);
+            assert.equal(styles.faces.length,1);
             for(const face of styles.faces) {
-                assert.equal(face.fill,'rgb(222, 247, 229)','Both rewrite faces are light green');
+                assert.equal(face.fill,'rgb(222, 247, 229)','The visible pre card is light green');
                 assert.notEqual(face.stroke,'rgb(25, 128, 56)','Tour does not outline the card in green');
             }
             await card.locator('.workspace-rewrite-card-hit-area').click();

@@ -2937,6 +2937,9 @@
             align-items: center;
             justify-content: center;
             color: #202020;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            user-select: none;
         }
         .manual-rewrite-icon {
             width: var(--main-icon-size);
@@ -4278,6 +4281,10 @@
             background: transparent;
             cursor: default;
         }
+        .main-action-panel.preselection-action-preview [data-contextual-manual-rewrite]:not(:disabled) {
+            pointer-events: auto;
+            cursor: pointer;
+        }
         .workspace-utility-menu {
             position: relative;
             z-index: 10;
@@ -4438,26 +4445,6 @@
         .palette-handle:hover,
         .palette-handle:focus-visible { color: #205fa8; }
         .palette-handle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-        .palette-move-handle {
-            position: absolute;
-            top: -0.75rem;
-            left: 35%;
-            width: 30%;
-            height: 0.75rem;
-            border-radius: 5px 5px 0 0;
-            background: #fff;
-            cursor: grab;
-            z-index: 2;
-        }
-        .palette-move-handle::before {
-            width: 3px;
-            height: 3px;
-            transform: translate(-7px, -3px);
-            box-shadow: 7px 0 currentColor, 14px 0 currentColor,
-                0 6px currentColor, 7px 6px currentColor, 14px 6px currentColor;
-        }
-        .bottom-controls-panel[data-palette-interaction="move"],
-        .bottom-controls-panel[data-palette-interaction="move"] * { cursor: grabbing !important; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu { grid-row: 1 / 3; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu-toggle { width: 100%; height: 100%; }
         body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-row: 3 / 5 !important; }
@@ -4490,7 +4477,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T17:59:58-05:00">12/27/26, 05:59 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T19:18:07-05:00">12/27/26, 07:18 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4556,7 +4543,6 @@
             </div>
             <button type="button" class="palette-handle palette-resize-handle-left" data-palette-handle="resize-left" aria-label="Resize controls from left edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
             <button type="button" class="palette-handle palette-resize-handle-right" data-palette-handle="resize-right" aria-label="Resize controls from right edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
-            <button type="button" class="palette-handle palette-move-handle" data-palette-handle="move" aria-label="Move controls horizontally" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
         </div>
         <div class="main" id="mainArea">
             <div id="rightTopBar" class="right-top-bar">
@@ -4639,7 +4625,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261227-docked-next-replacement"></script>
+    <script src="exploded-algebra-tool.js?v=20261227-pre-card-hold-preview"></script>
 
 </body>
 </html>

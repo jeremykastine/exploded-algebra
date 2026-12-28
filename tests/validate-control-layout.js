@@ -84,7 +84,8 @@ assert(
     "The action and Builder grids must inherit square cells from the palette"
 );
 assert.deepEqual(Array.from(playerHtml.matchAll(/<button[^>]*data-palette-handle="([^"]+)"/g), match => match[1]),
-    ["resize-left", "resize-right", "move"]);
+    ["resize-left", "resize-right"]);
+assert(!playerHtml.includes('palette-move-handle'), "The toolbar has no handle above it");
 assert(
     !playerHtml.includes('id="workspaceCurrentNotation"') && !playerHtml.includes(".workspace-conventional-expression"),
     "The workspace must omit the conventional notation boxes"
@@ -266,7 +267,7 @@ assert(
     /\.palette-resize-handle-right \{[^}]*grid-column: -2 \/ -1;/.test(playerHtml),
     "The two resize handles flank the toolbar in the same row"
 );
-assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "Property buttons stay inactive before selecting an expression");
+assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('button.disabled = !previewPencil;'), "Only the preview pencil is enabled before selecting an expression");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
 assert(/document\.body\.classList\.toggle\("selection-active", selectionActive\);[\s\S]{0,500}?applyResponsiveMainButtonSize\(\);/.test(playerJs));
 
@@ -344,9 +345,6 @@ assert.deepEqual(paletteRect(), { left: 630, right: 990, top: 560, width: 360 })
 assertSquarePalette(viewport);
 paletteContext.setFloatingPaletteRect({ left: 630, top: 20, bottom: 250, width: 360 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
 assert.equal(paletteRect().top, 560, "Old saved vertical offsets cannot detach the toolbar");
-paletteContext.adjustFloatingPalette("move", -50, paletteRect(), viewport, -400);
-assert.deepEqual(paletteRect(), { left: 580, right: 940, top: 560, width: 360 }, "Dragging changes only horizontal position");
-paletteContext.adjustFloatingPalette("move", 50, paletteRect(), viewport);
 paletteContext.adjustFloatingPalette("resize-left", -72, paletteRect(), viewport);
 assert.deepEqual(paletteRect(), { left: 558, right: 990, top: 536, width: 432 });
 assertSquarePalette(viewport);

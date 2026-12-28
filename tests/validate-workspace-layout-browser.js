@@ -70,14 +70,16 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(await page.locator('.workspace-rewrite-card').count(),step ? 1 : 0,'Only the next replacement is displayed');
             assert.equal(await page.locator('[data-rewrite-group="used"]').count(),0,'Completed replacements are not displayed');
             if(step) {
+                assert.equal(await page.locator('.workspace-rewrite-card > [data-rewrite-side="before"]').count(),1,'Only the pre card is displayed by default');
+                assert.equal(await page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]').count(),0,'The post card is hidden');
                 const card=await page.locator('.workspace-rewrite-card-hit-area').boundingBox();
                 const pencil=await page.locator('[data-contextual-manual-rewrite]').boundingBox();
                 close(card.x+card.width/2,pencil.x+pencil.width/2,'The next replacement is centered over the pencil');
                 close(card.y+card.height,pencil.y-20,'The next replacement stays directly above the pencil');
             }
-            for(const card of snapshot.cards) {
-                assert(card.before.y+card.before.height<card.after.y,'The before card is above the after card');
-                close(card.before.x+card.before.width/2,card.after.x+card.after.width/2,'Unequal card widths share a center line');
+            if(step) {
+                close(step.width,step.before.width,'The card uses the pre width');
+                close(step.height,step.before.height,'The card uses the pre height');
             }
         };
 
@@ -133,7 +135,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await assertReferencesVisible();
         assert.deepEqual(await referenceTransforms(),fixed,'Panning back up reaches the same reference cards');
         await page.evaluate(()=>layoutTest.home());
-        console.log('One replacement over the pencil, stacked dimensions, animated rewrites, Undo and aligned reference cards passed.');
+        console.log('One pre card over the pencil, animated rewrites, Undo and aligned reference cards passed.');
 
         const endpointOnly={format:'exploded-algebra-recording',formatVersion:1,origin:'((2)+(3))',destination:'(5)',solution:[],rewrites:[]};
         await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
@@ -158,12 +160,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         close(enlarged.width,anchored.width*1.5,'Replacement width follows workspace zoom');
         close(enlarged.height,anchored.height*1.5,'Replacement height follows workspace zoom');
         await assertNext(await layout());
-        const move=await page.locator('[data-palette-handle="move"]').boundingBox();
-        await page.mouse.move(move.x+move.width/2,move.y+move.height/2);await page.mouse.down();
-        await page.mouse.move(move.x+move.width/2+140,move.y-300,{steps:5});await page.mouse.up();
+        assert.equal(await page.locator('[data-palette-handle="move"]').count(),0,'The top handle is removed');
         const toolbar=()=>page.locator('#bottomControlsPanel').boundingBox();
-        let bar=await toolbar();close(bar.y+bar.height,850,'Dragging cannot detach the toolbar from the bottom');
-        await assertNext(await layout());
+        let bar;
         await page.locator('[data-palette-handle="resize-left"]').press('ArrowLeft');
         bar=await toolbar();close(bar.y+bar.height,850,'Resizing keeps the toolbar at the bottom');
         await assertNext(await layout());
@@ -173,7 +172,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             bar=await toolbar();close(bar.y+bar.height,viewport.height,'Rotation preserves bottom docking');
             await assertNext(await layout());
         }
-        console.log('Replacement anchoring through pan, zoom, toolbar dragging/resizing and phone/tablet rotation passed.');
+        console.log('Pre-card anchoring through pan, zoom, toolbar resizing and phone/tablet rotation passed.');
         await page.evaluate(()=>layoutTest.creative());
         assert.equal((await state()).introduction,null);
         assert.equal((await state()).building,true,'Free Play goes directly to its builder');
