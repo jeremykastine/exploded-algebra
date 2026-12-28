@@ -168,8 +168,8 @@ Pressing the countdown skips the introduction.
 Reduced-motion users see a direct
 view change after the hold. The origin's left edge stays aligned with the current
 card's left edge. Rewrites and Undo preserve the reference area's vertical position;
-pan upward to revisit them. A continuous two-way arrow connects the current
-expression to both references. Free Play starts directly in the expression builder.
+pan upward to revisit them. The current card contains the expression without
+a visible label. Free Play starts directly in the expression builder.
 
 Commute colors each selected term or factor differently without inserting an
 empty spacer or moving anything before the first choice. Press the pieces in

@@ -185,7 +185,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.getByRole('button',{name:'Start now',exact:true}).click();
         assert.equal((await state()).introduction,null);
         assert.equal(await page.locator('#workspaceIntroductionCountdown').isVisible(),false,'Start now cancels the countdown');
-        assert.equal(await page.locator('#workspaceReferenceArrows > path').count(),3,'A continuous trunk branches to both references');
+        assert.equal(await page.locator('#workspaceReferenceArrows').count(),0,'The reference cards have no connecting arrows');
         const matchFixture=JSON.parse(fs.readFileSync(path.join(root,'exercises/story-quiet-numbers.json'),'utf8'));
         await page.evaluate(data=>layoutTest.launch(data,'have-some-rewrites-mode'),matchFixture);
         assert.equal((await state()).matching,false,'JSON exercises do not start matching');

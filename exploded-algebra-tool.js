@@ -6676,13 +6676,13 @@ ctx.font = SETTINGS.textFont;
             return { element, width };
         }
 
-        function createWorkspaceEndpoint(text, name, label, outline, minWidth = 0) {
+        function createWorkspaceEndpoint(text, name, label, outline) {
             const parsed = textToExpression(text);
             const root = normalizeExpressionTree(parsed);
             measureNodeWithContext(root, ctx, SETTINGS);
             const caption = createWorkspaceExpressionLabel(label);
             const padding = outline;
-            const width = Math.max(root.layout.width + 2 * padding, caption.width, minWidth);
+            const width = Math.max(root.layout.width + 2 * padding, caption.width);
             const height = root.layout.height + 2 * padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT;
             placeNodeWithSettings(root, (width - root.layout.width) / 2,
                 padding + WORKSPACE_EXPRESSION_LABEL_HEIGHT, SETTINGS);
@@ -7045,11 +7045,10 @@ ctx.font = SETTINGS.textFont;
                     offsetX += card.width + REWRITE_COLUMN_GAP;
                     return card;
                 });
-                const currentLabel = createWorkspaceExpressionLabel("Current Position");
-                const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline, currentLabel.width);
-                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline, currentLabel.width);
+                const original = createWorkspaceEndpoint(playback.s, "original", "Origin", outline);
+                const destination = createWorkspaceEndpoint(playback.g, "goal", "Destination", outline);
                 workspaceRewriteLists = { playback, sumGap, productGap, outline, remaining, cards,
-                    original, destination, currentLabel, startIndex: -1 };
+                    original, destination, startIndex: -1 };
             }
 
             const { remaining, cards, startIndex } = workspaceRewriteLists;
@@ -7114,41 +7113,6 @@ ctx.font = SETTINGS.textFont;
             destination.element.setAttribute("transform", `translate(${endpoints.destination.x} ${endpoints.destination.y})`);
         }
 
-        function drawWorkspaceReferenceArrows(lists) {
-            const { bounds, endpoints, original, destination } = lists;
-            const group = document.createElementNS(SVG_NS, "g");
-            group.id = "workspaceReferenceArrows";
-            group.setAttribute("aria-hidden", "true");
-            group.setAttribute("pointer-events", "none");
-            const defs = document.createElementNS(SVG_NS, "defs");
-            const marker = document.createElementNS(SVG_NS, "marker");
-            for (const [key, value] of Object.entries({ id: "workspaceReferenceArrowHead", viewBox: "0 0 10 10",
-                refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: "auto-start-reverse", markerUnits: "userSpaceOnUse" })) marker.setAttribute(key, value);
-            const head = document.createElementNS(SVG_NS, "path");
-            head.setAttribute("d", "M0 0 L10 5 L0 10 Z");
-            head.setAttribute("fill", "#4f8058");
-            marker.appendChild(head); defs.appendChild(marker); group.appendChild(defs);
-            const x = bounds.right + 40;
-            const y = bounds.top + Math.min(36, (bounds.bottom - bounds.top) / 2);
-            const referenceBottom = Math.max(endpoints.origin.y + original.height, endpoints.destination.y + destination.height);
-            const junctionY = referenceBottom + (bounds.top - referenceBottom) * 0.45;
-            const path = (d, arrow) => {
-                const element = document.createElementNS(SVG_NS, "path");
-                element.setAttribute("class", "workspace-reference-arrow");
-                element.setAttribute("d", d);
-                element.setAttribute(arrow, "url(#workspaceReferenceArrowHead)");
-                group.appendChild(element);
-            };
-            path(`M${bounds.right + 12} ${y} H${x} V${junctionY}`, "marker-start");
-            for (const [position, card] of [[endpoints.origin, original], [endpoints.destination, destination]]) {
-                const targetX = position.x + card.width / 2;
-                const targetY = position.y + card.height + 12;
-                const middleY = (junctionY + targetY) / 2;
-                path(`M${x} ${junctionY} C${x} ${middleY} ${targetX} ${middleY} ${targetX} ${targetY}`, "marker-end");
-            }
-            workspaceSvg.appendChild(group);
-        }
-
         function drawWorkspaceExpressions(current, accessibleRoot, outline) {
             const playback = getCurrentLevel()?.playbackData ?? null;
             const currentText = ExplodedAlgebraRenderer.expressionToCompactText(accessibleRoot, true).replace(/\s+/g, " ");
@@ -7164,11 +7128,11 @@ ctx.font = SETTINGS.textFont;
             }
 
             const lists = getWorkspaceRewriteLists(playback, outline);
-            const { cards, original, destination, currentLabel } = lists;
+            const { cards, original, destination } = lists;
             const left = currentBounds.left - outline;
             const bounds = {
-                left, top: currentBounds.top - outline - WORKSPACE_EXPRESSION_LABEL_HEIGHT,
-                right: Math.max(currentBounds.right + outline, left + currentLabel.width),
+                left, top: currentBounds.top - outline,
+                right: currentBounds.right + outline,
                 bottom: currentBounds.bottom + outline
             };
             workspaceHomeLeft = bounds.left;
@@ -7198,12 +7162,11 @@ ctx.font = SETTINGS.textFont;
                     card.element.removeAttribute("aria-disabled");
                 }
             });
-            drawWorkspaceReferenceArrows(lists);
             workspaceSvg.appendChild(original.element);
             workspaceSvg.appendChild(destination.element);
             shiftWorkspaceRewriteLists();
 
-            let label = `Current Position: ${currentText}`;
+            let label = `Current expression: ${currentText}`;
             if (next) {
                 const [from] = playback.r[numericalRewriteIndex];
                 label += `. Next rewrite, pre: ${from}. Hold the pencil to preview the post card`;
@@ -7211,7 +7174,6 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
             const scene = { ...bounds };
-            scene.right = Math.max(scene.right, bounds.right + 48);
             for (const box of [
                 { ...endpoints.origin, width: original.width, height: original.height },
                 { ...endpoints.destination, width: destination.width, height: destination.height }
@@ -7434,11 +7396,6 @@ ctx.font = SETTINGS.textFont;
                 ctx.strokeRect(box.left, box.top, boxWidth, boxHeight);
             }
             ctx.restore();
-            if (workspaceRewriteLists) {
-                const { element } = workspaceRewriteLists.currentLabel;
-                element.setAttribute("transform", `translate(${box.left} ${box.top})`);
-                workspaceSvg.appendChild(element);
-            }
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
