@@ -3897,48 +3897,6 @@
             background-color: #e8f5e9;
         }
         body.workspace-introduction-active #bottomControlsPanel { visibility: hidden; }
-        .workspace-introduction {
-            position: absolute;
-            z-index: 80;
-            left: 0;
-            top: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            box-sizing: border-box;
-            width: 240px;
-            max-width: 100%;
-            padding: 0;
-            background: #e8f5e9;
-            color: #253c29;
-            font-size: 0.85rem;
-            line-height: 1.45;
-            text-align: center;
-        }
-        .workspace-introduction[hidden] { display: none; }
-        .workspace-introduction-countdown {
-            flex: 0 0 auto;
-            min-width: 1.2em;
-            font-size: clamp(4rem, 12vmin, 7rem);
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            line-height: 1;
-            text-align: center;
-        }
-        .workspace-introduction button {
-            display: flex;
-            flex: 0 0 auto;
-            min-height: 0;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            color: inherit;
-            font: inherit;
-            line-height: 1;
-            cursor: pointer;
-        }
-        .workspace-introduction button:focus-visible { outline: 3px solid #198038; outline-offset: 3px; }
         .workspace-rewrite-card-face,
         .workspace-playback-endpoint-face {
             fill: none;
@@ -4478,7 +4436,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-28T00:17:44-05:00">12/28/26, 12:17 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-28T12:19:14-05:00">12/28/26, 12:19 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4560,11 +4518,6 @@
             <div id="svgContainer" class="right-svg-wrap">
                 <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace" tabindex="-1"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
-                <div id="workspaceIntroduction" class="workspace-introduction" hidden>
-                    <button type="button" id="skipWorkspaceIntroduction" aria-label="Start now">
-                        <span id="workspaceIntroductionCountdown" class="workspace-introduction-countdown" role="timer" aria-live="polite" aria-atomic="true">3</span>
-                    </button>
-                </div>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
                 <div id="builderRewritePreview" class="builder-rewrite-preview hidden" aria-live="polite" aria-label="Proposed replacement"></div>
             </div>
@@ -4627,7 +4580,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261228-no-reference-arrows"></script>
+    <script src="exploded-algebra-tool.js?v=20261228-stacked-reference-intro"></script>
 
 </body>
 </html>

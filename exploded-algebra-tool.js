@@ -5317,7 +5317,6 @@ ctx.font = SETTINGS.textFont;
         function applyWorkspaceContentTransform() {
             workspaceSvg.style.transform = `translate3d(${workspacePanX}px, ${workspacePanY}px, 0)`;
             positionNextWorkspaceRewrite();
-            positionWorkspaceIntroduction();
         }
 
         function updateWorkspaceToolbar() {
@@ -5474,52 +5473,27 @@ ctx.font = SETTINGS.textFont;
             );
         }
 
-        const WORKSPACE_INTRODUCTION_HOLD_MS = 3000;
+        const WORKSPACE_INTRODUCTION_HOLD_MS = 1000;
         const WORKSPACE_INTRODUCTION_PAN_MS = 900;
-        const WORKSPACE_ENDPOINT_GAP = 48;
-        const WORKSPACE_INTRODUCTION_GAP = 16;
-
-        function getWorkspaceIntroductionWidth(lists, zoom) {
-            const width = lists.original.width + WORKSPACE_ENDPOINT_GAP + lists.destination.width;
-            return Math.min(Math.max(1, svgContainer.clientWidth - 24), Math.max(240, width * zoom));
-        }
-
-        function positionWorkspaceIntroduction() {
+        function getWorkspaceIntroductionView(name) {
             const lists = workspaceRewriteLists;
-            if (!workspaceIntroduction || !lists?.endpoints) return;
-            const panel = document.getElementById("workspaceIntroduction");
-            const { origin, destination } = lists.endpoints;
-            const bottom = Math.max(origin.y + lists.original.height, destination.y + lists.destination.height);
-            panel.style.left = `${origin.x * workspaceZoom + workspacePanX}px`;
-            panel.style.top = `${bottom * workspaceZoom + workspacePanY + WORKSPACE_INTRODUCTION_GAP}px`;
-            panel.style.width = `${getWorkspaceIntroductionWidth(lists, workspaceZoom)}px`;
-        }
-
-        function getWorkspaceOverviewZoom(lists) {
-            const width = lists.original.width + WORKSPACE_ENDPOINT_GAP + lists.destination.width;
-            const height = Math.max(lists.original.height, lists.destination.height);
-            const panel = document.getElementById("workspaceIntroduction");
-            let zoom = Math.min(1, Math.max(1, svgContainer.clientWidth - 24) / width);
-            for (let pass = 0; pass < 6; pass++) {
-                panel.style.width = `${getWorkspaceIntroductionWidth(lists, zoom)}px`;
-                const reserved = panel.getBoundingClientRect().height + WORKSPACE_INTRODUCTION_GAP + 12;
-                const fitted = Math.min(zoom, Math.max(1, svgContainer.clientHeight - reserved) / height);
-                if (zoom - fitted < 0.0001) return fitted;
-                zoom = fitted;
-            }
-            return zoom;
-        }
-
-        function frameWorkspaceEndpoints() {
-            const lists = workspaceRewriteLists;
-            if (!lists?.endpoints) return;
-            workspaceZoom = getWorkspaceOverviewZoom(lists);
-            applyWorkspaceZoomSizing();
-            const { origin } = lists.endpoints;
+            if (!lists?.endpoints) return null;
+            const point = name === "current" ? { x: lists.bounds.left, y: lists.bounds.top } : lists.endpoints[name];
+            const zoom = name === "current" ? 1 : Math.min(1,
+                Math.max(1, svgContainer.clientWidth - 24) / Math.max(lists.original.width, lists.destination.width),
+                Math.max(1, svgContainer.clientHeight - 24) / Math.max(lists.original.height, lists.destination.height));
             const container = svgContainer.getBoundingClientRect();
             const viewport = getWorkspaceViewportOrigin();
-            setWorkspacePan(viewport.left - container.left - origin.x * workspaceZoom,
-                viewport.top - container.top - origin.y * workspaceZoom);
+            return { zoom, x: viewport.left - container.left - point.x * zoom,
+                y: viewport.top - container.top - point.y * zoom };
+        }
+
+        function frameWorkspaceReference(name) {
+            const view = getWorkspaceIntroductionView(name);
+            if (!view) return;
+            workspaceZoom = view.zoom;
+            applyWorkspaceZoomSizing();
+            setWorkspacePan(view.x, view.y);
         }
 
         function cancelWorkspaceIntroduction() {
@@ -5530,8 +5504,6 @@ ctx.font = SETTINGS.textFont;
             workspaceIntroduction = null;
             document.body.classList.remove("workspace-introduction-active");
             delete workspaceSvg.dataset.introductionPhase;
-            document.getElementById("workspaceIntroduction").hidden = true;
-            document.getElementById("workspaceIntroductionCountdown").hidden = true;
             bottomControlsPanel.inert = false;
             return introduction;
         }
@@ -5548,32 +5520,26 @@ ctx.font = SETTINGS.textFont;
         function startWorkspaceIntroduction(onComplete) {
             cancelWorkspaceIntroduction();
             if (!workspaceRewriteLists?.endpoints) { onComplete?.(); return; }
-            const introduction = { timer: null, frame: null, phase: "hold", onComplete };
+            const introduction = { timer: null, frame: null, phase: "origin", onComplete };
             workspaceIntroduction = introduction;
             document.body.classList.add("workspace-introduction-active");
-            workspaceSvg.dataset.introductionPhase = "hold";
-            document.getElementById("workspaceIntroduction").hidden = false;
-            const countdown = document.getElementById("workspaceIntroductionCountdown");
-            countdown.textContent = "3";
-            countdown.hidden = false;
             bottomControlsPanel.inert = true;
-            frameWorkspaceEndpoints();
-            const deadline = performance.now() + WORKSPACE_INTRODUCTION_HOLD_MS;
-            const countDown = () => {
+            const hold = (name, complete) => {
                 if (workspaceIntroduction !== introduction) return;
-                const remaining = deadline - performance.now();
-                if (remaining > 0) {
-                    countdown.textContent = String(Math.ceil(remaining / 1000));
-                    introduction.timer = setTimeout(countDown, Math.min(1000, remaining));
-                    return;
-                }
-                countdown.hidden = true;
+                introduction.phase = name;
+                workspaceSvg.dataset.introductionPhase = name;
+                frameWorkspaceReference(name);
+                introduction.timer = setTimeout(complete, WORKSPACE_INTRODUCTION_HOLD_MS);
+            };
+            const pan = (name, complete) => {
+                if (workspaceIntroduction !== introduction) return;
                 if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-                    finishWorkspaceIntroduction();
+                    frameWorkspaceReference(name);
+                    complete();
                     return;
                 }
-                introduction.phase = "panning";
-                workspaceSvg.dataset.introductionPhase = "panning";
+                introduction.phase = `pan-to-${name}`;
+                workspaceSvg.dataset.introductionPhase = introduction.phase;
                 const from = { x: workspacePanX, y: workspacePanY, zoom: workspaceZoom };
                 let started;
                 const tick = time => {
@@ -5581,19 +5547,17 @@ ctx.font = SETTINGS.textFont;
                     started ??= time;
                     const elapsed = Math.min(1, (time - started) / WORKSPACE_INTRODUCTION_PAN_MS);
                     const progress = elapsed * elapsed * (3 - 2 * elapsed);
-                    workspaceZoom = from.zoom + (1 - from.zoom) * progress;
+                    const target = getWorkspaceIntroductionView(name);
+                    workspaceZoom = from.zoom + (target.zoom - from.zoom) * progress;
                     applyWorkspaceZoomSizing();
-                    const target = getDefaultWorkspacePan();
                     setWorkspacePan(from.x + (target.x - from.x) * progress, from.y + (target.y - from.y) * progress);
                     if (elapsed < 1) introduction.frame = requestAnimationFrame(tick);
-                    else finishWorkspaceIntroduction();
+                    else { introduction.frame = null; complete(); }
                 };
                 introduction.frame = requestAnimationFrame(tick);
             };
-            introduction.timer = setTimeout(countDown, 1000);
+            hold("origin", () => pan("destination", () => hold("destination", () => pan("current", finishWorkspaceIntroduction))));
         }
-
-        document.getElementById("skipWorkspaceIntroduction").addEventListener("click", finishWorkspaceIntroduction);
 
         function scheduleResponsiveLayoutRecalculation() {
             stopWorkspaceMomentum();
@@ -5616,7 +5580,7 @@ ctx.font = SETTINGS.textFont;
                 }
                 if (rewriteMatchingRun?.practice) fitMatchingPracticeBoard();
                 if (workspaceIntroduction) {
-                    if (workspaceIntroduction.phase === "hold") frameWorkspaceEndpoints();
+                    if (["origin", "destination"].includes(workspaceIntroduction.phase)) frameWorkspaceReference(workspaceIntroduction.phase);
                 } else if (pendingResponsiveWorkspaceView) {
                     restoreWorkspaceView(pendingResponsiveWorkspaceView);
                 } else if (!workspaceViewManuallyPanned) {
@@ -7095,14 +7059,14 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getWorkspaceEndpointPositions(lists) {
-            const { bounds, original } = lists;
+            const { bounds } = lists;
             if (!workspaceEndpointPositions) {
-                const y = bounds.top - getViewportHeight();
-                workspaceEndpointPositions = { origin: { x: bounds.left, y },
-                    destination: { x: bounds.left + original.width + WORKSPACE_ENDPOINT_GAP, y } };
+                const gap = getViewportHeight();
+                workspaceEndpointPositions = { origin: { x: bounds.left, y: bounds.top - 2 * gap },
+                    destination: { x: bounds.left, y: bounds.top - gap } };
             }
             workspaceEndpointPositions.origin.x = bounds.left;
-            workspaceEndpointPositions.destination.x = bounds.left + original.width + WORKSPACE_ENDPOINT_GAP;
+            workspaceEndpointPositions.destination.x = bounds.left;
             return workspaceEndpointPositions;
         }
 

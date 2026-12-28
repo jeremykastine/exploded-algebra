@@ -12,6 +12,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 complete: isMinimalPlaybackComplete(), step: demoStepIndex, next: getCurrentDemoStep(),
                 hidden: hidesNegativeOneAndInverses(), building: buildingStartingExpression, stage: uiState.stage }),
             replay: replayGuidedActionForUndo, launch: launchJsonExercise,
+            skipIntroduction: finishWorkspaceIntroduction,
             select: (path, firstPart = 0, lastPart = firstPart) => selectWorkspaceTarget({ node: nodeAtPath(expressionRoot, path), firstPart, lastPart }),
             build: performBuilderAction, tool: activateTool, snapshot: makeSessionDownload,
             restart: resetCurrentRun, creative: startCreativeSession,
@@ -135,7 +136,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.waitForFunction(() => document.querySelector('.dream-player iframe')?.contentWindow?.storyTest?.state().hidden);
         const mobileFrame = page.frames().find(candidate => candidate.url().includes('file=exercises/story-turning.json'));
         await mobileFrame.waitForFunction(() => window.storyTest?.state().hidden);
-        await mobileFrame.locator('#skipWorkspaceIntroduction').click();
+        await mobileFrame.evaluate(()=>storyTest.skipIntroduction());
         assert(await mobileFrame.locator('#bottomControlsPanel').isVisible());
         await first.locator('.dream-toggle').click();
         await page.locator('#first-dream').scrollIntoViewIfNeeded();

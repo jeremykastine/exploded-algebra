@@ -256,7 +256,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await openReset();
             await playback.locator('#exerciseModeSelect').selectOption(mode);
             await playback.getByRole('button', {name:'Start', exact:true}).click();
-            await playback.getByRole('button', {name:'Start now', exact:true}).click();
+            await playback.evaluate(()=>testSession.skipIntroduction());
             assert.equal(await playback.evaluate(() => testSession.state().mode), mode);
             assert.equal(new URL(playback.url()).searchParams.get('mode'), mode);
             assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);

@@ -40,7 +40,6 @@ const context = vm.createContext({
     workspaceViewManuallyPanned: false,
     workspaceRewriteFlight: null,
     positionNextWorkspaceRewrite() {},
-    positionWorkspaceIntroduction() {},
     cancelWorkspaceRewritePreview() {},
     workspaceIntroduction: null,
     workspacePanX: 0,
