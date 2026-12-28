@@ -3886,7 +3886,6 @@
         }
         #expressionWorkspaceSvg:focus { outline: none; }
         #expressionWorkspaceSvg[data-playback-layout] { overflow: visible; }
-        .workspace-commute-slot,
         .workspace-rewrite-slot {
             fill: #eef5ff;
             stroke: #637d9a;
@@ -3928,14 +3927,15 @@
             text-align: center;
         }
         .workspace-introduction button {
+            display: flex;
             flex: 0 0 auto;
-            min-height: 44px;
-            padding: 8px 12px;
-            border: 1px solid #426b4a;
-            border-radius: 5px;
-            background: #eef8ef;
-            color: #253c29;
+            min-height: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
             font: inherit;
+            line-height: 1;
             cursor: pointer;
         }
         .workspace-introduction button:focus-visible { outline: 3px solid #198038; outline-offset: 3px; }
@@ -4485,7 +4485,7 @@
 
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T20:38:10-05:00">12/27/26, 08:38 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-27T23:49:13-05:00">12/27/26, 11:49 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4568,9 +4568,9 @@
                 <svg id="expressionWorkspaceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exploded Algebra expression workspace" tabindex="-1"></svg>
                 <p id="exerciseLoadStatus" class="exercise-load-status" role="status" hidden></p>
                 <div id="workspaceIntroduction" class="workspace-introduction" hidden>
-                    <span id="workspaceIntroductionMessage" role="status">Origin and destination. You can pan back here any time.</span>
-                    <span id="workspaceIntroductionCountdown" class="workspace-introduction-countdown" role="timer" aria-live="polite" aria-atomic="true">3</span>
-                    <button type="button" id="skipWorkspaceIntroduction">Start now</button>
+                    <button type="button" id="skipWorkspaceIntroduction" aria-label="Start now">
+                        <span id="workspaceIntroductionCountdown" class="workspace-introduction-countdown" role="timer" aria-live="polite" aria-atomic="true">3</span>
+                    </button>
                 </div>
                 <div id="floatingToolMenu" class="floating-tool-menu hidden"></div>
                 <div id="builderRewritePreview" class="builder-rewrite-preview hidden" aria-live="polite" aria-label="Proposed replacement"></div>
@@ -4634,7 +4634,7 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="exploded-algebra-tool.js?v=20261227-reference-screen-gap"></script>
+    <script src="exploded-algebra-tool.js?v=20261227-color-commute"></script>
 
 </body>
 </html>

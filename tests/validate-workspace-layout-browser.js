@@ -70,14 +70,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             return boxes;
         };
         const assertIntroductionBelowCards = async boxes => {
-            const message=await page.locator('#workspaceIntroductionMessage').boundingBox();
             const countdown=await page.locator('#workspaceIntroductionCountdown').boundingBox();
             const skip=await page.locator('#skipWorkspaceIntroduction').boundingBox();
-            close(message.y,Math.max(...boxes.map(box=>box.bottom))+16,'The panning message sits directly below both cards');
-            assert(countdown.y>=message.y+message.height+7,'The countdown is below the panning message');
+            assert.equal(await page.locator('#workspaceIntroductionMessage').count(),0,'The introductory message is removed');
+            assert.match((await page.locator('#workspaceIntroduction').textContent()).trim(),/^[321]$/,'Only the countdown is visible below the reference cards');
+            close(countdown.y,Math.max(...boxes.map(box=>box.bottom))+16,'The countdown sits directly below both cards');
             assert(countdown.height>=63,'The countdown is large');
-            assert(skip.y>=countdown.y+countdown.height,'Start now follows the countdown');
-            assert(skip.y+skip.height<=page.viewportSize().height+1,'Cards, message and countdown fit the opening view');
+            assert(skip.y+skip.height<=page.viewportSize().height+1,'Cards and countdown fit the opening view');
         };
         const assertNext = async snapshot => {
             const step=snapshot.cards[(snapshot.index ?? 0)];

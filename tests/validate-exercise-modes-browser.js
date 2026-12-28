@@ -25,6 +25,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
             getOrder: () => getCurrentLevel()?.playbackData?.r,
+            commuteView: () => {
+                const model=uiState.commuteAnimation, node=selection.node;
+                if(!model && !node?.args) return null;
+                return { width:model?.sprite.animationWidth ?? node.layout.width,
+                    height:model?.sprite.animationHeight ?? node.layout.height,
+                    progress:model?.progress, order:model && [...model.to.positions.keys()],
+                    parts:(model?.items ?? node.args).map(item=>({x:item.left(),y:item.top(),width:item.layout.width,height:item.layout.height})) };
+            },
             steps: () => getCurrentDemoSteps(),
             box: () => {
                 const box = workspaceRewriteLists?.bounds ?? getWorkspaceContentBounds();
@@ -449,10 +457,15 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await select([0]); await select([2]);
         await page.evaluate(() => testSession.activateTool('commuteTerms'));
         await settle();
-        for (const i of [2,0,1]) { await page.evaluate(i => testSession.commute(i), i); await settle(); }
+        for (const i of [2,0]) { await page.evaluate(i => testSession.commute(i), i); await settle(); }
         fixture = await page.evaluate(() => testSession.snapshot());
-        assert.equal(fixture.solution.filter(step => step.type === 'commuteChoice').length, 3);
+        assert.equal(fixture.solution.filter(step => step.type === 'commuteChoice').length, 2,'The final term is placed automatically');
         await launch('tour-mode-a'); await follow();
+        const fullChoiceRecording=structuredClone(fixture);
+        fullChoiceRecording.solution.push({type:'commuteChoice',relativeIndex:1,expression:'(2)'});
+        await page.evaluate(data=>{testSession.launch(data,'tour-mode-b');testSession.skipIntroduction();},fullChoiceRecording);
+        await followTourUI();
+        assert((await state()).complete,'A recorded final choice is skipped when the last term is placed automatically');
         // Property tools remain available when only given pencil rewrites are allowed.
         fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(x*0)', destination: '(0)',
             building: [], solution: [{ type: 'select', expression: '((x)*(0))', path: [], firstPart: 0, lastPart: 1,
@@ -557,6 +570,55 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.deepEqual(await page.evaluate(()=>testSession.selected()),{path:[0,0],firstPart:0,lastPart:2},'The next tool receives the expected scope');
             await followTourUI();
         }
+        // Multi-part commute keeps its footprint and surrounding parts fixed.
+        for(const [operator,tool,first,last] of [['+','commuteTerms',1,3],['*','commuteFactors',1,3],
+            ['+','commuteTerms',0,3],['*','commuteFactors',0,3]]) {
+            const values=[8,2,34,5,9], origin='('+values.map(value=>'('+value+')').join(operator)+')';
+            fixture={format:'exploded-algebra-recording',formatVersion:1,origin,destination:origin,building:[],solution:[],rewrites:[]};
+            await launch('cheat-a-little-mode');await select([],first,last);
+            const before=await page.evaluate(()=>testSession.commuteView());
+            await page.evaluate(tool=>testSession.activateTool(tool),tool);await settle();
+            const ready=await page.evaluate(()=>testSession.commuteView());
+            assert.deepEqual(ready.parts,before.parts,'Entering commute does not move pieces or insert space');
+            assert.equal(ready.width,before.width);assert.equal(ready.height,before.height);
+            assert.equal(await page.locator('.workspace-commute-slot').count(),0);
+            const highlights=()=>page.locator('[data-commute-highlight]');
+            const colors=await highlights().evaluateAll(elements=>elements.map(element=>element.getAttribute('fill')));
+            assert.equal(colors.length,last-first+1);assert.equal(new Set(colors).size,colors.length,'Every selectable piece has a distinct color');
+            const outside=ready.parts.map((part,index)=>({part,index})).filter(({index})=>index<first||index>last);
+            const choices=first===1?[3,1]:[3,1,0];
+            for(let step=0;step<choices.length;step++) {
+                const chosen=choices[step], isLast=step===choices.length-1;
+                if(step===0) await page.emulateMedia({reducedMotion:'no-preference'});
+                const target=await page.locator('[data-commute-part="'+chosen+'"]').boundingBox();
+                await page.mouse.click(target.x+target.width/2,target.y+target.height/2);
+                assert.equal(await page.locator('[data-commute-highlight="'+chosen+'"]').count(),0,'The chosen piece loses its color immediately');
+                if(step===0) {
+                    await page.waitForFunction(()=>{const view=testSession.commuteView();return view?.progress>0&&view.progress<1;});
+                    const moving=await page.evaluate(()=>testSession.commuteView()), axis=operator==='+'?'y':'x';
+                    assert(moving.parts[chosen][axis]<ready.parts[chosen][axis] && moving.parts[chosen][axis]>ready.parts[first][axis],
+                        'The selected piece slides toward the front');
+                    assert.equal(moving.width,ready.width);assert.equal(moving.height,ready.height);
+                }
+                await settle();
+                if(!isLast) {
+                    const after=await page.evaluate(()=>testSession.commuteView()), axis=operator==='+'?'y':'x';
+                    assert.equal(await highlights().count(),last-first-step,'Only unchosen pieces retain their colors');
+                    assert.equal(after.parts[choices[0]][axis],ready.parts[first][axis],'The first choice reaches the leading selected position');
+                    for(const {part,index} of outside) assert.deepEqual(after.parts[index],part,'Parts outside the selection stay fixed');
+                }
+                await page.emulateMedia({reducedMotion:'reduce'});
+            }
+            assert.equal((await state()).stage,'idle','The final remaining piece is placed automatically');
+            assert.equal(await highlights().count(),0);
+            const selected=values.slice(first,last+1), ordered=[...choices.map(index=>values[index]),...selected.filter((value,index)=>!choices.includes(first+index))];
+            const expected=[...values.slice(0,first),...ordered,...values.slice(last+1)];
+            assert.equal((await state()).text,'('+expected.map(value=>'('+value+')').join(operator)+')');
+            const recording=await page.evaluate(()=>testSession.snapshot());
+            assert.equal(recording.solution.filter(step=>step.type==='commuteChoice').length,last-first,'The automatic final piece adds no user choice');
+            await page.evaluate(()=>testSession.undo());assert.equal((await state()).text,origin,'Undo restores the original expression');
+        }
+        console.log('Colored multi-part commute, no spacer, smooth movement, selected-range scope, automatic last piece and Undo passed.');
         // Record real tool interactions, then drive their highlighted controls in every tour.
         const operations=[
             ['(x+y)','commuteTerms'],
@@ -587,6 +649,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             if(order)for(const index of order){await page.evaluate(i=>testSession.commute(i),index);await settle();}
             fixture=await page.evaluate(()=>testSession.snapshot());
             assert.notEqual(fixture.origin,fixture.destination,`${tool} produced a complete transformation`);
+            if(['commuteTerms','commuteFactors'].includes(tool)&&last===1) {
+                assert.equal(fixture.solution.filter(step=>step.type==='commuteChoice').length,0,'Binary commute keeps its automatic swap');
+            }
             for(const mode of ['tour-mode-a','tour-mode-b']) {
                 await launch(mode);
                 if(tool==='commuteFactors') {

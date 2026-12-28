@@ -162,14 +162,23 @@ When a JSON exercise starts, its origin and destination sit side by side in a
 fixed reference area one load-time screen height above the top of the current
 card at 100% zoom. This vertical distance is captured on load and is preserved
 through resizing, rotation, rewrites and Undo. The opening view fits both
-references at the upper-left corner, with the panning message directly below
-the cards and a large 3, 2, 1 countdown below the message. After three seconds
-it pans and zooms to the current expression. Start now skips the introduction.
+references at the upper-left corner, with only a large 3, 2, 1 countdown below
+the cards. After three seconds it pans and zooms to the current expression.
+Pressing the countdown skips the introduction.
 Reduced-motion users see a direct
 view change after the hold. The origin's left edge stays aligned with the current
 card's left edge. Rewrites and Undo preserve the reference area's vertical position;
 pan upward to revisit them. A continuous two-way arrow connects the current
 expression to both references. Free Play starts directly in the expression builder.
+
+Commute colors each selected term or factor differently without inserting an
+empty spacer or moving anything before the first choice. Press the pieces in
+the order you want them to appear. Each choice slides into the next leading
+position and loses its color; unchosen pieces slide down or right as needed
+and keep their colors until chosen. The final remaining piece falls into place
+automatically without another press. This applies to three or more pieces,
+including partial selections within larger sums and products. Binary commute
+keeps its automatic two-piece swap.
 
 The workspace background is light green. Only the pre card for the next
 supplied rewrite is displayed, directly above the Manual Rewrite pencil.

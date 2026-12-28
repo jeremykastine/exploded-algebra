@@ -6294,18 +6294,18 @@ ctx.font = SETTINGS.textFont;
             return model;
         }
 
-        function getCommutePose(model, chosen, openSlot) {
+        function getCommutePose(model, chosen) {
             const before = model.indices.slice(0, model.first);
             const remaining = model.indices.slice(model.first, model.last + 1).filter(index => !chosen.includes(index));
             const after = model.indices.slice(model.last + 1);
-            const order = [...before, ...chosen, ...(openSlot ? [-1] : []), ...remaining, ...after];
-            const children = order.map(index => index === -1 ? model.slot : model.items[index]);
+            const order = [...before, ...chosen, ...remaining, ...after];
+            const children = order.map(index => model.items[index]);
             const root = new ExprNode(model.type, children);
             layoutExpressionWithSettings(root, ctx, SETTINGS, 0, 0);
             const positions = new Map(order.map((index, i) => [index, { x: children[i].left(), y: children[i].top() }]));
             const lines = model.vertical ? root.layout.hLines : root.layout.vLines;
             return {
-                positions, bars: lines.slice(1, -1), slotBar: openSlot ? order.indexOf(-1) : null,
+                positions, bars: lines.slice(1, -1),
                 width: root.layout.width, height: root.layout.height
             };
         }
@@ -6314,53 +6314,35 @@ ctx.font = SETTINGS.textFont;
             const { from, to, progress: t, sprite, vertical } = model;
             const { x, y, width, height } = sprite.layout;
             const interpolate = (start, end) => start + (end - start) * t;
-            const barCount = Math.max(from.bars.length, to.bars.length);
-            const entering = from.bars.length < to.bars.length;
-            const leaving = from.bars.length > to.bars.length;
-            const slotBar = entering ? to.slotBar : leaving ? from.slotBar : null;
-            const slot = from.positions.get(-1) || to.positions.get(-1);
-            const barPosition = (pose, index) => {
-                if (pose.bars.length === barCount) return pose.bars[index];
-                if (index === slotBar) return vertical ? slot.y : slot.x;
-                return pose.bars[index < slotBar ? index : index - 1];
-            };
-            const bars = Array.from({ length: barCount }, (_, index) =>
-                interpolate(barPosition(from, index), barPosition(to, index)));
+            const bars = from.bars.map((bar, index) => interpolate(bar, to.bars[index]));
             const beam = model.beam;
             beam.layout = { ...sprite.layout, hLines: vertical ? [0, ...bars, height] : [0, height],
                 vLines: vertical ? [0, width] : [0, ...bars, width] };
-            drawNodeToContext(beam, drawingContext, settings, (_, index) => index - 1 === slotBar);
-            if (slotBar !== null) {
-                drawingContext.save();
-                drawingContext.globalAlpha = entering ? t : 1 - t;
-                drawNodeToContext(beam, drawingContext, settings, (_, index) => index - 1 !== slotBar);
-                drawingContext.restore();
-            }
+            drawNodeToContext(beam, drawingContext, settings);
 
-            if (slot) {
-                const start = from.positions.get(-1) || slot;
-                const end = to.positions.get(-1) || slot;
-                const marker = document.createElementNS(SVG_NS, "rect");
-                const opacity = entering ? t : leaving ? 1 - t : 1;
-                for (const [name, value] of Object.entries({
-                    x: x + interpolate(start.x, end.x), y: y + interpolate(start.y, end.y),
-                    width: model.slot.animationWidth, height: model.slot.animationHeight,
-                    rx: 5, opacity, class: "workspace-commute-slot", "aria-hidden": "true"
-                })) marker.setAttribute(name, value);
-                drawingContext.appendSvgElement(marker);
-            }
-
+            const chosen = new Set(uiState.commuteOrder);
             model.items.forEach((item, index) => {
                 const start = from.positions.get(index);
                 const end = to.positions.get(index);
-                // A small sideways arc keeps the two items legible while they cross.
                 const arc = model.phase === "swap" && index >= model.first && index <= model.last
-                    ? (index === model.first ? -1 : 1) * 18 * Math.sin(Math.PI * t) : 0;
+                    ? (index === model.first ? -1 : 1) * 18 * Math.sin(Math.PI * t)
+                    : index === model.movingIndex ? -18 * Math.sin(Math.PI * t) : 0;
                 placeNodeWithSettings(item, x + interpolate(start.x, end.x) + (vertical ? arc : 0),
                     y + interpolate(start.y, end.y) + (vertical ? 0 : arc), settings);
                 const group = document.createElementNS(SVG_NS, "g");
                 group.dataset.commutePart = index;
                 drawNodeRecursiveToContext(item, createSvgContext(group), settings);
+                if (model.last - model.first > 1 && index >= model.first && index <= model.last && !chosen.has(index)) {
+                    const highlight = document.createElementNS(SVG_NS, "rect");
+                    for (const [name, value] of Object.entries({
+                        x: vertical ? x : item.left(), y: vertical ? item.top() : y,
+                        width: vertical ? width : item.layout.width,
+                        height: vertical ? item.layout.height : height,
+                        fill: model.colors[index - model.first], opacity: settings.overlayAlpha,
+                        rx: 4, "data-commute-highlight": index, "pointer-events": "none", "aria-hidden": "true"
+                    })) highlight.setAttribute(name, value);
+                    group.appendChild(highlight);
+                }
                 drawingContext.appendSvgElement(group);
             });
         }
@@ -6371,15 +6353,12 @@ ctx.font = SETTINGS.textFont;
             const first = selection.firstPart;
             const last = selection.lastPart;
             const type = selected.type;
-            const slot = new ExprNode("animation");
-            slot.drawDistributionFrame = () => {};
-            slot.animationWidth = selected.args[first].layout.width;
-            slot.animationHeight = selected.args[first].layout.height;
             const sprite = new ExprNode("animation");
-            const model = { items, first, last, slot, sprite, type, vertical: type === "sum",
+            const model = { items, first, last, sprite, type, vertical: type === "sum",
+                colors: uiState.previewColors || getDistinctRandomColors(last - first + 1),
                 indices: items.map((_, index) => index), beam: new ExprNode(type, items),
                 frameId: null, phase: null, progress: 1 };
-            model.from = model.to = getCommutePose(model, [], false);
+            model.from = model.to = getCommutePose(model, []);
             sprite.animationWidth = model.to.width;
             sprite.animationHeight = model.to.height;
             sprite.drawDistributionFrame = (drawingContext, settings) => drawCommuteFrame(model, drawingContext, settings);
@@ -6388,14 +6367,14 @@ ctx.font = SETTINGS.textFont;
             return model;
         }
 
-        function animateCommute(model, order, openSlot, phase, duration, complete) {
+        function animateCommute(model, order, phase, duration, complete) {
             model.from = model.to;
-            model.to = getCommutePose(model, order, openSlot);
+            model.to = getCommutePose(model, order);
             model.phase = phase;
             workspaceSvg.dataset.commutePhase = phase;
             const finish = () => {
                 model.frameId = null;
-                if (openSlot) workspaceSvg.dataset.commutePhase = "choose";
+                workspaceSvg.dataset.commutePhase = "choose";
                 complete();
             };
             const update = progress => {
@@ -6408,6 +6387,8 @@ ctx.font = SETTINGS.textFont;
                 finish();
                 return;
             }
+            update(0);
+            drawExpression();
             let start;
             const tick = timestamp => {
                 if (uiState.commuteAnimation !== model) return;
@@ -6434,10 +6415,11 @@ ctx.font = SETTINGS.textFont;
             const model = makeCommuteAnimation();
             uiState.commuteAnimation = model;
             if (model.last - model.first === 1) {
-                animateCommute(model, [model.last, model.first], false, "swap", 420,
+                animateCommute(model, [model.last, model.first], "swap", 420,
                     () => applyCommuteRotationWithPostview("firstToLast", true));
             } else {
-                animateCommute(model, [], true, "open-slot", 360, renderCommuteChoices);
+                workspaceSvg.dataset.commutePhase = "choose";
+                renderCommuteChoices();
             }
         }
 
@@ -7817,11 +7799,7 @@ ctx.font = SETTINGS.textFont;
                 const chosen = new Set(Array.isArray(uiState.commuteOrder) ? uiState.commuteOrder : []);
                 for (let j = selection.firstPart; j <= selection.lastPart; j++) {
                     const baseColor = colors[j - selection.firstPart] || SETTINGS.selectionBlue;
-                    const displayColor = chosen.has(j) ? darkenPreviewColor(baseColor) : baseColor;
-                    fillSingleCommutePartRegion(selection.node, j, displayColor);
-                    if (chosen.has(j)) {
-                        strokeSingleCommutePartRegion(selection.node, j, displayColor);
-                    }
+                    if (!chosen.has(j)) fillSingleCommutePartRegion(selection.node, j, baseColor);
                 }
                 return;
             }
@@ -12336,25 +12314,27 @@ ctx.font = SETTINGS.textFont;
             recordCommuteChoiceForSolution(clickedIndex, getExpressionTextForTrace());
             uiState.commuteOrder.push(clickedIndex);
             const selectedLength = getSelectedSliceLength();
+            const remaining = Array.from({ length: selectedLength }, (_, index) => selection.firstPart + index)
+                .filter(index => !uiState.commuteOrder.includes(index));
+            const automaticLast = remaining.length === 1 ? remaining[0] : null;
+            if (automaticLast !== null) uiState.commuteOrder.push(automaticLast);
+            if (shouldAdvanceDemo) {
+                advanceDemoStep();
+                if (automaticLast !== null && getDemoCommuteChoiceAbsoluteIndex() === automaticLast) advanceDemoStep();
+            }
             if (animation) {
-                if (shouldAdvanceDemo) advanceDemoStep();
                 const lastChoice = uiState.commuteOrder.length === selectedLength;
-                animateCommute(animation, uiState.commuteOrder, !lastChoice, "place-part", 320,
+                animation.movingIndex = clickedIndex;
+                animateCommute(animation, uiState.commuteOrder, "place-part", 320,
                     lastChoice ? () => applyCommutePermutationWithPostview(true) : renderCommuteChoices);
                 return true;
             }
             if (uiState.commuteOrder.length >= selectedLength) {
                 drawExpression();
-                const applied = applyCommutePermutationWithPostview();
-                if (applied && shouldAdvanceDemo) {
-                    advanceDemoStep();
-                }
-                return applied;
+                return applyCommutePermutationWithPostview();
             }
 
-            if (shouldAdvanceDemo) {
-                advanceDemoStep();
-            } else {
+            if (!shouldAdvanceDemo) {
                 refreshStatus();
                 renderToolArea();
                 drawExpression();
