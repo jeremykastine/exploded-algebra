@@ -54,15 +54,19 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             const screen=point.matrixTransform(svg.getScreenCTM());return {x:screen.x,y:screen.y};
         });
         const close = (a,b,message) => assert(Math.abs(a-b)<1, `${message}: ${a} vs ${b}`);
-        const assertReferencesVisible = async () => {
+        const assertReferencesVisible = async (atTopLeft = false) => {
             const boxes=await page.locator('[data-workspace-exploded]').evaluateAll(elements => elements.map(element => {
                 const box=element.getBoundingClientRect();return {left:box.left,right:box.right,top:box.top,bottom:box.bottom};
             }));
             assert.equal(boxes.length,2);
             close(boxes[0].top,boxes[1].top,'Reference cards share a top edge');
             assert(boxes[1].left>boxes[0].right,'References are side by side');
+            if(atTopLeft) {
+                close(boxes[0].left,0,'The opening reference area starts at the left edge');
+                close(boxes[0].top,0,'The opening reference area starts at the top edge');
+            }
             const viewport=page.viewportSize();
-            for(const box of boxes) assert(box.left>=0 && box.right<=viewport.width+1 && box.top>=0 && box.bottom<viewport.height,'The overview fits both references');
+            for(const box of boxes) assert(box.left>=-1 && box.right<=viewport.width+1 && box.top>=-1 && box.bottom<viewport.height,'The overview fits both references');
         };
         const assertNext = async snapshot => {
             const step=snapshot.cards[(snapshot.index ?? 0)];
@@ -86,10 +90,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const started=Date.now();
         await page.goto(`${base}/exploded-algebra.html?file=exercises/story-quiet-numbers.json`);
         await page.waitForFunction(() => window.layoutTest?.state().introduction === 'hold');
-        await assertReferencesVisible();
+        await assertReferencesVisible(true);
+        assert.equal(await page.locator('#workspaceIntroductionCountdown').textContent(),'3');
         const fixed=await referenceTransforms(), initial=await layout();
         assert((await currentBox()).y>850,'The current expression begins below the overview');
         assert.equal(await page.locator('#bottomControlsPanel').isVisible(),false);
+        assert.equal(await page.locator('.workspace-rewrite-card').isVisible(),false,'Only the reference cards are shown during the countdown');
         assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(232, 245, 233)');
         const heldView=await state();
         await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(850,600,{steps:5});await page.mouse.up();
@@ -98,15 +104,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await state()).zoom,heldView.zoom);
         await page.setViewportSize({width:390,height:844});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        await assertReferencesVisible();
+        await assertReferencesVisible(true);
         assert.deepEqual(await referenceTransforms(),fixed,'Resizing reframes the view without moving reference cards');
+        await page.waitForFunction(()=>document.getElementById('workspaceIntroductionCountdown').textContent==='2');
+        assert.equal((await state()).introduction,'hold');
+        await page.waitForFunction(()=>document.getElementById('workspaceIntroductionCountdown').textContent==='1');
+        assert.equal((await state()).introduction,'hold');
         await page.waitForFunction(() => layoutTest.state().introduction === 'panning');
+        assert.equal(await page.locator('#workspaceIntroductionCountdown').isVisible(),false,'The countdown disappears before scrolling');
         assert(Date.now()-started>=2900,'References are held for about three seconds');
         await page.waitForFunction(() => !layoutTest.state().introduction);
         const home=await currentBox();close(home.x,0,'The current expression starts at the left');close(home.y,0,'The current expression starts at the top');
         assert.equal(await page.locator('#bottomControlsPanel').isVisible(),true);
         assert.deepEqual(await referenceTransforms(),fixed,'Panning leaves reference coordinates fixed');
-        console.log('Three-second overview, smooth arrival, portrait fit and fixed reference positions passed.');
+        console.log('Upper-left reference cards, 3/2/1 countdown, smooth arrival, portrait fit and fixed reference positions passed.');
 
         await page.setViewportSize({width:1100,height:850});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -143,6 +154,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal((await layout()).cards.length,0,'Endpoint-only JSON still has an overview');
         await page.getByRole('button',{name:'Start now',exact:true}).click();
         assert.equal((await state()).introduction,null);
+        assert.equal(await page.locator('#workspaceIntroductionCountdown').isVisible(),false,'Start now cancels the countdown');
         assert.equal(await page.locator('#workspaceReferenceArrows > path').count(),3,'A continuous trunk branches to both references');
         const matchFixture=JSON.parse(fs.readFileSync(path.join(root,'exercises/story-quiet-numbers.json'),'utf8'));
         await page.evaluate(data=>layoutTest.launch(data,'have-some-rewrites-mode'),matchFixture);
@@ -175,6 +187,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         console.log('Pre-card anchoring through pan, zoom, toolbar resizing and phone/tablet rotation passed.');
         await page.evaluate(()=>layoutTest.creative());
         assert.equal((await state()).introduction,null);
+        assert.equal(await page.locator('#workspaceIntroductionCountdown').isVisible(),false,'Leaving an exercise clears the countdown');
         assert.equal((await state()).building,true,'Free Play goes directly to its builder');
         await page.emulateMedia({reducedMotion:'reduce'});
         await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);

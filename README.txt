@@ -160,7 +160,8 @@ WORKSPACE AND EXPRESSION ENTRY
 
 When a JSON exercise starts, its origin and destination sit side by side in a
 fixed reference area well above the working expression. The opening view fits
-both references, holds for three seconds, then pans and zooms to the current
+both references at the upper-left corner, shows a 3, 2, 1 countdown over three
+seconds, then pans and zooms to the current
 expression. Start now skips the introduction. Reduced-motion users see a direct
 view change after the hold. The origin's left edge stays aligned with the current
 card's left edge. Rewrites and Undo preserve the reference area's vertical position;
@@ -169,8 +170,9 @@ expression to both references. Free Play starts directly in the expression build
 
 The workspace background is light green. Only the pre card for the next
 supplied rewrite is displayed, directly above the Manual Rewrite pencil.
-Press and hold the pencil to replace that preview with the post card in the
-same position. Releasing restores the pre card without applying a rewrite.
+Pressing the pencil immediately replaces that preview with the post card in
+the same position, with no display delay. Releasing restores the pre card;
+releasing a held press does not apply a rewrite.
 A quick tap still applies an available rewrite to the selected expression.
 The hold preview also works before selecting an expression, with a mouse,
 touch, or a held Space/Enter key. Completed cards disappear from the display.

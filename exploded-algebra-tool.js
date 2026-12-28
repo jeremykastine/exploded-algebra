@@ -5489,11 +5489,11 @@ ctx.font = SETTINGS.textFont;
             if (!lists?.endpoints) return;
             workspaceZoom = getWorkspaceOverviewZoom(lists);
             applyWorkspaceZoomSizing();
-            const { origin, destination } = lists.endpoints;
-            const width = destination.x + lists.destination.width - origin.x;
-            const height = Math.max(lists.original.height, lists.destination.height);
-            setWorkspacePan((svgContainer.clientWidth - width * workspaceZoom) / 2 - origin.x * workspaceZoom,
-                24 + (Math.max(1, svgContainer.clientHeight - 104) - height * workspaceZoom) / 2 - origin.y * workspaceZoom);
+            const { origin } = lists.endpoints;
+            const container = svgContainer.getBoundingClientRect();
+            const viewport = getWorkspaceViewportOrigin();
+            setWorkspacePan(viewport.left - container.left - origin.x * workspaceZoom,
+                viewport.top - container.top - origin.y * workspaceZoom);
         }
 
         function cancelWorkspaceIntroduction() {
@@ -5505,6 +5505,7 @@ ctx.font = SETTINGS.textFont;
             document.body.classList.remove("workspace-introduction-active");
             delete workspaceSvg.dataset.introductionPhase;
             document.getElementById("workspaceIntroduction").hidden = true;
+            document.getElementById("workspaceIntroductionCountdown").hidden = true;
             bottomControlsPanel.inert = false;
             return introduction;
         }
@@ -5526,10 +5527,21 @@ ctx.font = SETTINGS.textFont;
             document.body.classList.add("workspace-introduction-active");
             workspaceSvg.dataset.introductionPhase = "hold";
             document.getElementById("workspaceIntroduction").hidden = false;
+            const countdown = document.getElementById("workspaceIntroductionCountdown");
+            countdown.textContent = "3";
+            countdown.hidden = false;
             bottomControlsPanel.inert = true;
             frameWorkspaceEndpoints();
-            introduction.timer = setTimeout(() => {
+            const deadline = performance.now() + WORKSPACE_INTRODUCTION_HOLD_MS;
+            const countDown = () => {
                 if (workspaceIntroduction !== introduction) return;
+                const remaining = deadline - performance.now();
+                if (remaining > 0) {
+                    countdown.textContent = String(Math.ceil(remaining / 1000));
+                    introduction.timer = setTimeout(countDown, Math.min(1000, remaining));
+                    return;
+                }
+                countdown.hidden = true;
                 if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
                     finishWorkspaceIntroduction();
                     return;
@@ -5551,7 +5563,8 @@ ctx.font = SETTINGS.textFont;
                     else finishWorkspaceIntroduction();
                 };
                 introduction.frame = requestAnimationFrame(tick);
-            }, WORKSPACE_INTRODUCTION_HOLD_MS);
+            };
+            introduction.timer = setTimeout(countDown, 1000);
         }
 
         document.getElementById("skipWorkspaceIntroduction").addEventListener("click", finishWorkspaceIntroduction);
@@ -7063,7 +7076,7 @@ ctx.font = SETTINGS.textFont;
             card.element.setAttribute("aria-label", `Rewrite ${numericalRewriteIndex + 1}, ${preview ? "post" : "pre"}: ${preview ? card.to : card.from}`);
             const pencil = mainActionPanel.querySelector("[data-contextual-manual-rewrite]");
             const button = pencil?.getBoundingClientRect();
-            const visible = button && button.width > 0 && button.height > 0;
+            const visible = !workspaceIntroduction && button && button.width > 0 && button.height > 0;
             lists.remaining.style.display = visible ? "" : "none";
             if (!visible) return;
             const container = svgContainer.getBoundingClientRect();
@@ -12853,27 +12866,24 @@ ctx.font = SETTINGS.textFont;
             }
             let press = null;
             let suppressClick = false;
-            const finish = () => {
+            const finish = (cancelled = false) => {
                 if (!press) return false;
-                const previewed = press.active;
-                clearTimeout(press.timer);
+                // Preview starts immediately; a held press consumes the release
+                // click while an ordinary tap keeps its existing action.
+                const consumed = cancelled || performance.now() - press.startedAt >= 350;
                 if (workspaceRewritePreview === press) workspaceRewritePreview = null;
-                suppressClick ||= previewed;
+                suppressClick ||= consumed;
                 press = null;
                 positionNextWorkspaceRewrite();
-                return previewed;
+                return consumed;
             };
             const begin = input => {
                 if (press || workspaceRewriteFlight || uiState.stage !== "idle" || !workspaceRewriteLists?.cards[numericalRewriteIndex]) return false;
                 cancelWorkspaceRewritePreview();
                 suppressClick = false;
-                press = { ...input, index: numericalRewriteIndex, active: false, cancel: finish };
+                press = { ...input, index: numericalRewriteIndex, active: true, startedAt: performance.now(), cancel: () => finish(true) };
                 workspaceRewritePreview = press;
-                press.timer = setTimeout(() => {
-                    if (!press || !button.isConnected) return;
-                    press.active = true;
-                    positionNextWorkspaceRewrite();
-                }, 350);
+                positionNextWorkspaceRewrite();
                 return true;
             };
             button.addEventListener("pointerdown", event => {
@@ -12882,7 +12892,7 @@ ctx.font = SETTINGS.textFont;
             });
             for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
                 button.addEventListener(type, event => {
-                    if (press?.pointerId === event.pointerId) finish();
+                    if (press?.pointerId === event.pointerId) finish(type !== "pointerup");
                 });
             }
             button.addEventListener("contextmenu", event => {
@@ -12897,7 +12907,7 @@ ctx.font = SETTINGS.textFont;
                 event.preventDefault();
                 if (!finish()) button.click();
             });
-            button.addEventListener("blur", finish);
+            button.addEventListener("blur", () => finish(true));
             button.addEventListener("click", event => {
                 if (suppressClick || press) {
                     suppressClick = false;

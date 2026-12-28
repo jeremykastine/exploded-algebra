@@ -326,7 +326,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await pre().count(),1);assert.equal(await post().count(),0);
         assert.equal(await pencil().isEnabled(),true,'Preview is available before selection');
         await pencil().hover();await page.mouse.down();
-        await post().waitFor({state:'attached'});
+        assert.equal(await post().count(),1,'The post card appears on pointer-down without a delay');
         assert.equal(await pre().count(),0,'Post replaces pre while held');
         const duringPreview=await previewBox();
         closeTo(duringPreview.x+duringPreview.width/2,beforePreview.x+beforePreview.width/2,'Pre and post share the pencil center');
@@ -337,18 +337,20 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Touch cancellation also restores the pre card and never applies it.
         const touch=await page.context().newCDPSession(page), touchButton=await pencil().boundingBox();
         await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchButton.x+touchButton.width/2,y:touchButton.y+touchButton.height/2}]});
-        await post().waitFor({state:'attached'});
+        assert.equal(await post().count(),1,'Touch press previews immediately');
         await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
         assert.equal(await pre().count(),1);assert.equal((await state()).index,0);
         await touch.detach();
         // Previewing a matching selection must suppress the release click.
         await select([0],0,1);
-        await pencil().hover();await page.mouse.down();await post().waitFor({state:'attached'});
+        await pencil().hover();await page.mouse.down();assert.equal(await post().count(),1);
+        await page.waitForTimeout(400);
         await page.mouse.move(1050,100);await page.mouse.up();
         assert.equal((await state()).index,0);assert.equal((await state()).text,fixture.origin.replace(/1\+2/,'(1)+(2)').replace(/3\+4/,'(3)+(4)'));
         assert.equal(await pre().count(),1);
         for(const key of ['Space','Enter']) {
-            await pencil().focus();await page.keyboard.down(key);await post().waitFor({state:'attached'});
+            await pencil().focus();await page.keyboard.down(key);assert.equal(await post().count(),1,'Key-down previews immediately');
+            await page.waitForTimeout(400);
             await page.keyboard.up(key);
             assert.equal((await state()).index,0,'A held key previews without rewriting');
             assert.equal(await pre().count(),1);
@@ -359,7 +361,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await pencil().click();await settle();assert.equal((await state()).index,1,'A short tap still applies the matching rewrite');
         await page.evaluate(()=>testSession.undo());
         assert.equal((await state()).index,0);assert.equal(await pre().count(),1);
-        console.log('Pre-only display, in-place mouse/touch/keyboard hold previews, cancellation, quick tap and Undo passed.');
+        console.log('Immediate mouse/touch/keyboard previews, release/cancellation, quick tap and Undo passed.');
         await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
