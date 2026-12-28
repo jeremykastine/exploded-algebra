@@ -308,12 +308,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#exerciseModeSelect').selectOption('tour-mode-b');
         await page.getByRole('button', { name: 'Start', exact: true }).click();
         await follow();
-        await page.goto(base + '?mode=ask');
-        await page.waitForFunction(() => window.testSession?.state().building);
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.getByRole('menuitem', { name: 'Open JSON Exercise…', exact: true }).click();
-        await page.locator('#levelFileInput').setInputFiles({ name: 'recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)) });
-        await page.locator('#openExerciseSubmit').click();
+        await page.goto(new URL('index.html', base).href);
+        // A blocked popup still opens the selected recording in this tab.
+        await page.evaluate(() => { window.open = () => null; });
+        const fileChooser = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'Open JSON Exercise…', exact: true }).click();
+        await (await fileChooser).setFiles({ name: 'recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)) });
         await page.locator('#exerciseModeDialog').waitFor({ state: 'visible' });
         await page.locator('#exerciseModeSelect').selectOption('figure-it-out-yourself-mode');
         await page.getByRole('button', { name: 'Start', exact: true }).click();

@@ -35,52 +35,19 @@
       text-underline-offset: 3px;
     }
 
-    .upload-row { display: grid; gap: 8px; margin-top: 28px; }
-    label { font-weight: bold; }
-    input { font: inherit; }
-    #customLevelFileStatus { min-height: 1.5em; color: #555; }
-
     @media (max-width: 520px) {
       main { padding: 30px 16px; }
     }
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T12:19:14-05:00">12/28/26, 12:19 PM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T17:02:08-05:00">12/28/26, 5:02 PM EST</time></p>
   <main>
     <h1>Try Exploded Algebra</h1>
-    <p><a href="exploded-algebra.html">Use Exploded Algebra</a> to build and transform your own expression, or choose Open JSON Exercise from the workspace menu to work through a saved recording.</p>
-    <p>Open a JSON recording, then choose one of five playback modes.</p>
-    <div class="upload-row">
-      <label for="customLevelFileInput">Open a JSON recording:</label>
-      <input id="customLevelFileInput" type="file" accept=".json,application/json">
-      <span id="customLevelFileStatus" aria-live="polite"></span>
-    </div>
+    <p><a href="index.html">Open JSON Exercise on the main page</a> to work through a saved recording.</p>
   </main>
-  <script src="exercise-session.js?v=20261227-five-modes"></script>
-  <script src="level-transfer.js?v=20261116-player-menu"></script>
   <script>
-    const fileInput = document.getElementById("customLevelFileInput");
-    const fileStatus = document.getElementById("customLevelFileStatus");
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
-
-      const player = window.open("about:blank", "_blank") || window;
-      try {
-        const text = (await file.text()).trim();
-        ExplodedAlgebraSession.validate(JSON.parse(text));
-        const options = { mode: new URLSearchParams(location.search).get("mode") || "ask" };
-        ExplodedAlgebraTransfer.open("exploded-algebra.html", { source: "custom", level: file.name, ...options },
-          { fileName: file.name, text }, player);
-        fileStatus.textContent = "";
-      } catch (error) {
-        if (player !== window) player.close();
-        fileStatus.textContent = error.message || "The selected file could not be opened.";
-      } finally {
-        fileInput.value = "";
-      }
-    });
+    window.location.replace("index.html" + window.location.search);
   </script>
 </body>
 </html>

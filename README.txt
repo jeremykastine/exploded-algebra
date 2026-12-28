@@ -84,7 +84,9 @@ stays open. The recording is transferred through tab storage, with window.name
 as fallback; no mathematical data is embedded in the URL. If the browser blocks
 the new tab, the JSON still downloads and the app reports the blocked opening.
 
-Open JSON Exercise loads a recording from disk. Reset is the single menu
+Open JSON Exercise on index.html is the only file picker for loading a recording
+from disk. It opens playback in a new tab, or in the same tab if popups are
+blocked. Exercises.html redirects to index.html. Reset is the single menu
 option for starting again: in Free Play it opens a fresh expression builder;
 in playback it offers the current JSON's mode chooser. Restarting in the same
 or another mode uses the original recording from its origin and keeps its authored rewrite
@@ -99,7 +101,7 @@ Hosted recordings can use:
 mode accepts the five lowercase, hyphenated names above, or ask. The displayed
 names use title capitalization. Omit mode to use the JSON's defaultMode, or ask
 if absent. ask opens the five-mode chooser. An explicit URL mode overrides the
-file default. The Exercises.html uploader passes mode through, defaulting to
+file default. The index.html uploader passes mode through, defaulting to
 ask. A local file needs the file picker; file:// cannot fetch neighboring JSON.
 The previous short mode names and the building-playback mode are retired.
 

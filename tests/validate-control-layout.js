@@ -29,8 +29,12 @@ assert.deepEqual(indexChoices, [
     { href: "Origin-story.html", label: "Read the Origin Story and Try the Dreams" }
 ], "The landing page includes standalone matching practice and the origin story");
 assert(indexHtml.includes("Welcome to Exploded Algebra") && indexHtml.includes("Introduction.html"), "The landing page must welcome users and provide the introduction");
-assert(exercisesHtml.includes('id="customLevelFileInput"') && !exercisesHtml.includes("builtInLevelData"),
-    "The exercise launcher must provide file uploads without the old bundled moves");
+assert(indexHtml.includes('id="customLevelFileInput"') && indexHtml.includes('id="openJsonFileButton"'),
+    "The index page opens local JSON recordings");
+assert(!exercisesHtml.includes('type="file"') && exercisesHtml.includes('window.location.replace("index.html" + window.location.search)'),
+    "The former exercise uploader sends users to the index page");
+assert(!playerHtml.includes('type="file"') && !playerHtml.includes('data-workspace-action="openExercise"') && !playerJs.includes('openExerciseDialog'),
+    "The workspace menu has no JSON file picker or upload dialog");
 assert(!exercisesHtml.includes("high, medium, or low assistance"), "The removed assistance levels must not be listed");
 assert(!playerHtml.includes("data-assistance-level") && !playerHtml.includes(">High</button>") && !playerHtml.includes(">Medium</button>") && !playerHtml.includes(">Low</button>"), "The old three-level assistance prompt must be removed");
 assert(playerJs.includes("const ASSISTANCE_MODES") && !playerJs.includes("ASSISTANCE_LEVELS"), "The player must use the two-mode assistance model");
@@ -39,7 +43,7 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
-for (const label of ["Zoom", "Reset", "Open JSON Exercise…", "Download JSON"]) {
+for (const label of ["Zoom", "Reset", "Download JSON"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
 assert(!playerHtml.includes('data-workspace-action="newExpression"') &&

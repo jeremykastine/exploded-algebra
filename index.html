@@ -49,9 +49,18 @@
       color: #111;
       text-align: center;
       text-decoration: none;
+      font-family: inherit;
       font-size: clamp(1.15rem, 3vw, 1.5rem);
       font-weight: bold;
       line-height: 1.35;
+      cursor: pointer;
+    }
+
+    #customLevelFileStatus {
+      width: min(100%, 620px);
+      margin: 16px auto 0;
+      color: #a00000;
+      overflow-wrap: anywhere;
     }
 
     .getting-started, .faq-section {
@@ -123,15 +132,18 @@
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T12:19:14-05:00">12/28/26, 12:19 PM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T17:02:08-05:00">12/28/26, 5:02 PM EST</time></p>
   <main>
     <h1>Welcome to Exploded Algebra</h1>
     <nav class="choices" aria-label="Choose how to begin">
       <a class="choice" href="exploded-algebra.html">Use Exploded Algebra</a>
+      <button class="choice" id="openJsonFileButton" type="button">Open JSON Exercise…</button>
       <a class="choice" href="Matching.html">Matching Practice</a>
       <a class="choice" href="Introduction.html">Learn About Exploded Algebra</a>
       <a class="choice" href="Origin-story.html">Read the Origin Story<br>and Try the Dreams</a>
     </nav>
+    <input id="customLevelFileInput" type="file" accept=".json,application/json" aria-label="Exploded Algebra JSON recording" hidden>
+    <p id="customLevelFileStatus" role="alert" hidden></p>
     <section class="getting-started" aria-labelledby="getting-started-heading">
       <h2 id="getting-started-heading">Getting started</h2>
       <p><strong>Start here for all ages:</strong> <a href="intros/how-to-play.html">How to play Exploded Algebra</a>. An illustrated guide with three interactive examples and the game controls.</p>
@@ -423,6 +435,38 @@
       <p id="faq-empty" hidden>No questions match these filters. Try clearing or changing your selections.</p>
     </section>
   </main>
+  <script src="exercise-session.js?v=20261227-five-modes"></script>
+  <script src="level-transfer.js?v=20261116-player-menu"></script>
+  <script>
+    (() => {
+      const openButton = document.getElementById("openJsonFileButton");
+      const fileInput = document.getElementById("customLevelFileInput");
+      const fileStatus = document.getElementById("customLevelFileStatus");
+      openButton.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        openButton.disabled = true;
+        fileStatus.hidden = true;
+        let player;
+        try {
+          player = window.open("about:blank", "_blank") || window;
+          const text = (await file.text()).trim();
+          ExplodedAlgebraSession.validate(JSON.parse(text));
+          const mode = new URLSearchParams(location.search).get("mode") || "ask";
+          ExplodedAlgebraTransfer.open("exploded-algebra.html", { source: "custom", level: file.name, mode },
+            { fileName: file.name, text }, player);
+        } catch (error) {
+          if (player && player !== window) player.close();
+          fileStatus.textContent = error.message || "The selected file could not be opened.";
+          fileStatus.hidden = false;
+        } finally {
+          fileInput.value = "";
+          openButton.disabled = false;
+        }
+      });
+    })();
+  </script>
   <script>
     (() => {
       const panel = document.getElementById("faq-filters");

@@ -1275,10 +1275,6 @@ Promise.resolve().then(() => {
         const workspaceZoomMenuToggle = document.getElementById("workspaceZoomMenuToggle");
         const workspaceZoomMenuOptions = document.getElementById("workspaceZoomMenuOptions");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
-        const openExerciseDialog = document.getElementById("openExerciseDialog");
-        const openExerciseForm = document.getElementById("openExerciseForm");
-        const openExerciseError = document.getElementById("openExerciseError");
-        const openExerciseSubmit = document.getElementById("openExerciseSubmit");
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
         const rewriteMatchingStatus = document.getElementById("rewriteMatchingStatus");
@@ -1320,7 +1316,6 @@ Promise.resolve().then(() => {
 
 
 
-        const levelFileInput = document.getElementById("levelFileInput");
         const levelContent = document.getElementById("levelContent");
 
         const ASSISTANCE_MODES = {
@@ -3464,29 +3459,6 @@ Promise.resolve().then(() => {
             floatingToolMenu.classList.add("hidden");
         }
 
-        async function loadChosenLevelFile(file) {
-            if (!file) return;
-            openExerciseSubmit.disabled = true;
-            openExerciseError.hidden = true;
-            try {
-                const text = (await file.text()).trim();
-                if (!openExerciseDialog.open || levelFileInput.files[0] !== file) return;
-                installRecordingText(text, file.name);
-                // The file replaces any recording supplied by the previous URL.
-                try {
-                    const url = new URL(window.location.href);
-                    for (const key of ["file", "level", "source", "fileKey", "moves"]) url.searchParams.delete(key);
-                    history.replaceState(null, "", url);
-                } catch {}
-                openExerciseDialog.close();
-            } catch (error) {
-                openExerciseError.textContent = error.message || "The moves file could not be opened.";
-                openExerciseError.hidden = false;
-            } finally {
-                openExerciseSubmit.disabled = false;
-            }
-        }
-
         function recordSessionStep(step, phase = buildingStartingExpression ? "building" : "solution") {
             if (compilingMoves || restoringGuidedUndo || !sessionRecording) return;
             const event = { ...clonePlainData(step), at: Date.now() - sessionRecording.started,
@@ -3699,7 +3671,7 @@ Promise.resolve().then(() => {
                 .catch(error => {
                     console.error("The bundled level could not be loaded.", error);
                     const localFileNote = window.location.protocol === "file:"
-                        ? " Browsers normally block JavaScript from fetching neighboring JSON files when a site is opened with file://. Use Open Exercise in the workspace menu, or serve this folder with a local web server / GitHub Pages."
+                        ? " Browsers normally block JavaScript from fetching neighboring JSON files when a site is opened with file://. Use Open JSON Exercise on index.html, or serve this folder with a local web server / GitHub Pages."
                         : "";
                     showNoLevelSelectedState((error && error.message
                         ? error.message
@@ -4937,31 +4909,6 @@ Promise.resolve().then(() => {
                     target: target.id || target.tagName, data: { ...target.dataset },
                     ...(type === "keydown" ? { key: event.key } : { x: event.clientX, y: event.clientY }) });
             }, true);
-            openExerciseForm.addEventListener("submit", event => {
-                if (event.submitter?.value === "cancel") return;
-                event.preventDefault();
-                loadChosenLevelFile(levelFileInput.files[0]);
-            });
-            openExerciseDialog.addEventListener("close", () => {
-                const target = rewriteMatchingRun ? rewriteMatchingStage : workspaceUtilityMenuToggle;
-                target.focus({ preventScroll: true });
-            });
-            levelFileInput.addEventListener("change", async () => {
-                const file = levelFileInput.files[0];
-                if (!file) return;
-                openExerciseError.hidden = true;
-                openExerciseSubmit.disabled = true;
-                try {
-                    const text = (await file.text()).trim();
-                    if (levelFileInput.files[0] !== file) return;
-                    ExplodedAlgebraSession.validate(JSON.parse(text));
-                } catch (error) {
-                    openExerciseError.textContent = error.message;
-                    openExerciseError.hidden = false;
-                } finally {
-                    if (levelFileInput.files[0] === file) openExerciseSubmit.disabled = false;
-                }
-            });
             if (workspaceToolbar) {
                 workspaceToolbar.addEventListener("click", event => {
                     const button = event.target.closest("button");
@@ -5007,10 +4954,6 @@ Promise.resolve().then(() => {
                     } else if (button.dataset.workspaceAction === "resetRun") {
                         resetCurrentRun();
                         if (!exerciseModeDialog.open) workspaceUtilityMenuToggle.focus();
-                    } else if (button.dataset.workspaceAction === "openExercise") {
-                        openExerciseForm.reset();
-                        openExerciseError.hidden = true;
-                        openExerciseDialog.showModal();
                     } else if (button.dataset.workspaceAction === "toggleRewritePolicy") {
                         if (!getCurrentLevel()?.creative) return;
                         freeRewritePolicy = freeRewritePolicy === "constant" ? "all" : "constant";
@@ -5136,7 +5079,7 @@ Promise.resolve().then(() => {
             });
 
             document.addEventListener("keydown", event => {
-                if (event.defaultPrevented || openExerciseDialog.open || exerciseModeDialog.open ||
+                if (event.defaultPrevented || exerciseModeDialog.open ||
                     (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
                     return;
                 }
