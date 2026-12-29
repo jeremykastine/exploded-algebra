@@ -35,8 +35,8 @@ viewport.clientWidth=600;
 let rows=3, changes=0;
 const messages=[];
 const dom=vm.createContext({
-    document:{body:{classList:{add(){}},style:{setProperty(){}}},documentElement:{style:{}},createElement:()=>new Element()},
-    window:{parent:{postMessage:(message,origin)=>messages.push([message,origin])}},location:{origin:'https://example.test'},
+    document:{body:{classList:{add(){}},style:{setProperty(){}}},documentElement:{style:{}},createElement:()=>new Element(),addEventListener(){}},
+    window:{parent:{postMessage:(message,origin)=>messages.push([message,origin]),addEventListener(){}},addEventListener(){}},location:{origin:'https://example.test'},
     getComputedStyle:()=>({getPropertyValue:name=>name==='--palette-rows'?rows:7})
 });
 vm.runInContext(fs.readFileSync(path.join(root,'compact-workspace.js'),'utf8'),dom);

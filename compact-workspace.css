@@ -1,4 +1,5 @@
 body.compact-workspace { overflow: hidden; background: transparent; }
+body.compact-workspace :is(.main-action-panel, .builder-keypad-panel, #workspaceToolbar > button, #workspaceUtilityMenuToggle) { touch-action: none; }
 body.compact-workspace > .page-last-updated { display: none; }
 body.compact-workspace .app-container { position: relative; display: block; min-height: 0 !important; height: 100% !important; }
 body.compact-workspace .main { height: var(--compact-expression-height, 12px) !important; overflow: visible; background: transparent; }

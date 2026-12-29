@@ -27,6 +27,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         };
         let expressionRoot = null;`);
 const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
+const closeScroll=(a,b,message)=>assert(Math.abs(a-b)<=2,`${message}: ${a} vs ${b}`);
 const anchored=view=>{
     close(view.bottom,view.toolbar.top,'The lower expression edge meets the toolbar');
     close(view.top,12,'Only a small buffer remains above the visible expression');
@@ -94,7 +95,80 @@ const anchored=view=>{
         await page.locator('.inline-exercise iframe').first().scrollIntoViewIfNeeded();
         await page.waitForFunction(()=>document.querySelector('.inline-exercise iframe')?.contentWindow?.compactCheck?.state().next);
         assert.equal(page.url(),base+'/What-is-exploded-algebra.html');
+        const exercise=page.frames().find(frame=>frame.url().includes('intro-expand-and-combine.json'));
+        const frameElement=page.locator('.inline-exercise iframe').first();
+        const nextBefore=await exercise.evaluate(()=>JSON.stringify(compactCheck.state().next));
+        const scrollY=()=>page.evaluate(()=>window.scrollY);
+        const drag=async(selector,dy)=>{
+            await frameElement.scrollIntoViewIfNeeded();
+            const rect=await exercise.locator(selector).first().boundingBox();
+            assert(rect,selector);
+            const x=rect.x+rect.width/2,y=rect.y+rect.height/2,before=await scrollY();
+            await page.mouse.move(x,y);await page.mouse.down();
+            await page.mouse.move(x,y+dy,{steps:8});await page.mouse.up();
+            closeScroll(await scrollY(),before-dy,'A drag on '+selector+' scrolls the reading page by its distance');
+            assert.equal(await exercise.evaluate(()=>JSON.stringify(compactCheck.state().next)),nextBefore,'Scrolling never advances the exercise');
+            assert.equal(await exercise.locator('[data-drag-selection]').count(),0,'Scrolling leaves no selection rectangle');
+        };
+        for(const selector of ['[data-contextual-manual-rewrite]', '#workspaceUtilityMenuToggle',
+            '.main-action-panel button[disabled]', '.workspace-rewrite-card-hit-area']) await drag(selector,-55);
+        // The blank part of the SVG also belongs to page scrolling.
+        await frameElement.scrollIntoViewIfNeeded();
+        let frameRect=await frameElement.boundingBox();
+        view=await exercise.evaluate(()=>compactCheck.geometry());
+        let before=await scrollY();
+        await page.mouse.move(frameRect.x+20,frameRect.y+view.top+20);await page.mouse.down();
+        await page.mouse.move(frameRect.x+20,frameRect.y+view.top+65,{steps:6});await page.mouse.up();
+        closeScroll(await scrollY(),before-45,'Blank workspace drags scroll the page in either direction');
+        // Tool taps and handle drags remain local interactions.
+        await exercise.locator('#workspaceUtilityMenuToggle').click();
+        assert.equal(await exercise.locator('#workspaceUtilityMenuToggle').getAttribute('aria-expanded'),'true');
+        await exercise.locator('#workspaceUtilityMenuToggle').click();
+        const handle=await exercise.locator('[data-palette-handle="resize-left"]').boundingBox();
+        before=await scrollY();
+        await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
+        await page.mouse.move(handle.x+handle.width/2+18,handle.y+handle.height/2,{steps:5});await page.mouse.up();
+        close(await scrollY(),before,'Toolbar handles do not scroll the page');
+        // A rectangle starting within the expression still selects, even when
+        // its endpoint leaves the expression.
+        await frameElement.scrollIntoViewIfNeeded();frameRect=await frameElement.boundingBox();
+        view=await exercise.evaluate(()=>compactCheck.geometry());before=await scrollY();
+        await page.mouse.move(frameRect.x+view.left+1,frameRect.y+view.top+1);await page.mouse.down();
+        await page.mouse.move(frameRect.x+view.right+2,frameRect.y+view.bottom-2,{steps:6});
+        assert.equal(await exercise.locator('[data-drag-selection]').count(),1);
+        await page.mouse.up();close(await scrollY(),before,'Expression selection never scrolls the page');
+        const originalZoom=await exercise.evaluate(()=>compactCheck.geometry().zoom);
+        const pencil=await exercise.locator('[data-contextual-manual-rewrite]').boundingBox();
+        await page.mouse.move(pencil.x+pencil.width/2,pencil.y+pencil.height/2);
+        before=await scrollY();await page.mouse.wheel(0,80);await page.waitForTimeout(50);
+        close(await scrollY(),before+80,'The wheel over tools scrolls the reading page');
+        assert.equal(await exercise.evaluate(()=>compactCheck.geometry().zoom),originalZoom);
+
+        const mobile=await browser.newContext({viewport:{width:390,height:850},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+        const phone=await mobile.newPage();phone.on('pageerror',error=>errors.push(error.message));
+        await phone.route('https://**',route=>route.abort());
+        await phone.goto(base+'/What-is-exploded-algebra.html');
+        const phoneFrame=phone.locator('.inline-exercise iframe').first();
+        await phoneFrame.scrollIntoViewIfNeeded();
+        await phone.waitForFunction(()=>document.querySelector('.inline-exercise iframe')?.contentWindow?.compactCheck?.state().next);
+        const phoneExercise=phone.frames().find(frame=>frame.url().includes('intro-expand-and-combine.json'));
+        const touchSession=await mobile.newCDPSession(phone);
+        const touch=async(type,x,y)=>touchSession.send('Input.dispatchTouchEvent',{
+            type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+        const phonePencil=await phoneExercise.locator('[data-contextual-manual-rewrite]').boundingBox();
+        const x=phonePencil.x+phonePencil.width/2,y=phonePencil.y+phonePencil.height/2;
+        before=await phone.evaluate(()=>scrollY);
+        await touch('touchStart',x,y);
+        for(let step=1;step<=5;step++){
+            await touch('touchMove',x,y-step*15);
+            await phone.waitForTimeout(16);
+        }
+        closeScroll(await phone.evaluate(()=>scrollY),before+75,'Touch dragging a tool scrolls the whole page without iframe feedback');
+        await touch('touchEnd',x,y-75);
+        before=await phone.evaluate(()=>scrollY);await phone.waitForTimeout(80);
+        assert((await phone.evaluate(()=>scrollY))>before,'A touch flick continues scrolling after release');
+        assert.equal(await phoneExercise.evaluate(()=>compactCheck.state().next.type),'select','A touch scroll never activates the pencil');
         assert.deepEqual(errors,[]);
-        console.log('Inline players, drag selection, toolbar centering, exact zoom and every frame of the first guided tour passed.');
+        console.log('Inline players, mouse/touch page scrolling, tool taps, handles, drag selection, exact zoom and every frame of the first guided tour passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

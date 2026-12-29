@@ -4891,7 +4891,8 @@ Promise.resolve().then(() => {
             if (playerQuery.get("embed") === "1" && window.ExplodedAlgebraCompact) {
                 window.ExplodedAlgebraCompact.workspace = window.ExplodedAlgebraCompact.create({
                     svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel,
-                    change: () => { applyResponsiveMainButtonSize(); drawExpression(); }
+                    change: () => { applyResponsiveMainButtonSize(); drawExpression(); },
+                    cancelInteraction: () => { clearWorkspaceGesture(); cancelWorkspaceRewritePreview(); }
                 });
             }
             SETTINGS.sumGap = 14;

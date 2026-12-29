@@ -261,13 +261,20 @@ animation frame keeps the expression's lower edge attached to the toolbar.
 The compact height follows the displayed expression with a 12-pixel top buffer;
 it does not reserve empty space for expressions in future steps.
 
-Clicking extends a selection; dragging selects a rectangular region. Neither
-gesture pans the embedded workspace. Reset and mode changes stay in the player,
+Clicking extends a selection; a drag beginning within the expression selects a
+rectangular region. Drags beginning elsewhere, including on tool buttons and
+given cards, scroll the reading page. Taps still activate tools and given cards;
+the side handles keep their horizontal resize behavior. Touch scrolling coasts
+on release, and the mouse wheel scrolls the page without changing expression zoom.
+Neither gesture pans the embedded workspace. Reset and mode changes stay in the player,
 and downloading JSON in an embed does not open a playback tab. The read-aloud
 introduction retains its static prose and descriptions alongside its inline player.
 
 node tests/validate-compact-workspace.js checks centering, exact zoom, tight
 transparent expression layout, toolbar resizing, selection rectangles and page integration.
+node tests/validate-embedded-scrolling.js checks page-scroll gestures and touch
+momentum. The compact workspace browser check also exercises real mouse and touch
+drags over embedded tools, blank space, given cards and selection regions.
 
 The three-row action toolbar places addition/multiplication/inverse controls in
 the first two rows, with distribute/factor, pencil and Menu in the bottom row.

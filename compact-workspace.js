@@ -10,10 +10,123 @@ const ExplodedAlgebraCompact = (() => {
             left: middle - half, top: seam - (box.bottom - box.top) * scale, width: half * 2 };
     }
 
-    function create({ svg, viewport, toolbar, change }) {
+    function installPageScrolling({ containsExpression, cancelInteraction }) {
+        const page = window.parent;
+        if (page === window) return;
+        // Writing pages and their players share an origin, so scroll the reading
+        // page itself rather than moving anything inside the player.
+        try { void page.document; } catch { return; }
+        const independentControl = target => target.closest(
+            '[data-palette-handle], dialog, #workspaceUtilityMenuItems, #toolOptionMenu, ' +
+            '#floatingToolMenu, #rewriteMatchingStage, input, textarea, select, [contenteditable="true"]');
+        let drag = null, suppressClick = false, momentumFrame = null;
+        const stopMomentum = () => {
+            if (momentumFrame !== null) page.cancelAnimationFrame(momentumFrame);
+            momentumFrame = null;
+        };
+        const stopPageMomentum = () => page.dispatchEvent(new Event('exploded-algebra:stop-scroll'));
+        const scroll = (x, y) => page.scrollBy({ left: x, top: y, behavior: 'instant' });
+        const startMomentum = (samples, releasedAt) => {
+            if (page.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const first = samples.find(sample => releasedAt - sample.time <= 100), last = samples.at(-1);
+            if (!first || last.time <= first.time || releasedAt - last.time > 80) return;
+            let vx = (last.x - first.x) / (last.time - first.time);
+            let vy = (last.y - first.y) / (last.time - first.time);
+            const limit = Math.min(1, 2.5 / Math.hypot(vx, vy));
+            vx *= limit; vy *= limit;
+            let previous = page.performance.now();
+            const glide = time => {
+                const decay = Math.exp(-(time - previous) / 220), distance = 220 * (1 - decay);
+                previous = time;
+                const x = page.scrollX, y = page.scrollY;
+                scroll(vx * distance, vy * distance);
+                vx = page.scrollX === x ? 0 : vx * decay;
+                vy = page.scrollY === y ? 0 : vy * decay;
+                momentumFrame = Math.hypot(vx, vy) >= .02 ? page.requestAnimationFrame(glide) : null;
+            };
+            momentumFrame = page.requestAnimationFrame(glide);
+        };
+        const move = event => {
+            if (drag?.id !== event.pointerId) return;
+            // Screen coordinates remain stable as scrolling moves the iframe
+            // beneath the pointer. Client coordinates would feed that movement
+            // back into the next scroll delta.
+            const x = event.screenX, y = event.screenY;
+            if (!drag.dragging) {
+                if (Math.hypot(x - drag.x, y - drag.y) <= (drag.type === 'mouse' ? 6 : 12)) return;
+                drag.dragging = true;
+                suppressClick = true;
+                cancelInteraction();
+                try { document.documentElement.setPointerCapture(event.pointerId); } catch { /* Document listeners still track the drag. */ }
+            }
+            // Keep fractional movement between events instead of rounding each
+            // incremental scroll independently.
+            drag.scrollX += drag.x - x;
+            drag.scrollY += drag.y - y;
+            page.scrollTo({ left: drag.scrollX, top: drag.scrollY, behavior: 'instant' });
+            if (Math.abs(page.scrollX - drag.scrollX) > 1) drag.scrollX = page.scrollX;
+            if (Math.abs(page.scrollY - drag.scrollY) > 1) drag.scrollY = page.scrollY;
+            drag.x = x; drag.y = y;
+            drag.samples.push({ x: page.scrollX, y: page.scrollY, time: event.timeStamp });
+            while (drag.samples.length > 1 && event.timeStamp - drag.samples[0].time > 100) drag.samples.shift();
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        const finish = event => {
+            if (drag?.id !== event.pointerId) return;
+            if (event.type === 'lostpointercapture' && event.target !== document.documentElement) return;
+            if (event.type === 'pointerup') move(event);
+            const finished = drag;
+            drag = null;
+            if (!finished.dragging) return;
+            if (document.documentElement.hasPointerCapture(event.pointerId)) {
+                document.documentElement.releasePointerCapture(event.pointerId);
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (event.type === 'pointerup' && finished.type !== 'mouse') startMomentum(finished.samples, event.timeStamp);
+        };
+        document.addEventListener('pointerdown', event => {
+            stopPageMomentum();
+            suppressClick = false;
+            if (drag || event.isPrimary === false || event.button !== 0 || independentControl(event.target) || containsExpression(event)) return;
+            drag = { id: event.pointerId, type: event.pointerType, x: event.screenX, y: event.screenY,
+                scrollX: page.scrollX, scrollY: page.scrollY,
+                dragging: false, samples: [{ x: page.scrollX, y: page.scrollY, time: event.timeStamp }] };
+        }, true);
+        document.addEventListener('pointermove', move, { capture: true, passive: false });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(type, finish, true);
+        document.addEventListener('click', event => {
+            if (!suppressClick || event.detail === 0) return;
+            suppressClick = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+        document.addEventListener('wheel', event => {
+            if (event.ctrlKey || independentControl(event.target)) return;
+            stopPageMomentum();
+            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.innerHeight : 1;
+            scroll(event.deltaX * unit, event.deltaY * unit);
+            event.preventDefault();
+        }, { capture: true, passive: false });
+        page.addEventListener('exploded-algebra:stop-scroll', stopMomentum);
+        for (const type of ['pointerdown', 'wheel', 'keydown', 'blur']) page.addEventListener(type, stopMomentum, true);
+        window.addEventListener('blur', () => { drag = null; stopMomentum(); cancelInteraction(); });
+    }
+
+    function create({ svg, viewport, toolbar, change, cancelInteraction }) {
         const state = { seam: 12, requestedScale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
+        installPageScrolling({
+            cancelInteraction,
+            containsExpression(event) {
+                if (!state.view || !viewport.contains(event.target) || event.target.closest('.workspace-rewrite-next')) return false;
+                const rect = viewport.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+                return x >= state.view.left - 4 && x <= state.view.left + state.view.width + 4 &&
+                    y >= state.view.top - 4 && y <= state.seam + 4;
+            }
+        });
         function layoutToolbar() {
             const width = viewport.clientWidth;
             state.toolbarWidth = clamp(state.toolbarWidth ?? Math.min(360, width), Math.min(180, width), width);
@@ -81,7 +194,7 @@ const ExplodedAlgebraCompact = (() => {
             clearSelection() { svg.querySelector('[data-drag-selection]')?.remove(); }
         });
     }
-    return { fit, create, workspace: null };
+    return { fit, create, installPageScrolling, workspace: null };
 })();
 if (typeof window !== 'undefined') window.ExplodedAlgebraCompact = ExplodedAlgebraCompact;
 if (typeof module !== 'undefined' && module.exports) module.exports = ExplodedAlgebraCompact;

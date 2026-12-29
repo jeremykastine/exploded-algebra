@@ -37,7 +37,7 @@
             const hint = document.createElement('p');
             hint.className = 'inline-exercise-hint';
             hint.textContent = matching ? 'Choose a matching diagram from each column.'
-                : 'Click or drag to select. Use the toolbar’s side handles to resize or shift it. Set the expression size with Zoom in the menu.';
+                : 'Click or drag within the expression to select. Drag elsewhere, including on the tools, to scroll the page. Use the toolbar’s side handles to resize or shift it. Set the expression size with Zoom in the menu.';
             player.append(title, frame, hint);
             const dream = link.closest('.dream');
             const faq = link.closest('.faq-answer');
