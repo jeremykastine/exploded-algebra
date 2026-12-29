@@ -79,9 +79,9 @@ for(const zoom of [.5,.75,1,2]){
         view=layout.position(current);
         close(view.top,12);
         close(view.scale,zoom);
-        close(parseFloat(toolbar.style.top),height*zoom+12);
+        close(parseFloat(toolbar.style.top),height*zoom+12+16);
         close(view.left+view.width/2,300);
-        assert.equal(layout.height,Math.ceil(height*zoom+12+420*4/7+8),
+        assert.equal(layout.height,Math.ceil(height*zoom+12+16+420*4/7+8),
             'The embed tracks the displayed expression without reserving headroom for other steps');
     }
 }

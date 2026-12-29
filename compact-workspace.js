@@ -115,7 +115,7 @@ const ExplodedAlgebraCompact = (() => {
     }
 
     function create({ svg, viewport, toolbar, change, cancelInteraction }) {
-        const state = { seam: 12, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
+        const state = { seam: 12, toolbarGap: 16, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
         function screenSize() {
@@ -155,14 +155,15 @@ const ExplodedAlgebraCompact = (() => {
             state.toolbarScale = Math.min(state.requestedToolbarScale, toolbarScaleLimit());
             state.toolbarWidth = 280 * state.toolbarScale;
             state.toolbarLeft = (viewport.clientWidth - state.toolbarWidth) / 2;
-            Object.assign(toolbar.style, { left: `${state.toolbarLeft}px`, top: `${state.seam}px`,
+            const toolbarTop = state.seam + state.toolbarGap;
+            Object.assign(toolbar.style, { left: `${state.toolbarLeft}px`, top: `${toolbarTop}px`,
                 right: 'auto', bottom: 'auto', width: `${state.toolbarWidth}px` });
-            document.body.style.setProperty('--palette-top', `${state.seam}px`);
+            document.body.style.setProperty('--palette-top', `${toolbarTop}px`);
             document.body.style.setProperty('--compact-expression-height', `${state.seam}px`);
             const style = getComputedStyle(toolbar);
             const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
             const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
-            const height = Math.ceil(state.seam + state.toolbarWidth * rows / columns + state.rewriteHeight + 8);
+            const height = Math.ceil(toolbarTop + state.toolbarWidth * rows / columns + state.rewriteHeight + 8);
             document.body.style.height = `${height}px`;
             document.documentElement.style.height = `${height}px`;
             if (height !== state.height) {

@@ -6,7 +6,7 @@
   <meta name="description" content="Exploded Algebra represents mathematical expressions in two dimensions. See how its diagrams work and try three guided tours.">
   <title>What is Exploded Algebra?</title>
   <link rel="stylesheet" href="last-updated.css?v=20260923-top-right">
-  <script src="exploded-view-carousel.js?v=20261229-carousel" defer></script>
+  <script src="exploded-view-carousel.js?v=20261229-gap-simplification" defer></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #fff; color: #202020; font: 1rem/1.65 Verdana, Arial, Helvetica, sans-serif; }
@@ -43,6 +43,9 @@
     .expression-example { max-width: 680px; margin: 22px auto; }
     .expression-picture { display: flex; align-items: center; justify-content: center; padding: 8px 0 24px; }
     .diagram { display: block; max-width: 100%; height: auto; overflow: visible; }
+    .simplification figure { border: 0; padding: 0 12px; background: transparent; }
+    .simplification .expression-picture { height: 300px; padding: 8px 0; }
+    .simplification-play { grid-column: 1 / -1; justify-self: center; }
     .tour { padding: 20px 0; border-top: 1px solid #ddd; }
     .tour p { max-width: 70ch; margin-bottom: 12px; }
     .try { display: inline-block; max-width: 100%; padding: 10px 16px; border: 2px solid #386c47; border-radius: 8px; background: #eaf4e9; color: #173d22; font-weight: bold; text-decoration: none; }
@@ -55,7 +58,7 @@
 <link rel="stylesheet" href="embedded-exercises.css?v=20261229-transparent">
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T17:22:24-05:00">12/29/26, 5:22 PM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T17:33:07-05:00">12/29/26, 5:33 PM EST</time></p>
   <main>
     <nav aria-label="Exploded Algebra"><a href="index.html">Home</a></nav>
     <header>
@@ -72,6 +75,58 @@
         </div>
         <figcaption>The whole expression is a vertical sum of two products. In the top product, 2 sits beside the sum of x and 3. In the bottom product, 4 sits beside the sum of 5 times x and 1.</figcaption>
       </figure>
+      <h3 id="full-simplification">From start to finish</h3>
+      <p>Follow one complete simplification to <strong>22x + 10</strong>. Choose Next step to move through it, or Play simplification to watch every step.</p>
+      <div class="exploded-carousel simplification" data-exploded-carousel data-worked-simplification role="region" aria-roledescription="carousel" aria-labelledby="full-simplification">
+        <div class="gallery" id="simplification-slides" data-carousel-track tabindex="0" aria-label="Simplification steps. Use the arrow keys, Home, or End to browse.">
+          <figure aria-roledescription="slide" aria-label="1 of 10: Start" data-simplification-expression="(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;3&quot;}]}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;5&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;}]}]}]}" data-diagram-label="2(x + 3) + 4(5x + 1)"></div>
+            <figcaption><strong>Start</strong>2(x + 3) + 4(5x + 1)</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="2 of 10: Distribute 2" data-simplification-expression="(((2)*(x))+((2)*(3))+((4)*(((5)*(x))+(1))))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;3&quot;}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;5&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;}]}]}]}" data-diagram-label="2x + 2 · 3 + 4(5x + 1)"></div>
+            <figcaption><strong>Step 1: Distribute 2</strong>2x + 2 · 3 + 4(5x + 1)</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="3 of 10: Evaluate 2 · 3" data-simplification-expression="(((2)*(x))+(6)+((4)*(((5)*(x))+(1))))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;5&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;}]}]}]}" data-diagram-label="2x + 6 + 4(5x + 1)"></div>
+            <figcaption><strong>Step 2: Evaluate 2 · 3</strong>2x + 6 + 4(5x + 1)</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="4 of 10: Distribute 4" data-simplification-expression="(((2)*(x))+(6)+((4)*(5)*(x))+((4)*(1)))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;5&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;}]}]}" data-diagram-label="2x + 6 + 4 · 5 · x + 4 · 1"></div>
+            <figcaption><strong>Step 3: Distribute 4</strong>2x + 6 + 4 · 5 · x + 4 · 1</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="5 of 10: Evaluate 4 · 5" data-simplification-expression="(((2)*(x))+(6)+((20)*(x))+((4)*(1)))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;20&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;1&quot;}]}]}" data-diagram-label="2x + 6 + 20x + 4 · 1"></div>
+            <figcaption><strong>Step 4: Evaluate 4 · 5</strong>2x + 6 + 20x + 4 · 1</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="6 of 10: Evaluate 4 · 1" data-simplification-expression="(((2)*(x))+(6)+((20)*(x))+(4))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;20&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;}]}" data-diagram-label="2x + 6 + 20x + 4"></div>
+            <figcaption><strong>Step 5: Evaluate 4 · 1</strong>2x + 6 + 20x + 4</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="7 of 10: Put the x terms together" data-simplification-expression="(((2)*(x))+((20)*(x))+(6)+(4))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;20&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;}]}" data-diagram-label="2x + 20x + 6 + 4"></div>
+            <figcaption><strong>Step 6: Put the x terms together</strong>2x + 20x + 6 + 4</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="8 of 10: Factor x from the x terms" data-simplification-expression="((((2)+(20))*(x))+(6)+(4))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;2&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;20&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;}]}" data-diagram-label="(2 + 20)x + 6 + 4"></div>
+            <figcaption><strong>Step 7: Factor x from the x terms</strong>(2 + 20)x + 6 + 4</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="9 of 10: Add the coefficients" data-simplification-expression="(((22)*(x))+(6)+(4))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;22&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;6&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;4&quot;}]}" data-diagram-label="22x + 6 + 4"></div>
+            <figcaption><strong>Step 8: Add the coefficients</strong>22x + 6 + 4</figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="10 of 10: Add the constants" data-simplification-expression="(((22)*(x))+(10))">
+            <div class="expression-picture" data-simplification-tree="{&quot;type&quot;:&quot;sum&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;prod&quot;,&quot;args&quot;:[{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;22&quot;},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;x&quot;}]},{&quot;type&quot;:&quot;value&quot;,&quot;value&quot;:&quot;10&quot;}]}" data-diagram-label="22x + 10"></div>
+            <figcaption><strong>Step 9: Add the constants</strong>22x + 10</figcaption>
+          </figure>
+        </div>
+        <div class="carousel-controls" data-carousel-controls hidden>
+          <button class="carousel-button" type="button" data-carousel-previous aria-controls="simplification-slides">Previous step</button>
+          <span class="carousel-position" data-carousel-position role="status" aria-live="polite" aria-atomic="true">1 of 10</span>
+          <button class="carousel-button" type="button" data-carousel-next aria-controls="simplification-slides">Next step</button>
+          <button class="carousel-button simplification-play" type="button" data-carousel-play aria-controls="simplification-slides" aria-pressed="false">Play simplification</button>
+        </div>
+      </div>
       <h3>1. Expand and combine</h3>
       <p>In the first guided run, distribute the 2 and the 4, evaluate the numeric products, and combine like terms to reach <strong>22x + 10</strong>. Follow the green highlights to select a part and use a tool or rewrite card.</p>
       <a class="try" href="exploded-algebra.html?file=exercises/intro-expand-and-combine.json&amp;mode=tour-mode-b">Try the first guided run</a>
@@ -136,6 +191,17 @@
       <p class="next">For more about the controls, read <a href="intros/how-to-play.html">How to play Exploded Algebra</a>.</p>
     </section>
   </main>
+<script src="exploded-algebra-renderer.js?v=20261229-simplification"></script>
+<script>
+  document.querySelectorAll('[data-simplification-tree]').forEach(target => {
+    ExplodedAlgebraRenderer.renderExpressionInto(target, JSON.parse(target.dataset.simplificationTree), {
+      className: 'diagram', role: 'img', focusable: false,
+      ariaLabel: 'Exploded diagram of ' + target.dataset.diagramLabel,
+      settings: {textFont: '24px Verdana, Arial, Helvetica, sans-serif', expressionOutline: false,
+        sumGap: 14, productGap: 14, marginX: 14, marginY: 14}
+    });
+  });
+</script>
 <script src="embedded-exercises.js?v=20261229-centered-resize"></script>
 </body>
 </html>

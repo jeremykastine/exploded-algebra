@@ -29,7 +29,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
 const closeScroll=(a,b,message)=>assert(Math.abs(a-b)<=2,`${message}: ${a} vs ${b}`);
 const anchored=view=>{
-    close(view.bottom,view.toolbar.top,'The lower expression edge meets the toolbar');
+    close(view.bottom+16,view.toolbar.top,'A fixed buffer separates the expression and toolbar');
     close(view.top,12,'Only a small buffer remains above the visible expression');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){

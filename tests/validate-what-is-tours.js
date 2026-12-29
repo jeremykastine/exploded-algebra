@@ -39,13 +39,14 @@ function createEngine() {
     return { scope, tools };
 }
 
-function replay(data) {
+function replay(data, visit = () => {}) {
     const { scope, tools } = createEngine();
     const recording = session.validate(data);
     assert.equal(session.availability(recording, recording.defaultMode), '');
     assert.equal(recording.defaultMode, 'tour-mode-b');
     scope.notation.verify(recording.origin, recording.destination);
     scope.expressionRoot = scope.textToExpression(recording.origin);
+    visit({ expression: scope.expressionToFullyParenthesizedText(scope.expressionRoot), move: 0 });
     let selected = false;
     const usedRewrites = [];
     const steps = session.shortcutSteps(session.guidedSteps(recording.solution));
@@ -80,6 +81,7 @@ function replay(data) {
         scope.notation.verify(before, after);
         selected = false;
         moves++;
+        visit({ expression: after, move: moves, tool: step.tool });
     }
     assert.equal(scope.expressionToFullyParenthesizedText(scope.expressionRoot), recording.destination, 'The complete route reaches the exact destination');
     assert.deepEqual(usedRewrites, recording.rewrites, 'Rewrite order matches the cards supplied to the player');
@@ -97,6 +99,17 @@ if (require.main === module) {
     const links = [...html.matchAll(/class="try" href="exploded-algebra\.html\?file=exercises\/([^&]+)&amp;mode=tour-mode-b"/g)].map(match => match[1]);
     assert.deepEqual(links, files.map(slug => slug + '.json'), 'The opening example is also the first guided run');
     assert(!/exercises\/(swap-terms|visible-grouping|how-to-play-copies)\.json/.test(html), 'The overview skips the earlier small exercises');
+    const demonstrated = [...html.matchAll(/data-simplification-expression="([^"]+)"/g)].map(match => match[1]);
+    const recorded = [];
+    replay(recordings[0], step => recorded.push(step.expression));
+    assert.deepEqual(demonstrated, recorded, 'The worked example shows the beginning and every recorded move through the exact destination');
+    const {scope} = createEngine();
+    const diagrams = [...html.matchAll(/data-simplification-tree="([^"]+)"/g)].map(match => {
+        const tree = JSON.parse(match[1].replace(/&quot;/g, '"'));
+        return scope.expressionToFullyParenthesizedText(scope.ExplodedAlgebraRenderer.exprFromData(tree));
+    });
+    assert.deepEqual(diagrams, recorded, 'The rendered trees match every expression in the recorded simplification');
+    assert(html.includes('data-carousel-play'), 'The complete simplification can be played without solving the tour');
     for (let index = 0; index < recordings.length; index++) console.log(`${files[index]}: ${replay(recordings[index])} valid moves reach the destination.`);
 }
 

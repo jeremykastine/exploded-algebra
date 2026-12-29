@@ -254,7 +254,8 @@ The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
 over the centered toolbar. Resize expression and Resize toolbar in the menu set
 their sizes independently, capped at the reading viewport dimensions. Every
-animation frame keeps the expression's lower edge attached to the toolbar.
+animation frame keeps a fixed 16-pixel gap between the expression's lower edge
+and the toolbar.
 The compact height follows the displayed expression with a 12-pixel top buffer;
 it does not reserve empty space for expressions in future steps.
 
@@ -278,3 +279,8 @@ the first two rows, with distribute/factor, pencil and Menu in the bottom row.
 Undo occupies the two rows above Menu. The four-row expression builder keeps its
 existing key positions. Given cards stay centered below the pencil, and embedded
 players reserve room for them below the toolbar.
+
+The What is Exploded Algebra page also shows a complete worked simplification of
+2(x+3)+4(5x+1) to 22x+10. Its ten exploded diagrams include the starting expression
+and all nine moves from the first guided tour. Previous/Next, keyboard controls
+and an optional Play button show the route without requiring exercise input.
