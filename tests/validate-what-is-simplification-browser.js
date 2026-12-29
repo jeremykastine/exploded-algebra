@@ -30,6 +30,10 @@ const root = path.resolve(__dirname, '..');
         const play = demo.locator('[data-carousel-play]');
         assert.equal(await demo.locator('figure').count(), 10);
         assert.equal(await demo.locator('svg[role="img"]').count(), 10, 'Every recorded expression has an exploded diagram');
+        assert.deepEqual(await page.locator('[id]').evaluateAll(elements => {
+            const ids = elements.map(element => element.id);
+            return ids.filter((id, index) => ids.indexOf(id) !== index);
+        }), [], 'The original and rendered diagrams never share drawing IDs');
         assert.equal(await position.textContent(), '1 of 10');
         await demo.locator('[data-carousel-next]').click();
         assert.equal(await position.textContent(), '2 of 10');
