@@ -6,6 +6,7 @@
   <meta name="description" content="Exploded Algebra represents mathematical expressions in two dimensions. See how its diagrams work and try three guided tours.">
   <title>What is Exploded Algebra?</title>
   <link rel="stylesheet" href="last-updated.css?v=20260923-top-right">
+  <script src="exploded-view-carousel.js?v=20261229-carousel" defer></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #fff; color: #202020; font: 1rem/1.65 Verdana, Arial, Helvetica, sans-serif; }
@@ -18,9 +19,23 @@
     p { margin: 0 0 16px; }
     .intro { max-width: 70ch; font-size: 1.15rem; }
     section { margin-top: 32px; padding-top: 28px; border-top: 1px solid #ccc; }
-    .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 22px 0; }
+    .exploded-carousel { max-width: 680px; margin: 22px auto; }
+    .gallery { position: relative; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+    .gallery > figure { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+    .carousel-ready .gallery { scrollbar-width: none; }
+    .carousel-ready .gallery::-webkit-scrollbar { display: none; }
+    .gallery:focus-visible, .carousel-button:focus-visible, .carousel-picker:focus-visible { outline: 3px solid #527ebe; outline-offset: 3px; }
+    .carousel-controls { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin-top: 14px; }
+    .carousel-controls[hidden] { display: none; }
+    .carousel-button { min-height: 44px; padding: 8px 14px; border: 1px solid #777; border-radius: 7px; background: #fff; color: #174c52; font: inherit; cursor: pointer; }
+    .carousel-button:hover { background: #f3f3f3; }
+    .carousel-position { text-align: center; font-size: .9rem; }
+    .carousel-pickers { grid-column: 1 / -1; display: flex; justify-content: center; margin-top: -8px; }
+    .carousel-picker { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .carousel-picker::after { content: ""; width: 10px; height: 10px; border: 1px solid #555; border-radius: 50%; background: #fff; }
+    .carousel-picker[aria-current="true"]::after { background: #174c52; border-color: #174c52; }
     figure { min-width: 0; margin: 0; padding: 16px; border: 1px solid #ccc; border-radius: 9px; }
-    .photo-link { display: flex; height: 210px; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .photo-link { display: flex; height: clamp(240px, 50vw, 380px); align-items: center; justify-content: center; margin-bottom: 16px; }
     .photo-link img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
     figcaption { font-size: .9rem; }
     figcaption strong { display: block; margin-bottom: 6px; }
@@ -35,14 +50,12 @@
     .next { margin-top: 24px; }
     @media (max-width: 680px) {
       main { padding: 48px 16px; }
-      .gallery { grid-template-columns: 1fr; }
-      .photo-link { height: 250px; }
     }
   </style>
 <link rel="stylesheet" href="embedded-exercises.css?v=20261229-inline">
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T11:35:18-05:00">12/29/26, 11:35 AM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T11:40:49-05:00">12/29/26, 11:40 AM EST</time></p>
   <main>
     <nav aria-label="Exploded Algebra"><a href="index.html">Home</a></nav>
     <header>
@@ -68,31 +81,43 @@
     <section aria-labelledby="exploded-views">
       <h2 id="exploded-views">Exploded views</h2>
       <p>The name comes from exploded-view diagrams. An exploded view shows the parts of an object separated, with their positions showing how they fit together.</p>
-      <div class="gallery">
-        <figure>
-          <a class="photo-link" href="assets/exploded-views/toy-boat.jpg" aria-label="Open the full-size exploded view of a toy boat">
-            <img src="assets/exploded-views/toy-boat.jpg" width="1280" height="1162" decoding="async" alt="A toy boat with its hull, cabin, roof, and other parts separated above two views of the assembled boat.">
-          </a>
-          <figcaption><strong>A toy boat</strong>The hull, cabin, roof, and other parts are separated above the assembled boat.
-            <span class="credit">3DBenchy illustration by CreativeTools. <a href="https://commons.wikimedia.org/wiki/File:3DBenchy_multi-part_exploded_view_illustration.jpg">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <a class="photo-link" href="assets/exploded-views/game-controller.png" aria-label="Open the full-size exploded view of a game controller">
-            <img src="assets/exploded-views/game-controller-preview.png" width="960" height="1143" decoding="async" alt="A Google Stadia game controller with the top shell, circuit board, and lower housing separated vertically.">
-          </a>
-          <figcaption><strong>A game controller</strong>The top shell, circuit board, and lower housing are separated vertically.
-            <span class="credit">Google Stadia controller diagram by zerforschung.org. <a href="https://commons.wikimedia.org/wiki/File:Exploded-view-drawing_Google_Stadia_Controller_(transparent_bg).png">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <a class="photo-link" href="assets/exploded-views/ball-bearing.png" aria-label="Open the full-size exploded view of a ball bearing">
-            <img src="assets/exploded-views/ball-bearing.png" width="1660" height="1286" decoding="async" alt="A ball bearing with its rings, balls, retaining cages, and small fasteners separated along the assembly direction.">
-          </a>
-          <figcaption><strong>A ball bearing</strong>The rings, balls, cages, and fasteners are arranged along the assembly direction.
-            <span class="credit">“SolidWorks Exploded View of Bearing” by ExcitedGamer18. <a href="https://commons.wikimedia.org/wiki/File:SolidWorks_Exploded_View_of_Bearing.png">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Image unchanged.</span>
-          </figcaption>
-        </figure>
+      <div class="exploded-carousel" data-exploded-carousel role="region" aria-roledescription="carousel" aria-label="Exploded-view examples">
+        <div class="gallery" id="exploded-view-slides" data-carousel-track tabindex="0" aria-label="Diagrams. Use the left and right arrow keys to browse.">
+          <figure aria-roledescription="slide" aria-label="1 of 3: A toy boat">
+            <a class="photo-link" href="assets/exploded-views/toy-boat.jpg" aria-label="Open the full-size exploded view of a toy boat">
+              <img src="assets/exploded-views/toy-boat.jpg" width="1280" height="1162" decoding="async" alt="A toy boat with its hull, cabin, roof, and other parts separated above two views of the assembled boat.">
+            </a>
+            <figcaption><strong>A toy boat</strong>The hull, cabin, roof, and other parts are separated above the assembled boat.
+              <span class="credit">3DBenchy illustration by CreativeTools. <a href="https://commons.wikimedia.org/wiki/File:3DBenchy_multi-part_exploded_view_illustration.jpg">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
+            </figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="2 of 3: A game controller">
+            <a class="photo-link" href="assets/exploded-views/game-controller.png" aria-label="Open the full-size exploded view of a game controller">
+              <img src="assets/exploded-views/game-controller-preview.png" width="960" height="1143" decoding="async" alt="A Google Stadia game controller with the top shell, circuit board, and lower housing separated vertically.">
+            </a>
+            <figcaption><strong>A game controller</strong>The top shell, circuit board, and lower housing are separated vertically.
+              <span class="credit">Google Stadia controller diagram by zerforschung.org. <a href="https://commons.wikimedia.org/wiki/File:Exploded-view-drawing_Google_Stadia_Controller_(transparent_bg).png">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
+            </figcaption>
+          </figure>
+          <figure aria-roledescription="slide" aria-label="3 of 3: A ball bearing">
+            <a class="photo-link" href="assets/exploded-views/ball-bearing.png" aria-label="Open the full-size exploded view of a ball bearing">
+              <img src="assets/exploded-views/ball-bearing.png" width="1660" height="1286" decoding="async" alt="A ball bearing with its rings, balls, retaining cages, and small fasteners separated along the assembly direction.">
+            </a>
+            <figcaption><strong>A ball bearing</strong>The rings, balls, cages, and fasteners are arranged along the assembly direction.
+              <span class="credit">“SolidWorks Exploded View of Bearing” by ExcitedGamer18. <a href="https://commons.wikimedia.org/wiki/File:SolidWorks_Exploded_View_of_Bearing.png">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Image unchanged.</span>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="carousel-controls" data-carousel-controls hidden>
+          <button class="carousel-button" type="button" data-carousel-previous aria-controls="exploded-view-slides" aria-label="Previous diagram">Previous</button>
+          <span class="carousel-position" data-carousel-position role="status" aria-live="polite" aria-atomic="true">1 of 3</span>
+          <button class="carousel-button" type="button" data-carousel-next aria-controls="exploded-view-slides" aria-label="Next diagram">Next</button>
+          <div class="carousel-pickers" role="group" aria-label="Choose a diagram">
+            <button class="carousel-picker" type="button" data-carousel-slide="0" aria-controls="exploded-view-slides" aria-label="Show the toy boat" aria-current="true"></button>
+            <button class="carousel-picker" type="button" data-carousel-slide="1" aria-controls="exploded-view-slides" aria-label="Show the game controller" aria-current="false"></button>
+            <button class="carousel-picker" type="button" data-carousel-slide="2" aria-controls="exploded-view-slides" aria-label="Show the ball bearing" aria-current="false"></button>
+          </div>
+        </div>
       </div>
     </section>
 
