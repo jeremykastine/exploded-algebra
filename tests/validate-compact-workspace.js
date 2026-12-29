@@ -75,6 +75,19 @@ close(view.left+view.width/2,355);
 assert.equal(layout.seam,seamWithCard,'Showing a given card never moves the expression or toolbar vertically');
 layout.setRewriteHeight(0);
 assert.equal(layout.height,heightWithoutCard,'The extra space is removed when no card remains');
+for(const zoom of [.5,.75,1,2]){
+    layout.setScale(zoom);
+    for(const height of [20,300,80,10]){
+        const current={left:20,top:20,right:180,bottom:20+height};
+        view=layout.position(current);
+        close(view.top,12);
+        close(view.scale,zoom);
+        close(parseFloat(toolbar.style.top),height*zoom+12);
+        close(view.left+view.width/2,355);
+        assert.equal(layout.height,Math.ceil(height*zoom+12+390*4/9+8),
+            'The embed tracks the displayed expression without reserving headroom for other steps');
+    }
+}
 
 // Card coordinates cancel pan and keep the card below, and centered on, the pencil.
 const cardPositions={};
@@ -130,6 +143,33 @@ const setup=text=>{
     vm.runInContext('layoutExpressionWithSettings(expressionRoot,measure,SETTINGS,20,20)',scope);
     return scope.expressionRoot;
 };
+// Render the current expression without painting an enclosing background or border.
+load('drawExpression');
+let rendered=0;
+const attributes={};
+const noop=()=>{};
+Object.assign(scope,{
+    compilingMoves:false,initialWorkspaceBoxWidth:1,workspaceViewManuallyPanned:false,workspaceRewriteFlight:null,
+    workspacePanX:0,workspacePanY:0,selection:{node:null},uiState:{stage:'idle'},
+    workspaceSvg:{setAttribute:(name,value)=>{attributes[name]=value;}},
+    svgContainer:{clientWidth:300,clientHeight:200},
+    ctx:{clearRect:noop,fillRect(){assert.fail('Current expressions must not paint a background');},
+        strokeRect(){assert.fail('Current expressions must not paint a box');}},
+    updateWorkspaceToolbar:noop,renderCurrentExpressionDisplay:noop,isIntegratedExpressionBuilder:()=>false,
+    isInContextReplacementBuilder:()=>false,
+    layoutExpression(node){scope.toLayout=node;vm.runInContext('layoutExpressionWithSettings(toLayout,measure,SETTINGS,20,20)',scope);},
+    drawWorkspaceExpressions(node){return {left:node.left(),top:node.top(),right:node.right(),bottom:node.bottom()};},
+    getSvgWidth:()=>300,getSvgHeight:()=>200,setSvgSize:noop,drawNodeRecursive(){rendered++;},
+    hideBuilderRewritePreview:noop,drawExpressionBuilderHighlights:noop,drawDemoSelectionPrompt:noop,
+    drawWorkspaceRewriteFlight:noop,applyWorkspaceZoomSizing:noop,setWorkspacePan:noop
+});
+for(const playback of [false,true]){
+    setup('((2)+(3))');
+    scope.workspaceRewriteLists=playback?{bounds:{left:20,top:20,right:80,bottom:100}}:null;
+    scope.drawExpression();
+    assert.equal(attributes['data-current-expression-bounds'].split(' ').length,4);
+}
+assert.equal(rendered,2);
 let expression=setup('(((2)+(3))*(4))');
 let selected=expression.args[0];
 const from={x:selected.left()-1,y:selected.top()-1}, to={x:selected.right()+1,y:selected.bottom()+1};

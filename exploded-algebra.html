@@ -3880,17 +3880,20 @@
         #expressionWorkspaceSvg:focus { outline: none; }
         #expressionWorkspaceSvg[data-playback-layout] { overflow: visible; }
         .workspace-rewrite-slot {
-            fill: #eef5ff;
+            fill: none;
             stroke: #637d9a;
             stroke-width: 1.5;
             stroke-dasharray: 5 3;
             pointer-events: none;
         }
         #svgContainer {
-            background-color: #e8f5e9;
+            background-color: transparent;
         }
         body.workspace-introduction-active #bottomControlsPanel { visibility: hidden; }
-        .workspace-rewrite-card-face,
+        .workspace-rewrite-card-face {
+            fill: none;
+            stroke: none;
+        }
         .workspace-playback-endpoint-face {
             fill: none;
             stroke: #7d8389;
@@ -3912,8 +3915,8 @@
         }
         .workspace-rewrite-next[aria-disabled="false"] .workspace-rewrite-card-face,
         .workspace-rewrite-flying .workspace-rewrite-card-face {
-            fill: #fff;
-            stroke: #637d9a;
+            fill: none;
+            stroke: none;
         }
         .workspace-rewrite-next:focus-visible .workspace-rewrite-card-face {
             stroke-width: 2;
@@ -4346,7 +4349,8 @@
             outline: none;
         }
         body.demo-mode-active .workspace-rewrite-card.demo-target-button .workspace-rewrite-card-face {
-            fill: #def7e5;
+            fill: none;
+            stroke: none;
         }
         .workspace-dialog::backdrop { background: rgba(25, 35, 50, 0.45); }
         .workspace-dialog h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
@@ -4427,10 +4431,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261229-bottom-tools">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261229-transparent">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-29T12:48:52-05:00">12/29/26, 12:48 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-29T15:18:40-05:00">12/29/26, 3:18 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4561,8 +4565,8 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261229-bottom-tools"></script>
-    <script src="exploded-algebra-tool.js?v=20261229-bottom-tools"></script>
+    <script src="compact-workspace.js?v=20261229-transparent"></script>
+    <script src="exploded-algebra-tool.js?v=20261229-transparent"></script>
 
 </body>
 </html>

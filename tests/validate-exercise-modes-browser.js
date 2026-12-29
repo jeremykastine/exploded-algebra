@@ -481,7 +481,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 assert((await state()).complete);
             } else await follow();
         }
-        // A real shortcut card has shaded faces, no green perimeter, and remains clickable.
+        // A real shortcut card has a transparent face, no border, and remains clickable.
         fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(12*34*5*6*7)',destination:'(85680)',
             building:[],rewrites:[['(12*34*5*6*7)','(85680)']],solution:[
                 {type:'select',expression:'(12*34*5*6*7)',path:[],firstPart:0,lastPart:4,clicks:[{path:[],firstPart:0,lastPart:4}]},
@@ -511,12 +511,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(styles.shadow,'none');
             assert.equal(styles.faces.length,1);
             for(const face of styles.faces) {
-                assert.equal(face.fill,'rgb(222, 247, 229)','The visible pre card is light green');
-                assert.notEqual(face.stroke,'rgb(25, 128, 56)','Tour does not outline the card in green');
+                assert.equal(face.fill,'none','The given card has a transparent background');
+                assert.equal(face.stroke,'none','The given card has no surrounding box');
             }
             await card.locator('.workspace-rewrite-card-hit-area').click();
             await settle();
-            assert((await state()).complete,'The shaded card can be clicked to complete a rewrite');
+            assert((await state()).complete,'The transparent card can be clicked to complete a rewrite');
             const afterBox=await box();
             assert(afterBox.width<beforeBox.width-10,'The rewrite changes the current box width');
             assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),0);

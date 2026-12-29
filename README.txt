@@ -180,7 +180,7 @@ automatically without another press. This applies to three or more pieces,
 including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
-The workspace background is light green. Only the pre card for the next
+The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. Only the pre card for the next
 supplied rewrite is displayed, directly below the Manual Rewrite pencil.
 Pressing the pencil immediately replaces that preview with the post card in
 the same position, with no display delay. Releasing restores the pre card;
@@ -257,20 +257,20 @@ The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
 over the toolbar at the exact Zoom menu setting. Toolbar side handles resize or
 shift the toolbar horizontally; they never change the expression zoom. Every
-animation frame keeps the expression's lower edge at the toolbar's fixed upper
-edge, so expression growth extends upward. Space for the recorded expressions is
-reserved when the exercise loads. Changing Zoom explicitly resizes that space.
+animation frame keeps the expression's lower edge attached to the toolbar.
+The compact height follows the displayed expression with a 12-pixel top buffer;
+it does not reserve empty space for expressions in future steps.
 
 Clicking extends a selection; dragging selects a rectangular region. Neither
 gesture pans the embedded workspace. Reset and mode changes stay in the player,
 and downloading JSON in an embed does not open a playback tab. The read-aloud
 introduction retains its static prose and descriptions alongside its inline player.
 
-node tests/validate-compact-workspace.js checks centering, exact zoom, fixed
-animation edges, toolbar resizing, selection rectangles and page integration.
+node tests/validate-compact-workspace.js checks centering, exact zoom, tight
+transparent expression layout, toolbar resizing, selection rectangles and page integration.
 
 The three-row action toolbar places addition/multiplication/inverse controls in
 the first two rows, with distribute/factor, pencil and Menu in the bottom row.
 Undo occupies the two rows above Menu. The four-row expression builder keeps its
 existing key positions. Given cards stay centered below the pencil, and embedded
-players reserve room for them without moving the expression/toolbar seam.
+players reserve room for them below the toolbar.

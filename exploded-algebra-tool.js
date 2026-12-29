@@ -4786,7 +4786,7 @@ Promise.resolve().then(() => {
             currentExpressionRoot = normalizeExpressionTree(currentExpressionRoot);
             expressionRoot = currentExpressionRoot;
             if (!compilingMoves && !restoringGuidedUndo && window.ExplodedAlgebraCompact?.workspace) {
-                prepareCompactWorkspace(level);
+                window.ExplodedAlgebraCompact.workspace.prepare();
             }
             workspaceZoom = 1;
             workspacePanX = 0;
@@ -4896,6 +4896,7 @@ Promise.resolve().then(() => {
             }
             SETTINGS.sumGap = 14;
             SETTINGS.productGap = 14;
+            SETTINGS.expressionOutline = false;
             document.body.classList.toggle("preview-comparison-disabled", STEP_PREVIEW_COMPARISON_DISABLED_FOR_NOW);
             layoutFloatingPalette();
             setStepsTextSizePreference("medium");
@@ -5461,28 +5462,6 @@ ctx.font = SETTINGS.textFont;
 
         const WORKSPACE_INTRODUCTION_HOLD_MS = 1000;
         const WORKSPACE_INTRODUCTION_PAN_MS = 900;
-        function prepareCompactWorkspace(level) {
-            const texts = new Set([level.startExpression, level.finalExpression]);
-            const collect = value => {
-                if (!value || typeof value !== "object") return;
-                for (const [key, item] of Object.entries(value)) {
-                    if (["expression", "beforeExpression", "resultExpression", "from", "to"].includes(key) && typeof item === "string") texts.add(item);
-                    else if (item && typeof item === "object") collect(item);
-                }
-            };
-            collect(loadedExerciseData);
-            let width = 1, height = 1;
-            for (const text of texts) {
-                if (!text) continue;
-                try {
-                    const root = normalizeExpressionTree(textToExpression(text));
-                    measureNodeWithContext(root, ctx, SETTINGS);
-                    width = Math.max(width, root.layout.width + 20);
-                    height = Math.max(height, root.layout.height + 20);
-                } catch { /* Old recordings can include partial builder text. */ }
-            }
-            window.ExplodedAlgebraCompact.workspace.prepare({width, height});
-        }
         function getWorkspaceIntroductionView(name) {
             const lists = workspaceRewriteLists;
             if (!lists?.endpoints) return null;
@@ -7329,6 +7308,7 @@ ctx.font = SETTINGS.textFont;
                 workspaceHomeTop = null;
                 workspaceRewriteLists = null;
                 workspaceSvg.replaceChildren();
+                workspaceSvg.removeAttribute("data-current-expression-bounds");
                 return;
             }
 
@@ -7353,22 +7333,11 @@ ctx.font = SETTINGS.textFont;
                 right: explodedDisplayRoot.right() + outline, bottom: explodedDisplayRoot.bottom() + outline
             };
             const boxWidth = box.right - box.left;
-            const boxHeight = box.bottom - box.top;
+            workspaceSvg.setAttribute("data-current-expression-bounds", [box.left, box.top, box.right, box.bottom].join(" "));
             if (initialWorkspaceBoxWidth === null) {
                 initialWorkspaceBoxWidth = boxWidth;
                 layoutFloatingPalette();
             }
-            ctx.save();
-            ctx.fillStyle = "#ffffff";
-            ctx.globalAlpha = 1;
-            ctx.fillRect(box.left, box.top, boxWidth, boxHeight);
-            if (workspaceRewriteLists && SETTINGS.expressionOutline !== false) {
-                ctx.strokeStyle = "#444444";
-                ctx.lineWidth = getStructuralStrokeWidth(SETTINGS);
-                ctx.setLineDash([]);
-                ctx.strokeRect(box.left, box.top, boxWidth, boxHeight);
-            }
-            ctx.restore();
             workspaceDisplayBounds = {
                 left: explodedDisplayRoot.left(),
                 top: explodedDisplayRoot.top(),
@@ -7410,9 +7379,6 @@ ctx.font = SETTINGS.textFont;
                 drawSelectionAndPreview();
             }
 
-            if (!workspaceRewriteLists) {
-                drawExpressionOutlineToContext(explodedDisplayRoot, ctx, { ...SETTINGS, expressionOutlineColor: "#444444" });
-            }
             drawDemoSelectionPrompt();
             drawWorkspaceRewriteFlight();
             if (!workspaceViewManuallyPanned && builder) {

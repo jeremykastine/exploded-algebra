@@ -11,7 +11,7 @@ const ExplodedAlgebraCompact = (() => {
     }
 
     function create({ svg, viewport, toolbar, change }) {
-        const state = { seam: 180, reservedHeight: 108, requestedScale: 1,
+        const state = { seam: 12, requestedScale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
         function layoutToolbar() {
@@ -35,10 +35,10 @@ const ExplodedAlgebraCompact = (() => {
         }
 
         return Object.assign(state, {
-            prepare(size) {
+            prepare() {
                 state.requestedScale = 1;
-                state.reservedHeight = Math.max(56, size.height * 1.35);
-                state.seam = Math.ceil(state.reservedHeight + 72);
+                state.box = null;
+                state.seam = 12;
                 layoutToolbar();
             },
             layoutToolbar,
@@ -58,11 +58,11 @@ const ExplodedAlgebraCompact = (() => {
             },
             setScale(scale) {
                 state.requestedScale = clamp(scale, .1, 4);
-                state.seam = Math.ceil(state.reservedHeight * state.requestedScale + 72);
                 change();
             },
             position(box) {
                 state.box = box;
+                state.seam = Math.max(0, box.bottom - box.top) * state.requestedScale + 12;
                 layoutToolbar();
                 const center = state.toolbarLeft + state.toolbarWidth / 2;
                 state.view = fit(box, state.seam, state.requestedScale, center);

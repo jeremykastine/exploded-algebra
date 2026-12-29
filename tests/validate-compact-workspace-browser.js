@@ -29,6 +29,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
 const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
 const anchored=view=>{
     close(view.bottom,view.toolbar.top,'The lower expression edge meets the toolbar');
+    close(view.top,12,'Only a small buffer remains above the visible expression');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){
         close(view.card.top,view.pencil.bottom+20,'The given card stays below the pencil');
@@ -77,7 +78,6 @@ const anchored=view=>{
         close(view.right-view.left,(original.right-original.left)*.75,'Menu zoom sets the exact expression size');
         await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b&embed=1');
         await page.waitForFunction(()=>window.compactCheck?.state().next);
-        const seam=(await page.evaluate(()=>compactCheck.geometry())).toolbar.top;
         for(let step=0;step<100 && !(await page.evaluate(()=>compactCheck.state())).complete;step++){
             assert.notEqual(await page.evaluate(()=>compactCheck.replay()),false);
             const samples=await page.evaluate(async()=>{
@@ -85,7 +85,7 @@ const anchored=view=>{
                 do{samples.push(compactCheck.geometry());if(!compactCheck.state().busy)break;await new Promise(requestAnimationFrame);}while(samples.length<1200);
                 return samples;
             });
-            for(const sample of samples){anchored(sample);close(sample.toolbar.top,seam,'The seam stays fixed through every animation');assert.equal(sample.zoom,1);}
+            for(const sample of samples){anchored(sample);close(sample.top,12,'Every animation frame fits its visible expression');assert.equal(sample.zoom,1);}
         }
         assert((await page.evaluate(()=>compactCheck.state())).complete,'The entire embedded tour reaches its destination');
         await page.goto(base+'/What-is-exploded-algebra.html');
