@@ -100,10 +100,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         console.log('JSON option, hidden inputs, keyboard, export, Reset, mode switching and unrestricted recovery passed.');
 
         await page.goto(`${base}/Origin-story.html`);
-        await page.waitForFunction(() => document.querySelectorAll('.dream-toggle:not([hidden])').length === 7);
+        await page.waitForFunction(() => document.querySelectorAll('.dream-preview svg').length === 7);
         assert.equal(await page.locator('.dream-preview svg').count(), 7);
         assert.equal(await page.locator('#memory-diagram svg').count(), 1);
-        assert.equal(await page.locator('iframe').count(), 0, 'Apps load only when the reader asks');
+        assert.equal(await page.locator('.dream-player iframe').count(), 7, 'Every dream has an inline player');
+        assert.equal(await page.locator('.dream-link, .dream-toggle').count(), 0, 'Dreams never require navigation or opening another player');
         await page.locator('#memory-toggle').click();
         assert.equal(await page.locator('#memory-diagram').isVisible(), false);
         await page.locator('#memory-toggle').click();
@@ -118,13 +119,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#another-count').click();
         assert.match(await page.locator('#comparison-results').textContent(), /100.*100/s);
         const first = page.locator('.dream').first();
-        await first.locator('.dream-toggle').click();
+        await first.locator('iframe').scrollIntoViewIfNeeded();
         await page.waitForFunction(() => document.querySelector('.dream-player iframe')?.contentWindow?.storyTest?.state().hidden);
         const frame = page.frames().find(candidate => candidate.url().includes('file=exercises/story-turning.json'));
         await frame.waitForFunction(() => window.storyTest?.state().hidden);
         assert.equal(await frame.locator('[data-contextual-rule-pair="inverse"]').count(), 0);
-        await first.locator('.dream-toggle').click();
-        assert.equal(await page.locator('iframe').count(), 0);
+        assert.equal(await frame.locator('body').evaluate(body => body.classList.contains('compact-workspace')), true);
+        assert.equal(await frame.locator('[data-workspace-exploded]').count(), 0, 'Embedded players omit origin and destination cards');
+        assert.equal(page.url(), `${base}/Origin-story.html`);
 
         for (const viewport of [{ width: 1100, height: 850 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
             await page.setViewportSize(viewport);
@@ -132,13 +134,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         }
         // A real mobile embed gets the same JSON setting and a usable viewport.
         await page.setViewportSize({ width: 390, height: 844 });
-        await first.locator('.dream-toggle').click();
+        await first.locator('iframe').scrollIntoViewIfNeeded();
         await page.waitForFunction(() => document.querySelector('.dream-player iframe')?.contentWindow?.storyTest?.state().hidden);
         const mobileFrame = page.frames().find(candidate => candidate.url().includes('file=exercises/story-turning.json'));
         await mobileFrame.waitForFunction(() => window.storyTest?.state().hidden);
         await mobileFrame.evaluate(()=>storyTest.skipIntroduction());
         assert(await mobileFrame.locator('#bottomControlsPanel').isVisible());
-        await first.locator('.dream-toggle').click();
+        await first.locator('iframe').scrollIntoViewIfNeeded();
         await page.locator('#first-dream').scrollIntoViewIfNeeded();
         if (process.env.STORY_SCREENSHOT) await page.screenshot({ path: process.env.STORY_SCREENSHOT });
         await page.goto(`${base}/index.html`);

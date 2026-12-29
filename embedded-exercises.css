@@ -1,0 +1,7 @@
+.inline-exercise { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 20px 0 28px; padding: 0; border: 1px solid #c7d3d0; border-radius: 8px; overflow: hidden; background: #fff; }
+.inline-exercise-title { margin: 0 !important; padding: 9px 12px; color: #244d40; background: #f1f6f3; font: 600 14px/1.4 Verdana, Arial, sans-serif; }
+.inline-exercise iframe { display: block; box-sizing: border-box; width: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; background: #fff; }
+.inline-exercise-hint { margin: 0 !important; padding: 7px 12px; color: #53605b; font: 12px/1.5 Verdana, Arial, sans-serif; }
+.dream:has(.inline-exercise) .dream-preview { display: none; }
+.dream-player:has(.inline-exercise) { margin: 0; }
+@media print { .inline-exercise iframe, .inline-exercise-hint { display: none; } }

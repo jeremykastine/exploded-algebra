@@ -2242,6 +2242,7 @@ Promise.resolve().then(() => {
         }
 
         function rememberFloatingPalettePreference() {
+            if (window.ExplodedAlgebraCompact?.workspace) return;
             if (!bottomControlsPanel) {
                 return;
             }
@@ -2257,6 +2258,12 @@ Promise.resolve().then(() => {
 
         function layoutFloatingPalette() {
             if (!bottomControlsPanel) {
+                return;
+            }
+            if (window.ExplodedAlgebraCompact?.workspace) {
+                window.ExplodedAlgebraCompact.workspace.layoutToolbar();
+                applyResponsiveMainButtonSize();
+                positionNextWorkspaceRewrite();
                 return;
             }
             refreshFloatingPaletteSafeArea();
@@ -2422,6 +2429,12 @@ Promise.resolve().then(() => {
         }
 
         function adjustFloatingPalette(action, offsetX, startRect, bounds) {
+            if (window.ExplodedAlgebraCompact?.workspace) {
+                window.ExplodedAlgebraCompact.workspace.adjustToolbar(action, offsetX, startRect);
+                applyResponsiveMainButtonSize();
+                positionNextWorkspaceRewrite();
+                return;
+            }
             const limits = getFloatingPaletteLimits(bounds);
             const resizeLeft = action === "resize-left";
             const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
@@ -3497,7 +3510,9 @@ Promise.resolve().then(() => {
             // Open during the menu click, before triggering the download, to retain
             // the browser's user activation. The recording stays out of the URL.
             let player = null;
-            try { player = window.open("about:blank", "_blank"); } catch {} // The JSON can still download if tabs are blocked.
+            if (!window.ExplodedAlgebraCompact?.workspace) {
+                try { player = window.open("about:blank", "_blank"); } catch {} // The JSON can still download if tabs are blocked.
+            }
             const link = document.createElement("a");
             link.href = url;
             link.download = fileName;
@@ -3505,6 +3520,7 @@ Promise.resolve().then(() => {
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+            if (window.ExplodedAlgebraCompact?.workspace) return;
             if (!player) {
                 showWorkspaceError("JSON downloaded. Allow pop-ups to open its playback in a new tab.");
                 return;
@@ -4767,6 +4783,9 @@ Promise.resolve().then(() => {
             currentExpressionRoot = textToExpression(level.startExpression);
             currentExpressionRoot = normalizeExpressionTree(currentExpressionRoot);
             expressionRoot = currentExpressionRoot;
+            if (!compilingMoves && !restoringGuidedUndo && window.ExplodedAlgebraCompact?.workspace) {
+                prepareCompactWorkspace(level);
+            }
             workspaceZoom = 1;
             workspacePanX = 0;
             workspacePanY = 0;
@@ -4867,6 +4886,12 @@ Promise.resolve().then(() => {
         }
 
         function initializeExplodedAlgebra() {
+            if (playerQuery.get("embed") === "1" && window.ExplodedAlgebraCompact) {
+                window.ExplodedAlgebraCompact.workspace = window.ExplodedAlgebraCompact.create({
+                    svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel,
+                    change: () => { applyResponsiveMainButtonSize(); drawExpression(); }
+                });
+            }
             SETTINGS.sumGap = 14;
             SETTINGS.productGap = 14;
             document.body.classList.toggle("preview-comparison-disabled", STEP_PREVIEW_COMPARISON_DISABLED_FOR_NOW);
@@ -5246,6 +5271,17 @@ ctx.font = SETTINGS.textFont;
         let responsiveLayoutFrame = null;
         let pendingResponsiveWorkspaceView = null;
         function applyWorkspaceZoomSizing() {
+            if (window.ExplodedAlgebraCompact?.workspace && workspaceDisplayBounds) {
+                const padding = SETTINGS.expressionOutline === false ? 0 : getExpressionOutlinePadding(SETTINGS);
+                const box = workspaceRewriteLists?.bounds ?? {
+                    left: workspaceDisplayBounds.left - padding, right: workspaceDisplayBounds.right + padding,
+                    top: workspaceDisplayBounds.top - padding, bottom: workspaceDisplayBounds.bottom + padding
+                };
+                const view = window.ExplodedAlgebraCompact.workspace.position(box);
+                workspaceZoom = view.scale;
+                workspacePanX = view.x;
+                workspacePanY = view.y;
+            }
             const width = getSvgWidth(workspaceSvg);
             const height = getSvgHeight(workspaceSvg);
             const scaledWidth = width * workspaceZoom;
@@ -5370,6 +5406,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function setWorkspacePan(x, y) {
+            if (window.ExplodedAlgebraCompact?.workspace) { applyWorkspaceZoomSizing(); return; }
             const clamped = clampWorkspacePan(x, y);
             workspacePanX = clamped.x;
             workspacePanY = clamped.y;
@@ -5377,6 +5414,10 @@ ctx.font = SETTINGS.textFont;
         }
 
         function setWorkspaceZoomPreset(zoom) {
+            if (window.ExplodedAlgebraCompact?.workspace) {
+                window.ExplodedAlgebraCompact.workspace.setScale(zoom);
+                return;
+            }
             workspaceZoom = zoom;
             workspaceViewManuallyPanned = false;
             applyWorkspaceZoomSizing();
@@ -5418,6 +5459,28 @@ ctx.font = SETTINGS.textFont;
 
         const WORKSPACE_INTRODUCTION_HOLD_MS = 1000;
         const WORKSPACE_INTRODUCTION_PAN_MS = 900;
+        function prepareCompactWorkspace(level) {
+            const texts = new Set([level.startExpression, level.finalExpression]);
+            const collect = value => {
+                if (!value || typeof value !== "object") return;
+                for (const [key, item] of Object.entries(value)) {
+                    if (["expression", "beforeExpression", "resultExpression", "from", "to"].includes(key) && typeof item === "string") texts.add(item);
+                    else if (item && typeof item === "object") collect(item);
+                }
+            };
+            collect(loadedExerciseData);
+            let width = 1, height = 1;
+            for (const text of texts) {
+                if (!text) continue;
+                try {
+                    const root = normalizeExpressionTree(textToExpression(text));
+                    measureNodeWithContext(root, ctx, SETTINGS);
+                    width = Math.max(width, root.layout.width + 20);
+                    height = Math.max(height, root.layout.height + 20);
+                } catch { /* Old recordings can include partial builder text. */ }
+            }
+            window.ExplodedAlgebraCompact.workspace.prepare({width, height});
+        }
         function getWorkspaceIntroductionView(name) {
             const lists = workspaceRewriteLists;
             if (!lists?.endpoints) return null;
@@ -5462,6 +5525,7 @@ ctx.font = SETTINGS.textFont;
 
         function startWorkspaceIntroduction(onComplete) {
             cancelWorkspaceIntroduction();
+            if (window.ExplodedAlgebraCompact?.workspace) { onComplete?.(); return; }
             if (!workspaceRewriteLists?.endpoints) { onComplete?.(); return; }
             const introduction = { timer: null, frame: null, phase: "origin", onComplete };
             workspaceIntroduction = introduction;
@@ -6994,6 +7058,12 @@ ctx.font = SETTINGS.textFont;
             lists.remaining.style.display = visible ? "" : "none";
             if (!visible) return;
             const container = svgContainer.getBoundingClientRect();
+            if (window.ExplodedAlgebraCompact?.workspace) {
+                card.x = (container.width - 12 - workspacePanX) / workspaceZoom - card.width;
+                card.y = (6 - workspacePanY) / workspaceZoom;
+                card.element.setAttribute("transform", `translate(${card.x} ${card.y})`);
+                return;
+            }
             // Cancel the workspace translation while retaining its zoom. The
             // card follows the pencil when the toolbar changes size.
             card.x = (button.left + button.width / 2 - container.left - workspacePanX) / workspaceZoom - card.width / 2;
@@ -7069,9 +7139,11 @@ ctx.font = SETTINGS.textFont;
                     card.element.removeAttribute("aria-disabled");
                 }
             });
-            workspaceSvg.appendChild(original.element);
-            workspaceSvg.appendChild(destination.element);
-            shiftWorkspaceRewriteLists();
+            if (!window.ExplodedAlgebraCompact?.workspace) {
+                workspaceSvg.appendChild(original.element);
+                workspaceSvg.appendChild(destination.element);
+                shiftWorkspaceRewriteLists();
+            }
 
             let label = `Current expression: ${currentText}`;
             if (next) {
@@ -7080,6 +7152,7 @@ ctx.font = SETTINGS.textFont;
             }
             workspaceSvg.setAttribute("role", "group");
             workspaceSvg.setAttribute("aria-label", label);
+            if (window.ExplodedAlgebraCompact?.workspace) return bounds;
             const scene = { ...bounds };
             for (const box of [
                 { ...endpoints.origin, width: original.width, height: original.height },
@@ -13973,7 +14046,37 @@ ctx.font = SETTINGS.textFont;
 
         function releaseWorkspacePointer() {
             workspacePointerStart = null;
+            window.ExplodedAlgebraCompact?.workspace?.clearSelection();
             document.body.classList.remove("workspace-panning");
+        }
+
+        function findWorkspaceRectangleTarget(from, to) {
+            const left = Math.min(from.x, to.x), right = Math.max(from.x, to.x);
+            const top = Math.min(from.y, to.y), bottom = Math.max(from.y, to.y);
+            const inside = (x, y) => x >= left && x <= right && y >= top && y <= bottom;
+            const paths = [];
+            const visit = (node, path) => {
+                if (node.left() >= left && node.right() <= right && node.top() >= top && node.bottom() <= bottom) {
+                    paths.push(path);
+                    return;
+                }
+                if (node.type === "value") {
+                    if (inside((node.left() + node.right()) / 2, (node.top() + node.bottom()) / 2)) paths.push(path);
+                } else {
+                    if (node.type === "inv" && inside((node.left() + node.right()) / 2, (node.top() + getInverseHeaderBottom(node)) / 2)) {
+                        paths.push(path);
+                        return;
+                    }
+                    node.args.forEach((child, index) => visit(child, path.concat(index)));
+                    for (let index = 1; index < node.args.length; index++) {
+                        const x = node.type === "sum" ? (node.left() + node.right()) / 2 : relVLine(node, index);
+                        const y = node.type === "sum" ? relHLine(node, index) : (node.top() + node.bottom()) / 2;
+                        if (inside(x, y)) paths.push(path.concat(index - 1), path.concat(index));
+                    }
+                }
+            };
+            visit(expressionRoot, []);
+            return selectionTargetContainingPaths(paths);
         }
 
         function handleWorkspaceTap(event, start) {
@@ -14030,13 +14133,14 @@ ctx.font = SETTINGS.textFont;
             selectWorkspaceTarget(findNearestVisibleObject(x, y, start.pointerType));
         }
 
-        function selectWorkspaceTarget(target) {
+        function selectWorkspaceTarget(target, replace = false) {
             if (workspaceIntroduction) { finishWorkspaceIntroduction(); if (rewriteMatchingRun) return false; }
             if (workspaceRewriteFlight || uiState.simpleToolAnimation || !target) return false;
             const step = getCurrentDemoStep();
             if (isDemoModeActive() && step?.type !== "select") return false;
             const undoPoint = captureGuidedUndoPoint();
             const selectionUndo = !compilingMoves || isDemoModeActive() ? captureSelectionUndoState() : null;
+            if (replace) clearSelection();
             if (!growSelectionToInclude(target)) {
                 return false;
             }
@@ -14177,6 +14281,18 @@ ctx.font = SETTINGS.textFont;
             pointer.time = event.timeStamp;
             pointer.clientX = event.clientX;
             pointer.clientY = event.clientY;
+            if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun) {
+                const start = workspacePointerStart;
+                if (!start || start.pointerId !== event.pointerId || start.tapBlocked ||
+                    uiState.stage !== "idle" || uiState.simpleToolAnimation ||
+                    (!start.dragging && isWorkspaceTap(event, start))) return;
+                start.dragging = true;
+                window.ExplodedAlgebraCompact.workspace.showSelection(
+                    workspaceClientPointToSvg(start.clientX, start.clientY),
+                    workspaceClientPointToSvg(event.clientX, event.clientY));
+                event.preventDefault();
+                return;
+            }
             if (workspacePinchStart) {
                 const gesture = getWorkspacePinchGeometry();
                 const start = workspacePinchStart;
@@ -14269,6 +14385,15 @@ ctx.font = SETTINGS.textFont;
             const start = workspacePointerStart;
             const wasPinching = !!workspacePinchStart;
             updateWorkspacePan(event);
+            if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun && start) {
+                const target = start.dragging && findWorkspaceRectangleTarget(
+                    workspaceClientPointToSvg(start.clientX, start.clientY),
+                    workspaceClientPointToSvg(event.clientX, event.clientY));
+                removeWorkspacePointer(event);
+                if (target) selectWorkspaceTarget(target, true);
+                else if (!start.dragging && !start.tapBlocked) handleWorkspaceTap(event, start);
+                return;
+            }
             removeWorkspacePointer(event);
             if (!wasPinching && start) {
                 if (start.dragging) startWorkspaceMomentum(start.panSamples, event.timeStamp);
@@ -14289,6 +14414,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function handleWorkspaceWheel(event) {
+            if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun) return;
             if (!currentExpressionRoot || !event.deltaY) return;
             event.preventDefault();
             if (workspaceIntroduction) return;
@@ -14336,6 +14462,10 @@ ctx.font = SETTINGS.textFont;
                     [...workspacePointers.values()].some(pointer => pointer.pointerType !== "touch")))) {
                 return;
             }
+            if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun) {
+                if (workspacePointers.size || uiState.simpleToolAnimation) return;
+                event.preventDefault();
+            }
             const wasCoasting = workspaceMomentumFrame !== null;
             stopWorkspaceMomentum();
             const pointer = {
@@ -14348,7 +14478,7 @@ ctx.font = SETTINGS.textFont;
             };
             workspacePointers.set(event.pointerId, pointer);
             if (workspacePointers.size >= 2) beginWorkspacePinch();
-            else startWorkspacePointer(pointer, wasCoasting || event.defaultPrevented);
+            else startWorkspacePointer(pointer, wasCoasting || (event.defaultPrevented && !window.ExplodedAlgebraCompact?.workspace));
             try {
                 getWorkspaceGestureViewport().setPointerCapture(event.pointerId);
             } catch (error) {

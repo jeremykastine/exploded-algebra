@@ -23,6 +23,7 @@ assert(new Set(lastUpdatedValues).size === 1, "Every HTML page must carry the sa
 assert(/\.page-last-updated \{[\s\S]*?position: fixed;[\s\S]*?top: max\(3px,[\s\S]*?right: max\(5px,[\s\S]*?font-size: 9px;[\s\S]*?pointer-events: none;/.test(lastUpdatedCss), "The shared Last updated marker must remain tiny, fixed in the top-right, and noninteractive");
 const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice" href="([^"]+)">([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
 assert.deepEqual(indexChoices, [
+    { href: "What-is-exploded-algebra.html", label: "What Is Exploded Algebra?" },
     { href: "exploded-algebra.html", label: "Use Exploded Algebra" },
     { href: "Matching.html", label: "Matching Practice" },
     { href: "Introduction.html", label: "Learn About Exploded Algebra" },
@@ -140,8 +141,9 @@ assert(/body\.expression-builder-active \.bottom-controls-panel \{\s*--palette-r
 assert(playerJs.includes("function isPointInsideCurrentSelection(x, y)"), "Selection presses must use the highlighted selection bounds");
 assert(playerJs.includes("function isPointInsideExpression(x, y)"), "Selection presses must distinguish the expression from surrounding workspace");
 assert(/function handleWorkspaceTap\(event, start\) \{[\s\S]*?isPointInsideCurrentSelection\(x, y\) \|\| !isPointInsideExpression\(x, y\)[\s\S]*?cancelCurrentWorkspaceSelection\(\)/.test(playerJs), "Pressing inside the current selection or outside the expression must clear it");
-assert(!playerHtml.includes("workspaceSelectionDragRect") && !playerJs.includes("findWorkspaceRectangleTarget"),
-    "Expression selection must only use taps");
+assert(playerJs.includes("function findWorkspaceRectangleTarget(from, to)") &&
+    playerJs.includes("selectWorkspaceTarget(target, true)"),
+    "Embedded expression selection supports drag rectangles as well as taps");
 assert(!playerJs.includes('action === "cancelSelection"'), "The old Cancel Selection action must be removed");
 assert(!playerJs.includes('data-direct-inverse-number-slot'));
 assert(playerJs.includes('function buildContextualCommuteButtonHtml(toolName)'));

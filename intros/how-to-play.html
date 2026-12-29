@@ -37,9 +37,10 @@
     .card-sample { background: #d9edd8; padding: 0 4px; border: 1px solid #6e9d70; border-radius: 4px; }
     @media(max-width: 600px) { main { padding: 48px 16px 50px; } .pair { grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr); gap:5px; } figure { padding: 10px 3px; } figcaption { font-size:.76rem; } }
   </style>
+<link rel="stylesheet" href="../embedded-exercises.css?v=20261229-inline">
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T10:04:05-05:00">12/29/26, 10:04 AM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-29T11:35:18-05:00">12/29/26, 11:35 AM EST</time></p>
   <main>
     <nav aria-label="Exploded Algebra"><a href="../index.html">Home</a></nav>
     <header>
@@ -63,39 +64,40 @@
       <div class="pair"><figure><figcaption>Current Position</figcaption><svg class="diagram" role="img" aria-label="2 above 7 with a plus sign between" width="50" height="108" viewBox="0 0 50 108"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 0)"><text x="17" y="17">2</text></g><path class="bar" d="M 0 46 H 10 M 24 46 H 34"/><path class="plus" d="M12 46h10 M17 41v10"/><g transform="translate(0 58)"><text x="17" y="17">7</text></g></g></svg></figure><span class="arrow" aria-hidden="true">→</span><figure><figcaption>Destination</figcaption><svg class="diagram" role="img" aria-label="7 above 2 with a plus sign between" width="50" height="108" viewBox="0 0 50 108"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 0)"><text x="17" y="17">7</text></g><path class="bar" d="M 0 46 H 10 M 24 46 H 34"/><path class="plus" d="M12 46h10 M17 41v10"/><g transform="translate(0 58)"><text x="17" y="17">2</text></g></g></svg></figure></div>
       <p>Open the example. The <span class="green-sample">green outline</span> shows you what to select. Tap the plus sign between the two numbers, or tap both numbers. The selected region turns <span class="blue-sample">blue</span>.</p>
       <p>One of the tools at the bottom will now be highlighted in green. Tap it and watch the numbers trade places. You've reached the destination in one move!</p>
-      <a class="try" href="../exploded-algebra.html?file=exercises/swap-terms.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try trading places <span aria-hidden="true">↗</span></a>
-      <p class="note">Each example opens in a new tab so that you can return here.</p>
+      <a class="try" href="../exploded-algebra.html?file=exercises/swap-terms.json&amp;mode=tour-mode-a">Try trading places</a>
+      <p class="note">Try each example directly on this page.</p>
     </section>
     <section aria-labelledby="replace">
       <h2 id="replace">2. Replace just one piece</h2>
       <div class="pair"><figure><figcaption>Current Position</figcaption><svg class="diagram" role="img" aria-label="2 above 3 with plus between, the whole addition to the left of multiplication by 4" width="108" height="108" viewBox="0 0 108 108"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 0)"><g transform="translate(0 0)"><text x="17" y="17">2</text></g><path class="bar" d="M 0 46 H 10 M 24 46 H 34"/><path class="plus" d="M12 46h10 M17 41v10"/><g transform="translate(0 58)"><text x="17" y="17">3</text></g></g><path class="bar" d="M 46 0 V 39 M 46 53 V 92"/><circle cx="46" cy="46" r="3.2"/><g transform="translate(58 29)"><text x="17" y="17">4</text></g></g></svg></figure><span class="arrow" aria-hidden="true">→</span><figure><figcaption>Destination</figcaption><svg class="diagram" role="img" aria-label="5 multiplied by 4" width="108" height="50" viewBox="0 0 108 50"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 0)"><text x="17" y="17">5</text></g><path class="bar" d="M 46 0 V 10 M 46 24 V 34"/><circle cx="46" cy="17" r="3.2"/><g transform="translate(58 0)"><text x="17" y="17">4</text></g></g></svg></figure></div>
       <p>Here the little addition of 2 and 3 is only part of a larger diagram. We can replace that part with 5 without changing the rest of the diagram. Notice that the 4 is still on the right side of the dot.</p>
       <p>Select the smaller diagram on the left, using the green outline as a guide. This time a <span class="card-sample">green rewrite card</span> shows you the before and after of the move. Tap the card and watch it replace the selected part.</p>
-      <a class="try" href="../exploded-algebra.html?file=exercises/visible-grouping.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try replacing one piece <span aria-hidden="true">↗</span></a>
+      <a class="try" href="../exploded-algebra.html?file=exercises/visible-grouping.json&amp;mode=tour-mode-b">Try replacing one piece</a>
     </section>
     <section aria-labelledby="copy">
       <h2 id="copy">3. Make two copies</h2>
       <div class="pair"><figure><figcaption>Current Position</figcaption><svg class="diagram" role="img" aria-label="3 multiplied by the addition of 2 and 4" width="108" height="108" viewBox="0 0 108 108"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 29)"><text x="17" y="17">3</text></g><path class="bar" d="M 46 0 V 39 M 46 53 V 92"/><circle cx="46" cy="46" r="3.2"/><g transform="translate(58 0)"><g transform="translate(0 0)"><text x="17" y="17">2</text></g><path class="bar" d="M 0 46 H 10 M 24 46 H 34"/><path class="plus" d="M12 46h10 M17 41v10"/><g transform="translate(0 58)"><text x="17" y="17">4</text></g></g></g></svg></figure><span class="arrow" aria-hidden="true">→</span><figure><figcaption>Destination</figcaption><svg class="diagram" role="img" aria-label="3 multiplied by 2 above a plus sign; 3 multiplied by 4 below" width="108" height="108" viewBox="0 0 108 108"><g transform="translate(8 8)" aria-hidden="true"><g transform="translate(0 0)"><g transform="translate(0 0)"><text x="17" y="17">3</text></g><path class="bar" d="M 46 0 V 10 M 46 24 V 34"/><circle cx="46" cy="17" r="3.2"/><g transform="translate(58 0)"><text x="17" y="17">2</text></g></g><path class="bar" d="M 0 46 H 39 M 53 46 H 92"/><path class="plus" d="M41 46h10 M46 41v10"/><g transform="translate(0 58)"><g transform="translate(0 0)"><text x="17" y="17">3</text></g><path class="bar" d="M 46 0 V 10 M 46 24 V 34"/><circle cx="46" cy="17" r="3.2"/><g transform="translate(58 0)"><text x="17" y="17">4</text></g></g></g></svg></figure></div>
       <p>This move changes the shape of the whole diagram. On the left, 3 sits beside an addition. On the right, the 3 has been copied to the two rows, with a multiplication dot in each row.</p>
       <p>This is another of the game's allowed moves: both diagrams work out to 18. Select the entire diagram and tap the green tool. Watch how the pieces move instead of disappearing and being replaced by an answer.</p>
-      <a class="try" href="../exploded-algebra.html?file=exercises/how-to-play-copies.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try making two copies <span aria-hidden="true">↗</span></a>
+      <a class="try" href="../exploded-algebra.html?file=exercises/how-to-play-copies.json&amp;mode=tour-mode-a">Try making two copies</a>
     </section>
     <section aria-labelledby="controls">
       <h2 id="controls">Control the playing area</h2>
       <ul>
-        <li><strong>Select:</strong> Tap or click a number or a sign. Tap another piece to extend the selection. Tap inside the selection or on empty space to clear it.</li>
+        <li><strong>Select:</strong> Tap or click a number or a sign, or drag a rectangle around a region. Tap another piece to extend the selection. Tap inside the selection or on empty space to clear it.</li>
         <li><strong>Make a move:</strong> After selecting something, available tools appear in the toolbar. In a tour, green marks the next tool or rewrite card to use.</li>
         <li><strong>Undo:</strong> Use the Undo button to go back one step and try again.</li>
-        <li><strong>Move and zoom:</strong> Drag the playing area to move around it. Pinch to zoom on a touchscreen or roll the mouse wheel on a computer. The menu also has a Zoom option.</li>
-        <li><strong>Move the toolbar:</strong> Drag the grip at the top center. Drag either side handle to resize it.</li>
+        <li><strong>Size and position:</strong> Set the expression size with Zoom in the menu. The expression stays centered above the toolbar, and its lower edge stays fixed while its shape changes.</li>
+        <li><strong>Move the toolbar:</strong> Drag the side handles to make the toolbar larger or smaller, or to shift it left or right. The expression stays centered above it.</li>
         <li><strong>Start again:</strong> Open the menu and choose Reset. You can return to the start of a challenge or choose another way to play it.</li>
       </ul>
     </section>
     <section aria-labelledby="play">
       <h2 id="play">Play with your own diagram</h2>
-      <p>Once you've tried the tours, open Free Play. Try entering 2, then +, then 7, and press Enter to build a diagram. Tap the plus sign and explore the available moves. There is no destination in Free Play: you can see what new equivalent exploded diagrams you can make!</p>
-      <a class="try" href="../exploded-algebra.html" target="_blank" rel="noopener">Open Free Play <span aria-hidden="true">↗</span></a>
+      <p>Once you've tried the tours, use Free Play below. Try entering 2, then +, then 7, and press Enter to build a diagram. Tap the plus sign and explore the available moves. There is no destination in Free Play: you can see what new equivalent exploded diagrams you can make!</p>
+      <a class="try" href="../exploded-algebra.html">Try Free Play</a>
     </section>
   </main>
+<script src="../embedded-exercises.js?v=20261229-inline"></script>
 </body>
 </html>

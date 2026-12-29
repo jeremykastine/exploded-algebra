@@ -245,3 +245,26 @@ node tests/validate-matching-problems.js checks exact equivalence, unique partne
 variety and bounded generation. CHROMIUM_PATH=/path/to/chromium node
 tests/validate-matching-practice-browser.js checks standalone rounds, feedback,
 completion, new sets, keyboard controls, animations, responsive views and pan/zoom.
+
+INLINE EXERCISES IN WRITING PAGES
+
+Writing pages load embedded-exercises.css and embedded-exercises.js. Exercise
+references outside navigation become independent inline players, loaded as the
+reader reaches them (including inside opened FAQ answers). The player URL adds
+embed=1; ordinary standalone playback keeps its existing layout and gestures.
+
+The embedded player shows the current expression directly above its toolbar,
+without origin/destination cards or an opening pan. The expression stays centered
+over the toolbar at the exact Zoom menu setting. Toolbar side handles resize or
+shift the toolbar horizontally; they never change the expression zoom. Every
+animation frame keeps the expression's lower edge at the toolbar's fixed upper
+edge, so expression growth extends upward. Space for the recorded expressions is
+reserved when the exercise loads. Changing Zoom explicitly resizes that space.
+
+Clicking extends a selection; dragging selects a rectangular region. Neither
+gesture pans the embedded workspace. Reset and mode changes stay in the player,
+and downloading JSON in an embed does not open a playback tab. The read-aloud
+introduction retains its static prose and descriptions alongside its inline player.
+
+node tests/validate-compact-workspace.js checks centering, exact zoom, fixed
+animation edges, toolbar resizing, selection rectangles and page integration.

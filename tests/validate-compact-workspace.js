@@ -1,0 +1,127 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const {fit} = require('../compact-workspace');
+const {createEngine} = require('./validate-what-is-tours');
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf8');
+const close = (a,b) => assert(Math.abs(a-b) < 1e-8, `${a} != ${b}`);
+
+// Every animation frame, with its exact menu zoom, has the same lower edge.
+for (const width of [240, 390, 768, 1100]) {
+    for (const [before, after] of [[[60,32],[400,300]], [[400,300],[30,18]], [[120,200],[300,70]]]) {
+        for (let frame=0; frame<=100; frame++) {
+            const t=frame/100, w=before[0]+(after[0]-before[0])*t, h=before[1]+(after[1]-before[1])*t;
+            const box={left:20,top:20,right:20+w,bottom:20+h};
+            const view=fit(box,240,1.5,width/2);
+            close(box.bottom*view.scale+view.y,240);
+            close(view.left+view.width/2,width/2);
+            assert.equal(view.scale,1.5,'Animation dimensions must never change the menu zoom');
+        }
+    }
+}
+
+class Element {
+    constructor() { this.children=[]; this.listeners={}; this.dataset={}; this.style={setProperty(name,value){this[name]=value;}}; }
+    setAttribute(name,value) { this[name]=value; }
+    appendChild(child) { this.children.push(child); return child; }
+    addEventListener(name,fn) { this.listeners[name]=fn; }
+    setPointerCapture() {}
+    querySelector() { return null; }
+}
+const viewport=new Element(), toolbar=new Element(), svg=new Element();
+viewport.clientWidth=600;
+let rows=3, changes=0;
+const messages=[];
+const dom=vm.createContext({
+    document:{body:{classList:{add(){}},style:{setProperty(){}}},documentElement:{style:{}},createElement:()=>new Element()},
+    window:{parent:{postMessage:(message,origin)=>messages.push([message,origin])}},location:{origin:'https://example.test'},
+    getComputedStyle:()=>({getPropertyValue:name=>name==='--palette-rows'?rows:7})
+});
+vm.runInContext(fs.readFileSync(path.join(root,'compact-workspace.js'),'utf8'),dom);
+const layout=dom.window.ExplodedAlgebraCompact.create({svg,viewport,toolbar,change:()=>changes++});
+layout.prepare({width:300,height:160});
+const box={left:20,top:20,right:180,bottom:140};
+layout.position(box);
+const top=toolbar.style.top, originalHeight=layout.height;
+layout.adjustToolbar('move',40,{left:120,right:480,width:360});
+assert.equal(toolbar.style.left,'160px');
+let view=layout.position(box);
+close(view.left+view.width/2,340);
+assert.equal(view.scale,1,'Moving the toolbar keeps the expression zoom');
+layout.adjustToolbar('resize-right',30,{left:160,right:520,width:360});
+assert.equal(toolbar.style.width,'390px');
+assert.equal(toolbar.style.top,top,'Toolbar resizing keeps its upper edge fixed');
+rows=4;
+layout.layoutToolbar();
+assert.equal(toolbar.style.top,top,'Entering the builder expands the toolbar below the expression');
+assert(layout.height>originalHeight);
+view=layout.position(box);
+close(view.left+view.width/2,355);
+assert.equal(view.scale,1,'Toolbar resizing never resizes the expression');
+assert.equal(viewport.children.length,0,'The expression has no separate move or resize handles');
+assert.equal(toolbar.children.length,0,'Only the existing toolbar side handles are used');
+layout.setScale(.75);
+view=layout.position(box);
+assert.equal(view.scale,.75,'Only the Zoom control determines the expression size');
+close(view.left+view.width/2,355);
+assert(changes>=3 && messages.every(([,origin])=>origin==='https://example.test'));
+
+const {scope}=createEngine();
+function load(name) {
+    const match=source.match(new RegExp(`        function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n        \\}`));
+    assert(match,name);vm.runInContext(match[0],scope);
+}
+for(const name of ['getCommonPath','selectionTargetContainingPaths','findWorkspaceRectangleTarget','getInverseHeaderBottom',
+    'isWorkspaceTap','updateWorkspacePan','finishWorkspacePointer']) load(name);
+scope.nodeAtPath=(node,indices)=>indices.reduce((node,index)=>node.args[index],node);
+scope.measure={measureText:text=>({width:10*String(text).length,actualBoundingBoxAscent:14,actualBoundingBoxDescent:3})};
+const setup=text=>{
+    scope.expressionRoot=scope.textToExpression(text);
+    vm.runInContext('layoutExpressionWithSettings(expressionRoot,measure,SETTINGS,20,20)',scope);
+    return scope.expressionRoot;
+};
+let expression=setup('(((2)+(3))*(4))');
+let selected=expression.args[0];
+const from={x:selected.left()-1,y:selected.top()-1}, to={x:selected.right()+1,y:selected.bottom()+1};
+for(const [a,b] of [[from,to],[to,from]]) {
+    const target=scope.findWorkspaceRectangleTarget(a,b);
+    assert.equal(target.node,selected);
+    assert.equal(target.firstPart,0);assert.equal(target.lastPart,1);
+}
+expression=setup('((1)/((2)*(3)))');
+let target=scope.findWorkspaceRectangleTarget({x:expression.left()-1,y:expression.top()-1},{x:expression.right()+1,y:expression.bottom()+1});
+assert.equal(target.node,expression,'Dragging around a reciprocal includes its inverse wrapper');
+selected=expression.args[0];
+target=scope.findWorkspaceRectangleTarget({x:selected.left()-1,y:selected.top()-1},{x:selected.right()+1,y:selected.bottom()+1});
+assert.equal(target.node,selected,'The denominator can also be selected independently');
+assert.equal(scope.findWorkspaceRectangleTarget({x:1000,y:1000},{x:1100,y:1100}),null);
+
+// The actual pointer path commits one rectangle selection without panning or advancing on the way.
+expression=setup('((2)+(3)+(4))');
+let previews=0, commits=0;
+Object.assign(scope,{
+    window:{ExplodedAlgebraCompact:{workspace:{showSelection(){previews++;}}}},
+    uiState:{stage:'idle'},rewriteMatchingRun:null,workspacePinchStart:null,
+    workspacePointers:new Map([[7,{time:0,clientX:0,clientY:0}]]),
+    workspacePointerStart:{pointerId:7,pointerType:'mouse',clientX:expression.left()-2,clientY:expression.top()-2,dragging:false},
+    workspaceClientPointToSvg:(x,y)=>({x,y}),
+    selectWorkspaceTarget(target,replace){assert.equal(target.node,expression);assert.equal(replace,true);commits++;},
+    removeWorkspacePointer(event){scope.workspacePointers.delete(event.pointerId);},
+    setWorkspaceGestureView(){assert.fail('Rectangle selection must never pan');},
+    startWorkspaceMomentum(){assert.fail('Rectangle selection must never fling');}
+});
+const event={pointerId:7,timeStamp:10,clientX:expression.right()+2,clientY:expression.bottom()+2,preventDefault(){}};
+scope.updateWorkspacePan(event);
+assert(previews>0);assert.equal(commits,0);
+scope.finishWorkspacePointer(event);
+assert.equal(commits,1);
+
+for(const page of ['index.html','What-is-exploded-algebra.html','Introduction.html','Introduction-read-aloud.html','Origin-story.html',
+    ...fs.readdirSync(path.join(root,'intros')).filter(name=>name.endsWith('.html')).map(name=>'intros/'+name)]) {
+    const html=fs.readFileSync(path.join(root,page),'utf8');
+    assert(html.includes('embedded-exercises.js') && html.includes('embedded-exercises.css'),page+' installs the inline player');
+    assert(!/href="[^"]*exploded-algebra\.html[^\n>]*target="_blank"/.test(html));
+}
+console.log('Compact animation anchors, toolbar centering, exact menu zoom, builder sizing, drag selections, inverse regions, and all writing-page embeds passed.');

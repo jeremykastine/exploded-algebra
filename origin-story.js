@@ -58,36 +58,13 @@ if (typeof document !== 'undefined') {
         });
     }
 
-    async function prepareDream(card, index) {
-        const button = card.querySelector('.dream-toggle');
-        const player = card.querySelector('.dream-player');
+    async function prepareDream(card) {
         const status = card.querySelector('.dream-status');
-        player.id = `dream-player-${index + 1}`;
-        button.setAttribute('aria-controls', player.id);
         try {
             const data = await recording(card.dataset.simulationFile);
             renderDiagram(card.querySelector('.dream-preview'), data.origin);
-            button.hidden = false;
-            button.addEventListener('click', () => {
-                if (!player.hidden) {
-                    player.replaceChildren();
-                    player.hidden = true;
-                    button.textContent = 'Enter this dream';
-                    button.setAttribute('aria-expanded', 'false');
-                    status.textContent = '';
-                    return;
-                }
-                const frame = document.createElement('iframe');
-                frame.title = card.querySelector('h3').textContent;
-                frame.src = card.querySelector('.dream-link').href;
-                player.replaceChildren(frame);
-                player.hidden = false;
-                button.textContent = 'Close this dream';
-                button.setAttribute('aria-expanded', 'true');
-                status.textContent = 'Select the green-outlined region, then use the green tool or rewrite card. Drag to pan; pinch or use the Zoom menu to see more. Open the simulation in a new tab for more room.';
-            });
         } catch {
-            status.textContent = 'The diagram could not be loaded. You can still read the story and use the simulation link. If you opened the files directly, serve the site over HTTP to load the recordings.';
+            status.textContent = 'The diagram could not be loaded. You can still read the story. If you opened the files directly, serve the site over HTTP to load the recordings.';
         }
     }
 
@@ -130,7 +107,7 @@ if (typeof document !== 'undefined') {
         }
     }
 
-    // Each recording and diagram is independent; embedded apps start only on request.
+    // The shared inline player loader starts simulations as readers reach them.
     Promise.allSettled(Array.from(document.querySelectorAll('.dream'), prepareDream));
     prepareReckoning();
 }
