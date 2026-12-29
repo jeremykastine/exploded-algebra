@@ -30,7 +30,7 @@ context.window.ExplodedAlgebraCompact.installPageScrolling({
     cancelInteraction() {cancelled++;}
 });
 const tool = {closest: () => null}, expression = {...tool, expression: true};
-const handle = {closest: () => ({})};
+const menu = {closest: () => ({})};
 function emit(type, x, y, options = {}) {
     const event = {type, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true,
         screenX: x, screenY: y, clientX: x, clientY: y, target: tool, detail: 1,
@@ -66,12 +66,12 @@ for (let step = 1; step <= 9; step++) emit('pointermove', 200, 400 - step * 7.5)
 emit('pointerup', 200, 332.5);
 assert.equal(page.scrollY, Math.round(beforeFractional + 67.5), 'Fractional movement is carried between events without rounding drift');
 
-for (const target of [expression, handle]) {
+for (const target of [expression, menu]) {
     const before = page.scrollY;
     emit('pointerdown', 200, 400, {target});
     assert(!emit('pointermove', 200, 300, {target}).stopped);
     emit('pointerup', 200, 300, {target});
-    assert.equal(page.scrollY, before, 'Expression selection and toolbar handles retain their own gestures');
+    assert.equal(page.scrollY, before, 'Expression selection and open menus retain their own gestures');
 }
 assert(!emit('click', 200, 300).prevented, 'A later tap is not swallowed');
 emit('pointerdown', 200, 400, {pointerType: 'touch'});
@@ -89,5 +89,5 @@ const beforeWheel = page.scrollY;
 assert(emit('wheel', 0, 0, {deltaX: 0, deltaY: 3, deltaMode: 1}).prevented);
 assert.equal(page.scrollY, beforeWheel + 48, 'Wheel input over the player scrolls the page');
 assert(!emit('wheel', 0, 0, {ctrlKey: true}).prevented, 'Browser zoom is left to the browser');
-assert(!emit('wheel', 0, 0, {target: handle}).prevented, 'Open menus retain their own scrolling');
-console.log('Embedded page scrolling, tap/drag separation, stable iframe coordinates, selection/handle exclusions, wheel routing and touch momentum passed.');
+assert(!emit('wheel', 0, 0, {target: menu}).prevented, 'Open menus retain their own scrolling');
+console.log('Embedded page scrolling, tap/drag separation, stable iframe coordinates, selection/menu exclusions, wheel routing and touch momentum passed.');

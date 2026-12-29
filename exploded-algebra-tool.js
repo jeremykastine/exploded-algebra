@@ -1274,6 +1274,8 @@ Promise.resolve().then(() => {
         const workspaceUtilityMenuItems = document.getElementById("workspaceUtilityMenuItems");
         const workspaceZoomMenuToggle = document.getElementById("workspaceZoomMenuToggle");
         const workspaceZoomMenuOptions = document.getElementById("workspaceZoomMenuOptions");
+        const workspaceToolbarSizeMenuToggle = document.getElementById("workspaceToolbarSizeMenuToggle");
+        const workspaceToolbarSizeMenuOptions = document.getElementById("workspaceToolbarSizeMenuOptions");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
@@ -2007,13 +2009,11 @@ Promise.resolve().then(() => {
             });
         }
 
-        const FLOATING_PALETTE_STORAGE_KEY = "explodedAlgebraFixedPaletteV3";
         const CONVENTIONAL_PANEL_STORAGE_KEY = "explodedAlgebraConventionalPanelV1";
         let topPanelResizeState = null;
         let conventionalPanelPreference;
         let conventionalPanelDefaultHeight = null;
-        let floatingPalettePreference;
-        let floatingPaletteInteraction = null;
+        let workspaceToolbarScale = 1;
         // Capture the starting box at 100% zoom, not its changing live width.
         let initialWorkspaceBoxWidth = null;
         let floatingPaletteSafeArea = { top: 0, right: 0, left: 0 };
@@ -2098,20 +2098,20 @@ Promise.resolve().then(() => {
             const style = window.getComputedStyle(bottomControlsPanel);
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
-            const gridRatio = (columns + 2) / rows;
+            const gridRatio = columns / rows;
             const rewriteFooter = Number(bottomControlsPanel?.dataset?.rewriteFooterHeight) || 0;
             const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rewriteFooter - rootFontSize * 0.75);
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
             // Both control modes share the same default cell size, even in a
             // short viewport where the four-row builder is the limiting case.
             const maximumDefaultWidth = Math.max(1, Math.min(bounds.right - bounds.left,
-                heightAvailable * (columns + 2) / Math.max(rows, 4)));
-            const matchingWidth = parseFontSize(SETTINGS.textFont) / PALETTE_DIGIT_CELL_RATIO * (columns + 2);
+                heightAvailable * columns / Math.max(rows, 4)));
+            const matchingWidth = parseFontSize(SETTINGS.textFont) / PALETTE_DIGIT_CELL_RATIO * columns;
             const defaultWidth = Math.min(maximumDefaultWidth,
                 isPortraitPhoneViewport() ? bounds.right - bounds.left : matchingWidth);
             return {
                 gridRatio,
-                minimumWidth: Math.min(defaultWidth, rootFontSize * 2.5 * columns),
+                minimumWidth: 1,
                 maximumWidth,
                 defaultWidth
             };
@@ -2213,9 +2213,6 @@ Promise.resolve().then(() => {
             return getConventionalPanelLimits().maximumHeight;
         }
 
-        function loadFloatingPalettePreference() {
-            return loadSizePreference(FLOATING_PALETTE_STORAGE_KEY, false);
-        }
 
         function setFloatingPaletteRect(rect, bounds, limits) {
             if (!bottomControlsPanel) {
@@ -2225,8 +2222,7 @@ Promise.resolve().then(() => {
                 rect.width ?? limits.defaultWidth,
                 limits.maximumWidth
             ));
-            const requestedLeft = rect.left ?? (rect.right ?? bounds.right) - width;
-            const left = Math.max(bounds.left, Math.min(requestedLeft, bounds.right - width));
+            const left = (bounds.left + bounds.right - width) / 2;
             const height = width / limits.gridRatio;
             const rewriteFooter = Number(bottomControlsPanel?.dataset?.rewriteFooterHeight) || 0;
             const top = bounds.bottom - height - rewriteFooter;
@@ -2243,25 +2239,9 @@ Promise.resolve().then(() => {
             }
         }
 
-        function rememberFloatingPalettePreference() {
-            if (window.ExplodedAlgebraCompact?.workspace) return;
-            if (!bottomControlsPanel) {
-                return;
-            }
-            const rect = bottomControlsPanel.getBoundingClientRect();
-            const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-            floatingPalettePreference = {
-                widthRem: rect.width / rootFontSize,
-                rightRem: Math.max(0, getFloatingPaletteViewportBounds().right - rect.right) / rootFontSize,
-                bottomRem: 0
-            };
-            saveSizePreference(FLOATING_PALETTE_STORAGE_KEY, floatingPalettePreference);
-        }
 
         function layoutFloatingPalette() {
-            if (!bottomControlsPanel) {
-                return;
-            }
+            if (!bottomControlsPanel) return;
             if (window.ExplodedAlgebraCompact?.workspace) {
                 window.ExplodedAlgebraCompact.workspace.layoutToolbar();
                 applyResponsiveMainButtonSize();
@@ -2271,20 +2251,44 @@ Promise.resolve().then(() => {
             refreshFloatingPaletteSafeArea();
             const bounds = getFloatingPaletteViewportBounds();
             const limits = getFloatingPaletteLimits(bounds);
-            if (floatingPalettePreference === undefined) {
-                floatingPalettePreference = loadFloatingPalettePreference();
+            setFloatingPaletteRect({ width: limits.defaultWidth * workspaceToolbarScale }, bounds, limits);
+        }
+
+        function setWorkspaceToolbarSizePreset(scale) {
+            const compact = window.ExplodedAlgebraCompact?.workspace;
+            if (compact) compact.setToolbarScale(scale);
+            else {
+                workspaceToolbarScale = Math.max(.1, Math.min(4, scale));
+                layoutFloatingPalette();
             }
-            const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-            const width = floatingPalettePreference
-                ? floatingPalettePreference.widthRem * rootFontSize
-                : limits.defaultWidth;
-            setFloatingPaletteRect({
-                ...(floatingPalettePreference
-                    ? { right: bounds.right - floatingPalettePreference.rightRem * rootFontSize }
-                    : { left: isPortraitPhoneViewport() ? bounds.left
-                        : getWorkspaceViewportOrigin().left + (initialWorkspaceBoxWidth ?? 0) }),
-                width
-            }, bounds, limits);
+        }
+
+        function getWorkspaceExpressionScaleLimit() {
+            const compact = window.ExplodedAlgebraCompact?.workspace;
+            if (compact) return compact.expressionScaleLimit();
+            const box = workspaceRewriteLists?.bounds ?? workspaceDisplayBounds;
+            if (!box) return WORKSPACE_ZOOM_MAX;
+            return Math.min(Math.max(1, getViewportWidth() - 24) / Math.max(1, box.right - box.left),
+                Math.max(1, getViewportHeight() - 24) / Math.max(1, box.bottom - box.top));
+        }
+
+        function updateWorkspaceSizeMenus() {
+            const compact = window.ExplodedAlgebraCompact?.workspace;
+            const limits = compact ? null : getFloatingPaletteLimits();
+            const toolbarScale = compact ? compact.toolbarScale : bottomControlsPanel.getBoundingClientRect().width / limits.defaultWidth;
+            const toolbarLimit = compact ? compact.toolbarScaleLimit() : limits.maximumWidth / limits.defaultWidth;
+            for (const [options, statusId, scale, limit] of [
+                [workspaceZoomMenuOptions, "workspaceExpressionSizeStatus", workspaceZoom, getWorkspaceExpressionScaleLimit()],
+                [workspaceToolbarSizeMenuOptions, "workspaceToolbarSizeStatus", toolbarScale, toolbarLimit]
+            ]) {
+                const atLimit = scale >= limit - .001;
+                document.getElementById(statusId).textContent = `Current: ${Math.round(scale * 100)}%${atLimit ? " (screen limit)" : ""}`;
+                options.querySelectorAll("button[data-zoom]").forEach(button => {
+                    const requested = Number(button.dataset.zoom);
+                    button.disabled = atLimit && requested > limit + .001;
+                    button.title = requested > limit ? `Limited to ${Math.round(limit * 100)}% to fit the screen` : "";
+                });
+            }
         }
 
 
@@ -2430,69 +2434,7 @@ Promise.resolve().then(() => {
             });
         }
 
-        function adjustFloatingPalette(action, offsetX, startRect, bounds) {
-            if (window.ExplodedAlgebraCompact?.workspace) {
-                window.ExplodedAlgebraCompact.workspace.adjustToolbar(action, offsetX, startRect);
-                applyResponsiveMainButtonSize();
-                positionNextWorkspaceRewrite();
-                return;
-            }
-            const limits = getFloatingPaletteLimits(bounds);
-            const resizeLeft = action === "resize-left";
-            const availableWidth = resizeLeft ? startRect.right - bounds.left : bounds.right - startRect.left;
-            const requestedWidth = startRect.width + (resizeLeft ? -offsetX : offsetX);
-            const width = Math.min(requestedWidth, availableWidth);
-            setFloatingPaletteRect({ ...(resizeLeft ? { right: startRect.right } : { left: startRect.left }),
-                width }, bounds, limits);
-        }
 
-        function installFloatingPaletteInteractions() {
-            if (!bottomControlsPanel) return;
-
-            const finishInteraction = event => {
-                if (floatingPaletteInteraction?.pointerId !== event.pointerId) return;
-                floatingPaletteInteraction = null;
-                delete bottomControlsPanel.dataset.paletteInteraction;
-                rememberFloatingPalettePreference();
-            };
-
-            bottomControlsPanel.querySelectorAll("[data-palette-handle]").forEach(handle => {
-                const action = handle.dataset.paletteHandle;
-                handle.addEventListener("pointerdown", event => {
-                    if (floatingPaletteInteraction || (event.pointerType === "mouse" && event.button !== 0)) return;
-                    floatingPaletteInteraction = {
-                        pointerId: event.pointerId,
-                        startX: event.clientX,
-                        startRect: bottomControlsPanel.getBoundingClientRect(),
-                        bounds: getFloatingPaletteViewportBounds()
-                    };
-                    bottomControlsPanel.dataset.paletteInteraction = action;
-                    handle.setPointerCapture(event.pointerId);
-                    event.preventDefault();
-                });
-
-                handle.addEventListener("pointermove", event => {
-                    const interaction = floatingPaletteInteraction;
-                    if (interaction?.pointerId !== event.pointerId) return;
-                    adjustFloatingPalette(action, event.clientX - interaction.startX, interaction.startRect, interaction.bounds);
-                    event.preventDefault();
-                });
-
-                handle.addEventListener("pointerup", finishInteraction);
-                handle.addEventListener("pointercancel", finishInteraction);
-                handle.addEventListener("lostpointercapture", finishInteraction);
-                handle.addEventListener("keydown", event => {
-                    const offsets = { ArrowLeft: -1, ArrowRight: 1 };
-                    if (!offsets[event.key]) return;
-                    const rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-                    const step = event.shiftKey ? rootFontSize : rootFontSize * 0.5;
-                    adjustFloatingPalette(action, offsets[event.key] * step,
-                        bottomControlsPanel.getBoundingClientRect(), getFloatingPaletteViewportBounds());
-                    rememberFloatingPalettePreference();
-                    event.preventDefault();
-                });
-            });
-        }
 
         function isDemoOnlyLevel(level) {
             if (!level) {
@@ -4850,16 +4792,33 @@ Promise.resolve().then(() => {
                 positionWorkspaceUtilityMenu();
             } else {
                 setWorkspaceZoomMenuOpen(false);
+                setWorkspaceToolbarSizeMenuOpen(false);
             }
         }
 
         function setWorkspaceZoomMenuOpen(open) {
-            workspaceZoomMenuToggle.setAttribute("aria-expanded", String(open));
-            workspaceZoomMenuOptions.hidden = !open;
+            setWorkspaceSizeMenuOpen("expression", open);
+        }
+
+        function setWorkspaceToolbarSizeMenuOpen(open) {
+            setWorkspaceSizeMenuOpen("toolbar", open);
+        }
+
+        function setWorkspaceSizeMenuOpen(kind, open) {
+            for (const [name, toggle, options] of [
+                ["expression", workspaceZoomMenuToggle, workspaceZoomMenuOptions],
+                ["toolbar", workspaceToolbarSizeMenuToggle, workspaceToolbarSizeMenuOptions]
+            ]) {
+                const expanded = !!open && name === kind;
+                toggle.setAttribute("aria-expanded", String(expanded));
+                options.hidden = !expanded;
+            }
+            if (open) updateWorkspaceSizeMenus();
             if (!workspaceUtilityMenuItems.classList.contains("hidden")) positionWorkspaceUtilityMenu();
         }
 
         function positionWorkspaceUtilityMenu() {
+            updateWorkspaceSizeMenus();
             const button = workspaceUtilityMenuToggle.getBoundingClientRect();
             const bounds = getFloatingPaletteViewportBounds();
             workspaceUtilityMenuItems.style.maxWidth = `${bounds.right - bounds.left}px`;
@@ -4891,7 +4850,10 @@ Promise.resolve().then(() => {
             if (playerQuery.get("embed") === "1" && window.ExplodedAlgebraCompact) {
                 window.ExplodedAlgebraCompact.workspace = window.ExplodedAlgebraCompact.create({
                     svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel,
-                    change: () => { applyResponsiveMainButtonSize(); drawExpression(); },
+                    change: () => {
+                        applyResponsiveMainButtonSize(); drawExpression();
+                        if (workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") positionWorkspaceUtilityMenu();
+                    },
                     cancelInteraction: () => { clearWorkspaceGesture(); cancelWorkspaceRewritePreview(); }
                 });
             }
@@ -4976,8 +4938,16 @@ Promise.resolve().then(() => {
                         event.stopPropagation();
                         return;
                     }
+                    if (button === workspaceToolbarSizeMenuToggle) {
+                        setWorkspaceToolbarSizeMenuOpen(workspaceToolbarSizeMenuOptions.hidden);
+                        event.stopPropagation();
+                        return;
+                    }
                     setWorkspaceUtilityMenuOpen(false);
-                    if (button.dataset.workspaceAction === "zoomPreset") {
+                    if (button.dataset.workspaceAction === "toolbarSizePreset") {
+                        setWorkspaceToolbarSizePreset(Number(button.dataset.zoom));
+                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
+                    } else if (button.dataset.workspaceAction === "zoomPreset") {
                         setWorkspaceZoomPreset(Number(button.dataset.zoom));
                         workspaceUtilityMenuToggle.focus({ preventScroll: true });
                     } else if (button.dataset.workspaceAction === "resetRun") {
@@ -5006,19 +4976,18 @@ Promise.resolve().then(() => {
                 });
                 document.addEventListener("keydown", event => {
                     if (event.key === "Escape" && workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") {
-                        if (workspaceZoomMenuOptions.hidden) {
-                            setWorkspaceUtilityMenuOpen(false);
-                            workspaceUtilityMenuToggle.focus();
-                        } else {
+                        const expanded = !workspaceZoomMenuOptions.hidden ? workspaceZoomMenuToggle
+                            : !workspaceToolbarSizeMenuOptions.hidden ? workspaceToolbarSizeMenuToggle : null;
+                        setWorkspaceUtilityMenuOpen(!expanded ? false : true);
+                        if (expanded) {
                             setWorkspaceZoomMenuOpen(false);
-                            workspaceZoomMenuToggle.focus();
-                        }
+                            expanded.focus();
+                        } else workspaceUtilityMenuToggle.focus();
                         event.preventDefault();
                     }
                 });
             }
             installTopPanelResizing();
-            installFloatingPaletteInteractions();
             if (toolOptionMenu) {
                 toolOptionMenu.addEventListener("click", event => {
                     const button = event.target.closest("button[data-tool-option]");
@@ -5285,6 +5254,8 @@ ctx.font = SETTINGS.textFont;
                 workspaceZoom = view.scale;
                 workspacePanX = view.x;
                 workspacePanY = view.y;
+            } else {
+                workspaceZoom = Math.min(workspaceZoom, getWorkspaceExpressionScaleLimit());
             }
             const width = getSvgWidth(workspaceSvg);
             const height = getSvgHeight(workspaceSvg);
@@ -14273,8 +14244,9 @@ ctx.font = SETTINGS.textFont;
             if (workspacePinchStart) {
                 const gesture = getWorkspacePinchGeometry();
                 const start = workspacePinchStart;
-                const zoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX,
-                    start.zoom * gesture.distance / start.distance));
+                const limit = rewriteMatchingRun ? WORKSPACE_ZOOM_MAX : getWorkspaceExpressionScaleLimit();
+                const zoom = Math.min(limit, Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX,
+                    start.zoom * gesture.distance / start.distance)));
                 setWorkspaceGestureView(gesture.x - start.contentX * zoom,
                     gesture.y - start.contentY * zoom, zoom);
                 return;
@@ -14403,7 +14375,8 @@ ctx.font = SETTINGS.textFont;
             const pixelsPerUnit = event.deltaMode === 1 ? 16
                 : event.deltaMode === 2 ? viewport.clientHeight : 1;
             const requestedZoom = view.zoom * WORKSPACE_ZOOM_STEP ** (-event.deltaY * pixelsPerUnit / 100);
-            const zoom = Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX, requestedZoom));
+            const limit = rewriteMatchingRun ? WORKSPACE_ZOOM_MAX : getWorkspaceExpressionScaleLimit();
+            const zoom = Math.min(limit, Math.max(WORKSPACE_ZOOM_MIN, Math.min(WORKSPACE_ZOOM_MAX, requestedZoom)));
             if (zoom === view.zoom) return;
 
             const bounds = viewport.getBoundingClientRect();

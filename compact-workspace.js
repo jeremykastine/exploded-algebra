@@ -17,7 +17,7 @@ const ExplodedAlgebraCompact = (() => {
         // page itself rather than moving anything inside the player.
         try { void page.document; } catch { return; }
         const independentControl = target => target.closest(
-            '[data-palette-handle], dialog, #workspaceUtilityMenuItems, #toolOptionMenu, ' +
+            'dialog, #workspaceUtilityMenuItems, #toolOptionMenu, ' +
             '#floatingToolMenu, #rewriteMatchingStage, input, textarea, select, [contenteditable="true"]');
         let drag = null, suppressClick = false, momentumFrame = null;
         const stopMomentum = () => {
@@ -115,9 +115,33 @@ const ExplodedAlgebraCompact = (() => {
     }
 
     function create({ svg, viewport, toolbar, change, cancelInteraction }) {
-        const state = { seam: 12, requestedScale: 1,
+        const state = { seam: 12, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
+        function screenSize() {
+            let host = window;
+            try { if (window.parent !== window && window.parent.document) host = window.parent; } catch { /* Use the local viewport. */ }
+            return { width: Math.max(1, Math.min(viewport.clientWidth, host.visualViewport?.width || host.innerWidth || viewport.clientWidth)),
+                height: Math.max(1, (host.visualViewport?.height || host.innerHeight || 800) - 24) };
+        }
+        try {
+            if (window.parent !== window && window.parent.document) {
+                const resize = () => { layoutToolbar(); change(); };
+                window.parent.addEventListener('resize', resize);
+                window.parent.visualViewport?.addEventListener('resize', resize);
+            }
+        } catch { /* The local resize listener still applies. */ }
+        function expressionScaleLimit(box = state.box) {
+            if (!box) return 4;
+            const size = screenSize();
+            return Math.min(size.width / Math.max(1, box.right - box.left), size.height / Math.max(1, box.bottom - box.top));
+        }
+        function toolbarScaleLimit() {
+            const size = screenSize(), style = getComputedStyle(toolbar);
+            const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
+            const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
+            return Math.min(size.width, size.height * columns / rows) / 280;
+        }
         installPageScrolling({
             cancelInteraction,
             containsExpression(event) {
@@ -128,9 +152,9 @@ const ExplodedAlgebraCompact = (() => {
             }
         });
         function layoutToolbar() {
-            const width = viewport.clientWidth;
-            state.toolbarWidth = clamp(state.toolbarWidth ?? Math.min(360, width), Math.min(180, width), width);
-            state.toolbarLeft = clamp(state.toolbarLeft ?? (width - state.toolbarWidth) / 2, 0, width - state.toolbarWidth);
+            state.toolbarScale = Math.min(state.requestedToolbarScale, toolbarScaleLimit());
+            state.toolbarWidth = 280 * state.toolbarScale;
+            state.toolbarLeft = (viewport.clientWidth - state.toolbarWidth) / 2;
             Object.assign(toolbar.style, { left: `${state.toolbarLeft}px`, top: `${state.seam}px`,
                 right: 'auto', bottom: 'auto', width: `${state.toolbarWidth}px` });
             document.body.style.setProperty('--palette-top', `${state.seam}px`);
@@ -138,7 +162,7 @@ const ExplodedAlgebraCompact = (() => {
             const style = getComputedStyle(toolbar);
             const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
             const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
-            const height = Math.ceil(state.seam + state.toolbarWidth * rows / (columns + 2) + state.rewriteHeight + 8);
+            const height = Math.ceil(state.seam + state.toolbarWidth * rows / columns + state.rewriteHeight + 8);
             document.body.style.height = `${height}px`;
             document.documentElement.style.height = `${height}px`;
             if (height !== state.height) {
@@ -155,17 +179,15 @@ const ExplodedAlgebraCompact = (() => {
                 layoutToolbar();
             },
             layoutToolbar,
+            expressionScaleLimit,
+            toolbarScaleLimit,
             setRewriteHeight(height) {
                 if (Math.abs(state.rewriteHeight - height) < .01) return;
                 state.rewriteHeight = Math.max(0, height);
                 layoutToolbar();
             },
-            adjustToolbar(action, dx, rect) {
-                if (action === 'move') state.toolbarLeft = rect.left + dx;
-                else if (action === 'resize-left') {
-                    state.toolbarWidth = clamp(rect.width - dx, Math.min(180, viewport.clientWidth), rect.right);
-                    state.toolbarLeft = rect.right - state.toolbarWidth;
-                } else state.toolbarWidth = clamp(rect.width + dx, Math.min(180, viewport.clientWidth), viewport.clientWidth - rect.left);
+            setToolbarScale(scale) {
+                state.requestedToolbarScale = clamp(scale, .1, 4);
                 layoutToolbar();
                 change();
             },
@@ -175,10 +197,11 @@ const ExplodedAlgebraCompact = (() => {
             },
             position(box) {
                 state.box = box;
-                state.seam = Math.max(0, box.bottom - box.top) * state.requestedScale + 12;
+                const scale = Math.min(state.requestedScale, expressionScaleLimit(box));
+                state.seam = Math.max(0, box.bottom - box.top) * scale + 12;
                 layoutToolbar();
                 const center = state.toolbarLeft + state.toolbarWidth / 2;
-                state.view = fit(box, state.seam, state.requestedScale, center);
+                state.view = fit(box, state.seam, scale, center);
                 return state.view;
             },
             showSelection(from, to) {

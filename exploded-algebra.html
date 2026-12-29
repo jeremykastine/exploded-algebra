@@ -4073,7 +4073,7 @@
             z-index: 120;
             inset: auto auto 0 max(0.65rem, env(safe-area-inset-left));
             display: grid;
-            grid-template-columns: repeat(calc(var(--palette-columns) + 2), minmax(0, 1fr));
+            grid-template-columns: repeat(var(--palette-columns), minmax(0, 1fr));
             grid-template-rows: minmax(0, 1fr);
             width: min(23rem, calc((100dvw - 1.3rem) * 0.58));
             height: auto;
@@ -4088,16 +4088,11 @@
             isolation: isolate;
         }
         body.expression-builder-active .bottom-controls-panel { --palette-rows: 4; }
-        .bottom-controls-panel[data-palette-interaction],
-        .bottom-controls-panel[data-palette-interaction] * {
-            cursor: ew-resize !important;
-            user-select: none !important;
-        }
         .palette-content {
             position: relative;
             z-index: 1;
             display: grid;
-            grid-column: 2 / -2;
+            grid-column: 1 / -1;
             grid-row: 1;
             aspect-ratio: var(--palette-columns) / var(--palette-rows);
             grid-template-columns: repeat(var(--palette-columns), minmax(0, 1fr));
@@ -4299,21 +4294,22 @@
         .workspace-utility-menu-items button:not(:disabled):hover,
         .workspace-utility-menu-items button:focus-visible { background: #e8f1ff; }
         .workspace-utility-menu-items button:disabled { color: #666; cursor: default; }
-        .workspace-utility-menu-items:has(.workspace-zoom-menu-options:not([hidden])) {
+        .workspace-utility-menu-items:has(.workspace-size-menu-options:not([hidden])) {
             min-width: min(calc(7rem * var(--workspace-menu-scale, 1)), var(--workspace-menu-max-width, calc(100dvw - 1.3rem)));
         }
-        .workspace-zoom-menu-options {
+        .workspace-size-menu-options {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
             min-width: 0;
         }
-        .workspace-zoom-menu-options:not([hidden]) ~ button { display: none; }
-        .workspace-toolbar .workspace-zoom-menu-options button { padding-left: calc(1.7rem * var(--workspace-menu-scale, 1)); }
-        #workspaceZoomMenuToggle::after {
+        .workspace-utility-menu-items:has(.workspace-size-menu-options:not([hidden])) > button:not([aria-expanded="true"]) { display: none; }
+        .workspace-toolbar .workspace-size-menu-options button { padding-left: calc(1.7rem * var(--workspace-menu-scale, 1)); }
+         :is(#workspaceZoomMenuToggle, #workspaceToolbarSizeMenuToggle)::after {
             content: "▸";
             float: right;
         }
-        #workspaceZoomMenuToggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+        :is(#workspaceZoomMenuToggle, #workspaceToolbarSizeMenuToggle)[aria-expanded="true"]::after { transform: rotate(90deg); }
+        .workspace-size-status { margin: 0; padding: .4em .85em; color: #53605b; font-size: calc(.8rem * var(--workspace-menu-scale, 1)); }
         .workspace-dialog {
             width: min(23rem, calc(100% - 2rem));
             box-sizing: border-box;
@@ -4371,36 +4367,6 @@
         .main-action-panel .intent-category-actions > button[data-contextual-rule-pair="inverse"] {
             grid-template-rows: repeat(2, minmax(0, 1fr));
         }
-        .palette-handle {
-            display: grid;
-            grid-row: 1;
-            place-items: center;
-            min-width: 0;
-            min-height: 0;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            color: #645b4d;
-            cursor: ew-resize;
-            touch-action: none;
-            user-select: none;
-        }
-        .palette-resize-handle-left { grid-column: 1; }
-        .palette-resize-handle-right { grid-column: -2 / -1; }
-        .palette-handle::before {
-            content: "";
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            background: currentColor;
-            transform: translate(-4.5px, -10px);
-            box-shadow: 9px 0 currentColor, 0 10px currentColor, 9px 10px currentColor,
-                0 20px currentColor, 9px 20px currentColor;
-            pointer-events: none;
-        }
-        .palette-handle:hover,
-        .palette-handle:focus-visible { color: #205fa8; }
-        .palette-handle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu { grid-row: 1 / 3; }
         body.expression-builder-active .bottom-controls-panel .workspace-utility-menu-toggle { width: 100%; height: 100%; }
         body.expression-builder-active .bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-row: 3 / 5 !important; }
@@ -4431,10 +4397,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261229-page-scroll">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261229-centered-resize">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-29T16:28:32-05:00">12/29/26, 4:28 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-29T17:22:24-05:00">12/29/26, 5:22 PM EST</time></p>
     <div class="app-container">
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
@@ -4473,13 +4439,23 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                             </button>
                             <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
-                                <button type="button" id="workspaceZoomMenuToggle" data-workspace-action="toggleZoomPresets" role="menuitem" aria-label="Zoom" aria-expanded="false" aria-controls="workspaceZoomMenuOptions">Zoom</button>
-                                <div id="workspaceZoomMenuOptions" class="workspace-zoom-menu-options" role="group" aria-label="Zoom presets" hidden>
+                                <button type="button" id="workspaceZoomMenuToggle" data-workspace-action="toggleZoomPresets" role="menuitem" aria-label="Resize expression" aria-expanded="false" aria-controls="workspaceZoomMenuOptions">Resize expression</button>
+                                <div id="workspaceZoomMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Expression size presets" hidden>
+                                    <p class="workspace-size-status" id="workspaceExpressionSizeStatus"></p>
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="0.5" role="menuitem">50%</button>
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="0.75" role="menuitem">75%</button>
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="1" role="menuitem">100%</button>
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="1.5" role="menuitem">150%</button>
                                     <button type="button" data-workspace-action="zoomPreset" data-zoom="2" role="menuitem">200%</button>
+                                </div>
+                                <button type="button" id="workspaceToolbarSizeMenuToggle" data-workspace-action="toggleToolbarSizePresets" role="menuitem" aria-label="Resize toolbar" aria-expanded="false" aria-controls="workspaceToolbarSizeMenuOptions">Resize toolbar</button>
+                                <div id="workspaceToolbarSizeMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Toolbar size presets" hidden>
+                                    <p class="workspace-size-status" id="workspaceToolbarSizeStatus"></p>
+                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.5" role="menuitem">50%</button>
+                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.75" role="menuitem">75%</button>
+                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1" role="menuitem">100%</button>
+                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1.5" role="menuitem">150%</button>
+                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="2" role="menuitem">200%</button>
                                 </div>
                                 <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
                                 <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
@@ -4497,8 +4473,6 @@
                     </div>
                 </div>
             </div>
-            <button type="button" class="palette-handle palette-resize-handle-left" data-palette-handle="resize-left" aria-label="Resize controls from left edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
-            <button type="button" class="palette-handle palette-resize-handle-right" data-palette-handle="resize-right" aria-label="Resize controls from right edge" aria-keyshortcuts="ArrowLeft ArrowRight"></button>
         </div>
         <div class="main" id="mainArea">
             <div id="rightTopBar" class="right-top-bar">
@@ -4565,8 +4539,8 @@
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
     <script src="level-transfer.js?v=20261116-player-menu"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261229-page-scroll"></script>
-    <script src="exploded-algebra-tool.js?v=20261229-page-scroll"></script>
+    <script src="compact-workspace.js?v=20261229-centered-resize"></script>
+    <script src="exploded-algebra-tool.js?v=20261229-centered-resize"></script>
 
 </body>
 </html>

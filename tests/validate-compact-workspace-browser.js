@@ -67,15 +67,19 @@ const anchored=view=>{
         await page.mouse.down();await page.mouse.move(view.right+2,view.bottom+2,{steps:8});await page.mouse.up();
         assert.equal((await page.evaluate(()=>compactCheck.state())).next.type,'tool','A drag rectangle selects the guided region');
         const original=view;
-        await page.locator('[data-palette-handle="resize-left"]').press('ArrowRight');
+        assert.equal(await page.locator('[data-palette-handle]').count(),0);
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        await page.locator('#workspaceToolbarSizeMenuToggle').click();
+        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="1.5"]').click();
         view=await page.evaluate(()=>compactCheck.geometry());anchored(view);
-        assert.notEqual(view.toolbar.left,original.toolbar.left);
-        close(view.right-view.left,original.right-original.left,'Toolbar handles do not resize the expression');
+        close(view.toolbar.width,original.toolbar.width*1.5,'The toolbar size menu resizes only the toolbar');
+        close(view.right-view.left,original.right-original.left,'Toolbar resizing preserves expression size');
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.locator('#workspaceZoomMenuToggle').click();
         await page.locator('[data-workspace-action="zoomPreset"][data-zoom="0.75"]').click();
         view=await page.evaluate(()=>compactCheck.geometry());anchored(view);
         assert.equal(view.zoom,.75);
+        close(view.toolbar.width,original.toolbar.width*1.5,'Resizing the expression preserves toolbar size');
         close(view.right-view.left,(original.right-original.left)*.75,'Menu zoom sets the exact expression size');
         await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b&embed=1');
         await page.waitForFunction(()=>window.compactCheck?.state().next);
@@ -124,11 +128,13 @@ const anchored=view=>{
         await exercise.locator('#workspaceUtilityMenuToggle').click();
         assert.equal(await exercise.locator('#workspaceUtilityMenuToggle').getAttribute('aria-expanded'),'true');
         await exercise.locator('#workspaceUtilityMenuToggle').click();
-        const handle=await exercise.locator('[data-palette-handle="resize-left"]').boundingBox();
-        before=await scrollY();
-        await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
-        await page.mouse.move(handle.x+handle.width/2+18,handle.y+handle.height/2,{steps:5});await page.mouse.up();
-        close(await scrollY(),before,'Toolbar handles do not scroll the page');
+        const expressionWidth=(await exercise.evaluate(()=>compactCheck.geometry())).right-(await exercise.evaluate(()=>compactCheck.geometry())).left;
+        await exercise.locator('#workspaceUtilityMenuToggle').click();
+        await exercise.locator('#workspaceToolbarSizeMenuToggle').click();
+        await exercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="0.5"]').click();
+        view=await exercise.evaluate(()=>compactCheck.geometry());anchored(view);
+        close(view.toolbar.width,140,'The toolbar can be reduced to 50%');
+        close(view.right-view.left,expressionWidth,'Resizing the toolbar leaves the expression unchanged');
         // A rectangle starting within the expression still selects, even when
         // its endpoint leaves the expression.
         await frameElement.scrollIntoViewIfNeeded();frameRect=await frameElement.boundingBox();
@@ -168,7 +174,30 @@ const anchored=view=>{
         before=await phone.evaluate(()=>scrollY);await phone.waitForTimeout(80);
         assert((await phone.evaluate(()=>scrollY))>before,'A touch flick continues scrolling after release');
         assert.equal(await phoneExercise.evaluate(()=>compactCheck.state().next.type),'select','A touch scroll never activates the pencil');
+        // Menu sizes are independently capped in portrait and landscape views.
+        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
+        await phoneExercise.locator('#workspaceToolbarSizeMenuToggle').click();
+        await phoneExercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="2"]').click();
+        let phoneView=await phoneExercise.evaluate(()=>compactCheck.geometry());anchored(phoneView);
+        const phoneWidth=await phoneExercise.evaluate(()=>innerWidth);
+        close(phoneView.toolbar.width,phoneWidth,'An oversized toolbar stops at the frame width');
+        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
+        await phoneExercise.locator('#workspaceToolbarSizeMenuToggle').click();
+        assert(await phoneExercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="2"]').isDisabled(),'Further toolbar zoom is disabled at the screen limit');
+        assert((await phoneExercise.locator('#workspaceToolbarSizeStatus').textContent()).includes('screen limit'));
+        await phone.keyboard.press('Escape');await phone.keyboard.press('Escape');
+        await phone.setViewportSize({width:850,height:240});await phone.waitForTimeout(100);
+        await phoneFrame.scrollIntoViewIfNeeded();
+        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
+        await phoneExercise.locator('#workspaceZoomMenuToggle').click();
+        await phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]').click();
+        phoneView=await phoneExercise.evaluate(()=>compactCheck.geometry());anchored(phoneView);
+        assert(phoneView.bottom-phoneView.top<=216.1,'A tall expression stops at the available screen height');
+        assert(phoneView.toolbar.height<=216.1,'The toolbar is capped by screen height after rotation');
+        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
+        await phoneExercise.locator('#workspaceZoomMenuToggle').click();
+        assert(await phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]').isDisabled(),'Further expression zoom is disabled at the screen limit');
         assert.deepEqual(errors,[]);
-        console.log('Inline players, mouse/touch page scrolling, tool taps, handles, drag selection, exact zoom and every frame of the first guided tour passed.');
+        console.log('Inline players, mouse/touch page scrolling, tool taps, independent resize menus and screen limits, drag selection, exact zoom and every frame of the first guided tour passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

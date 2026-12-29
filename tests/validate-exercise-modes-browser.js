@@ -157,35 +157,25 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             closeTo(keyRect.width,keyRect.height,'Builder control cells are square');
             if (viewport.width<=600 && viewport.height>viewport.width) {
                 closeTo(toolbar.x,0,'Portrait-phone toolbar begins at left');
-                closeTo(toolbar.width,viewport.width,'Portrait-phone toolbar spans the screen, including handles');
+                closeTo(toolbar.width,viewport.width,'Portrait-phone toolbar spans the screen, without handles');
             } else if (viewport.width>=768) {
-                closeTo(toolbar.x,initialBox.width,'Toolbar aligns to the initial box right edge');
+                closeTo(toolbar.x+toolbar.width/2,viewport.width/2,'Toolbar stays centered');
                 closeTo(parseFloat(await key.evaluate(button=>getComputedStyle(button).fontSize)),20,
                     'Builder numerals match the workspace 20px font at default zoom',0.15);
             }
         }
-        // Side resizing remains user-controlled and persists across a reload.
-        await page.setViewportSize({width:1100,height:800});
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        // Each size menu leaves the other element unchanged.
+        await page.setViewportSize({width:1100,height:800});await nextFrame();
         const initialToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        assert.equal(await page.locator('[data-palette-handle="move"]').count(),0);
-        const grip=await page.locator('[data-palette-handle="resize-left"]').boundingBox();
-        await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
-        await page.mouse.down(); await page.mouse.move(grip.x+grip.width/2+60,grip.y+grip.height/2-100,{steps:4}); await page.mouse.up();
-        const movedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        assert(Math.abs(movedToolbar.x-initialToolbar.x-60)<1);
-        closeTo(movedToolbar.y+movedToolbar.height,800,'Dragging keeps the toolbar docked at the bottom');
-        closeTo((await box()).x,0,'Manually moving toolbar does not shift the expression');
-        closeTo((await box()).y,0,'Manually moving toolbar does not shift the expression');
-        await page.locator('[data-palette-handle="resize-right"]').focus(); await page.keyboard.press('ArrowRight');
+        assert.equal(await page.locator('[data-palette-handle]').count(),0);
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        await page.locator('#workspaceToolbarSizeMenuToggle').click();
+        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="0.75"]').click();
         const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        assert(resizedToolbar.width>movedToolbar.width);
-        closeTo(resizedToolbar.y+resizedToolbar.height,800,'Resizing keeps the toolbar docked at the bottom');
+        closeTo(resizedToolbar.width,initialToolbar.width*.75,'Toolbar percentages set its size');
+        closeTo(resizedToolbar.x+resizedToolbar.width/2,550,'Toolbar stays centered while resizing');
+        closeTo(resizedToolbar.y+resizedToolbar.height,800,'Toolbar stays attached to the bottom');
         closeTo((await box()).x,0,'Resizing toolbar does not shift expression');
-        await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
-        const savedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        assert(Math.abs(savedToolbar.x-resizedToolbar.x)<1 && Math.abs(savedToolbar.y-resizedToolbar.y)<1);
-        assert(Math.abs(savedToolbar.width-resizedToolbar.width)<1);
         await page.evaluate(()=>localStorage.removeItem('explodedAlgebraFixedPaletteV3'));
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
@@ -494,8 +484,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await nextFrame();
             const beforeBox=await box(), beforeToolbar=await toolbarRect();
             closeTo(beforeBox.x,0,'Playback box starts at viewport left');
-            closeTo(beforeBox.y,0,'Playback box starts at viewport top');
-            closeTo(beforeToolbar.x,beforeBox.width,'Playback toolbar is aligned with initial box');
+            assert(beforeBox.y>=0 && beforeBox.y<=12,'The transparent expression has only a small top buffer');
+            closeTo(beforeToolbar.x+beforeToolbar.width/2,550,'Playback toolbar stays centered');
             assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),0);
             await select([],0,4);
             const card=page.locator('.workspace-rewrite-card.demo-target-button');
@@ -523,7 +513,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             // Re-layout on viewport resize must still use the initial width, not the new expression.
             await page.setViewportSize({width:1200,height:850}); await nextFrame();
             const afterToolbar=await toolbarRect();
-            closeTo(afterToolbar.x,beforeToolbar.x,'Toolbar stays anchored to the initial expression after a rewrite');
+            closeTo(afterToolbar.x+afterToolbar.width/2,600,'Toolbar stays centered after rewriting and rotating');
             closeTo(afterToolbar.width,beforeToolbar.width,'Toolbar width does not follow expression changes');
             await page.setViewportSize({width:1100,height:800}); await nextFrame();
         }
@@ -540,7 +530,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.locator('#workspaceZoomMenuToggle').click();
         const menu = await page.locator('#workspaceUtilityMenuItems').boundingBox();
-        assert(menu.x >= 0 && menu.x + menu.width <= 360 && menu.width <= 114);
+        assert(menu.x >= 0 && menu.x + menu.width <= 360 && menu.width <= 360);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.setViewportSize({width: 1100, height: 800});
         // Each selection activity targets the final region, with free attempts and resets.

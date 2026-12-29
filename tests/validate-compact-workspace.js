@@ -45,33 +45,30 @@ layout.prepare({width:300,height:160});
 const box={left:20,top:20,right:180,bottom:140};
 layout.position(box);
 const top=toolbar.style.top, originalHeight=layout.height;
-layout.adjustToolbar('move',40,{left:120,right:480,width:360});
-assert.equal(toolbar.style.left,'160px');
+layout.setToolbarScale(1.5);
+assert.equal(toolbar.style.width,'420px');
+assert.equal(toolbar.style.left,'90px');
 let view=layout.position(box);
-close(view.left+view.width/2,340);
-assert.equal(view.scale,1,'Moving the toolbar keeps the expression zoom');
-layout.adjustToolbar('resize-right',30,{left:160,right:520,width:360});
-assert.equal(toolbar.style.width,'390px');
+close(view.left+view.width/2,300);
+assert.equal(view.scale,1,'Resizing the toolbar preserves expression size');
 assert.equal(toolbar.style.top,top,'Toolbar resizing keeps its upper edge fixed');
 rows=4;
 layout.layoutToolbar();
 assert.equal(toolbar.style.top,top,'Entering the builder expands the toolbar below the expression');
 assert(layout.height>originalHeight);
-view=layout.position(box);
-close(view.left+view.width/2,355);
-assert.equal(view.scale,1,'Toolbar resizing never resizes the expression');
-assert.equal(viewport.children.length,0,'The expression has no separate move or resize handles');
-assert.equal(toolbar.children.length,0,'Only the existing toolbar side handles are used');
+assert.equal(viewport.children.length,0,'The expression has no move or resize handles');
+assert.equal(toolbar.children.length,0,'The toolbar has no move or resize handles');
 layout.setScale(.75);
 view=layout.position(box);
-assert.equal(view.scale,.75,'Only the Zoom control determines the expression size');
-close(view.left+view.width/2,355);
-assert(changes>=3 && messages.every(([,origin])=>origin==='https://example.test'));
+assert.equal(view.scale,.75,'The expression size menu determines its scale');
+close(view.left+view.width/2,300);
+assert.equal(toolbar.style.width,'420px','Expression resizing preserves toolbar size');
+assert(changes>=2 && messages.every(([,origin])=>origin==='https://example.test'));
 const heightWithoutCard=layout.height, seamWithCard=layout.seam;
 layout.setRewriteHeight(95);
 assert.equal(layout.height,heightWithoutCard+95,'The embedded player grows below the toolbar to fit a given card');
 view=layout.position(box);
-close(view.left+view.width/2,355);
+close(view.left+view.width/2,300);
 assert.equal(layout.seam,seamWithCard,'Showing a given card never moves the expression or toolbar vertically');
 layout.setRewriteHeight(0);
 assert.equal(layout.height,heightWithoutCard,'The extra space is removed when no card remains');
@@ -83,9 +80,30 @@ for(const zoom of [.5,.75,1,2]){
         close(view.top,12);
         close(view.scale,zoom);
         close(parseFloat(toolbar.style.top),height*zoom+12);
-        close(view.left+view.width/2,355);
-        assert.equal(layout.height,Math.ceil(height*zoom+12+390*4/9+8),
+        close(view.left+view.width/2,300);
+        assert.equal(layout.height,Math.ceil(height*zoom+12+420*4/7+8),
             'The embed tracks the displayed expression without reserving headroom for other steps');
+    }
+}
+// Width and height are capped independently, including expressions whose
+// intrinsic size already exceeds the screen at 100%.
+for(const [width,height] of [[240,850],[390,300],[1100,850]]){
+    viewport.clientWidth=width;
+    dom.window.parent.innerHeight=height;
+    dom.window.parent.document={};
+    for(const scale of [.5,.75,1,1.5,2]){
+        layout.setToolbarScale(scale);
+        layout.setScale(scale);
+        for(const [expressionWidth,expressionHeight] of [[80,40],[700,50],[100,1200]]){
+            const current={left:20,top:20,right:20+expressionWidth,bottom:20+expressionHeight};
+            view=layout.position(current);
+            assert(view.width<=width+1e-8);
+            assert(expressionHeight*view.scale<=height-24+1e-8);
+            close(view.left+view.width/2,width/2);
+            close(layout.toolbarLeft+layout.toolbarWidth/2,width/2);
+            assert(layout.toolbarWidth<=width+1e-8);
+            assert(layout.toolbarWidth*rows/7<=height-24+1e-8);
+        }
     }
 }
 

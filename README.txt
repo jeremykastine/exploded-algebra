@@ -193,18 +193,15 @@ Exploded expressions pan and zoom. The next rewrite scales with workspace zoom
 and follows the pencil when the toolbar resizes, while workspace
 panning leaves it in place below the pencil. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
-menu's Zoom presets set the scale and reset the pan to the upper-left of the
-viewport, independently of the controls. On portrait viewports up to 600 CSS
-pixels wide, the palette spans the available screen width at the bottom.
-Otherwise the palette starts at the bottom, with its left edge aligned to the
-initial working expression's right edge; the default builder numeral font
-matches the workspace at 100% zoom. The palette fits the available viewport,
-and does not follow changes to the expression during manipulation. Drag either
-side handle horizontally to resize its square cells. The palette stays attached
-to the bottom edge through resizing, reloads and rotation. Manual width and horizontal
-position choices are saved across reloads.
-The top row holds the distributive rules and the Manual Rewrite pencil.
-The menu sits above Undo in the right column. Before selection, property
+menu offers independent Resize expression and Resize toolbar controls, each with
+50%, 75%, 100%, 150% and 200% choices. Each element is capped at the available
+screen width and height; the menu shows its actual percentage and marks the
+screen limit. Further enlargement is disabled once the limit is reached.
+The toolbar remains horizontally centered and attached to the bottom in full-page
+playback. Its square cells retain the same proportions in both action and builder
+modes. It has no side handles or saved horizontal offsets.
+The bottom row holds the distributive rules, Manual Rewrite pencil and Menu.
+Undo sits above Menu in the right column. Before selection, property
 actions remain visible but inactive; the pencil can preview the next rewrite.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
@@ -255,8 +252,8 @@ embed=1; ordinary standalone playback keeps its existing layout and gestures.
 
 The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
-over the toolbar at the exact Zoom menu setting. Toolbar side handles resize or
-shift the toolbar horizontally; they never change the expression zoom. Every
+over the centered toolbar. Resize expression and Resize toolbar in the menu set
+their sizes independently, capped at the reading viewport dimensions. Every
 animation frame keeps the expression's lower edge attached to the toolbar.
 The compact height follows the displayed expression with a 12-pixel top buffer;
 it does not reserve empty space for expressions in future steps.
@@ -264,7 +261,7 @@ it does not reserve empty space for expressions in future steps.
 Clicking extends a selection; a drag beginning within the expression selects a
 rectangular region. Drags beginning elsewhere, including on tool buttons and
 given cards, scroll the reading page. Taps still activate tools and given cards;
-the side handles keep their horizontal resize behavior. Touch scrolling coasts
+the menu resizes each element independently. Touch scrolling coasts
 on release, and the mouse wheel scrolls the page without changing expression zoom.
 Neither gesture pans the embedded workspace. Reset and mode changes stay in the player,
 and downloading JSON in an embed does not open a playback tab. The read-aloud

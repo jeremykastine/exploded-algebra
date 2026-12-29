@@ -34,6 +34,7 @@ const context = vm.createContext({
     workspacePinchStart: null,
     workspaceMomentumFrame: null,
     workspaceZoom: 1,
+    getWorkspaceExpressionScaleLimit: () => Infinity,
     WORKSPACE_ZOOM_MIN: 0.5,
     WORKSPACE_ZOOM_MAX: 3,
     WORKSPACE_ZOOM_STEP: 1.25,
@@ -338,3 +339,13 @@ boundsScope.workspaceZoom = 2;
 boundsScope.getWorkspaceViewportOrigin = () => ({ left: 5, top: 20 });
 assert.deepEqual(JSON.parse(JSON.stringify(boundsScope.getDefaultWorkspacePan())), { x: -1395, y: -380 },
     "Zoom resets respect the viewport origin (including a safe-area offset) independently of toolbar size");
+
+// Reaching the expression's screen limit cannot turn an attempted zoom into a pan.
+resetView();
+context.getWorkspaceExpressionScaleLimit = () => 1.1;
+wheel(-100);
+assert.equal(context.workspaceZoom,1.1);
+const cappedPan=[context.workspacePanX,context.workspacePanY];
+wheel(-100);
+assert.equal(context.workspaceZoom,1.1);
+assert.deepEqual([context.workspacePanX,context.workspacePanY],cappedPan);

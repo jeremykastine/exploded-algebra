@@ -107,7 +107,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         close((await currentBox()).y,1700,'Current begins two full screens below origin at 100% zoom');
         assert.equal(await page.locator('#bottomControlsPanel').isVisible(),false);
         assert.equal(await page.locator('.workspace-rewrite-card').isVisible(),false,'Tools and rewrite cards wait until the opening sequence finishes');
-        assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(232, 245, 233)');
+        assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgba(0, 0, 0, 0)');
         await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(850,600,{steps:5});await page.mouse.up();
         await page.mouse.wheel(0,-200);
         assert.equal((await state()).manuallyPanned,false,'Gestures cannot fight the opening sequence');
@@ -199,7 +199,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await page.locator('[data-palette-handle="move"]').count(),0,'The top handle is removed');
         const toolbar=()=>page.locator('#bottomControlsPanel').boundingBox();
         let bar;
-        await page.locator('[data-palette-handle="resize-left"]').press('ArrowLeft');
+        await page.locator('#workspaceUtilityMenuToggle').click();
+        await page.locator('#workspaceToolbarSizeMenuToggle').click();
+        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="1.5"]').click();
         bar=await toolbar();close(bar.y+bar.height+(await nextBox()).height+28,850,'Resizing reserves space below the toolbar for the card');
         await assertNext(await layout());
         for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024,height:768}]) {

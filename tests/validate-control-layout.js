@@ -44,7 +44,7 @@ assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MOD
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
 const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
-for (const label of ["Zoom", "Reset", "Download JSON"]) {
+for (const label of ["Resize expression", "Resize toolbar", "Reset", "Download JSON"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
 assert(!playerHtml.includes('data-workspace-action="newExpression"') &&
@@ -79,8 +79,7 @@ assert(
         playerHtml.indexOf('id="mainActionPanel"') < playerHtml.indexOf('id="builderKeypadPanel"') &&
         playerHtml.indexOf('id="builderKeypadPanel"') < playerHtml.indexOf('class="quadrant-tools"') &&
         playerHtml.indexOf('class="quadrant-tools"') < playerHtml.indexOf('id="workspaceToolbar"') &&
-        playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('data-palette-handle="resize-left"') &&
-        playerHtml.indexOf('data-palette-handle="resize-left"') < playerHtml.indexOf('id="mainArea"'),
+        playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('id="mainArea"'),
     "The permanent workspace row and action modes must be inside the integrated palette"
 );
 assert(
@@ -89,7 +88,7 @@ assert(
     "The action and Builder grids must inherit square cells from the palette"
 );
 assert.deepEqual(Array.from(playerHtml.matchAll(/<button[^>]*data-palette-handle="([^"]+)"/g), match => match[1]),
-    ["resize-left", "resize-right"]);
+    []);
 assert(!playerHtml.includes('palette-move-handle'), "The toolbar has no handle above it");
 assert(
     !playerHtml.includes('id="workspaceCurrentNotation"') && !playerHtml.includes(".workspace-conventional-expression"),
@@ -97,7 +96,7 @@ assert(
 );
 assert(!playerHtml.includes('id="topPanelResizeHandle"'), "The removed conventional box must not retain a resize handle");
 assert(/\.left-panel,[\s\S]*?\.top-panel-resize-handle \{ display: none !important; \}/.test(playerHtml), "The former conventional history box must remain absent");
-assert(playerJs.includes('const FLOATING_PALETTE_STORAGE_KEY = "explodedAlgebraFixedPaletteV3"'), "The palette must keep its saved width and position");
+assert(!playerJs.includes("FLOATING_PALETTE_STORAGE_KEY"), "Old saved offsets cannot move the centered toolbar");
 
 assert(!introductionHtml.includes("intro-levels/") && introductionHtml.includes('creativeLink.href = "exploded-algebra.html"'),
     "The introduction must link to the default player");
@@ -248,11 +247,11 @@ assert(playerJs.includes("function applyResponsivePaletteSize(panel, content)"))
 assert(playerJs.includes("const effectiveSize = Math.max(10, content.clientWidth / columns);"));
 assert(!playerJs.includes("mainButtonSize"));
 assert(!playerHtml.includes("Button size"));
-assert(playerJs.includes("function installFloatingPaletteInteractions()"));
-assert(playerJs.includes("function adjustFloatingPalette("));
+assert(!playerJs.includes("function installFloatingPaletteInteractions()"));
+assert(playerJs.includes("function setWorkspaceToolbarSizePreset("));
 assert(playerJs.includes("function getFloatingPaletteViewportBounds()"));
-assert(playerJs.includes("function rememberFloatingPalettePreference()"));
-assert(playerJs.includes('const FLOATING_PALETTE_STORAGE_KEY = "explodedAlgebraFixedPaletteV3";'));
+assert(playerJs.includes("function updateWorkspaceSizeMenus()"));
+assert(!playerHtml.includes("data-palette-handle="));
 assert(!playerJs.includes('PRESELECTION_PALETTE_STORAGE_KEY'));
 assert(playerJs.includes('Math.pow(effectiveSize / comfortableCellSize, 0.45)'), "Palette content must use gentle bounded scaling");
 assert(!playerJs.includes("function installBottomPanelResizing()"));
@@ -266,12 +265,9 @@ assert(
     "Every orientation must retain a full-width workspace behind the fixed boxes"
 );
 assert(
-    /\.bottom-controls-panel \{[^}]*grid-template-columns: repeat\(calc\(var\(--palette-columns\) \+ 2\), minmax\(0, 1fr\)\);/.test(playerHtml) &&
-    /\.palette-content \{[^}]*grid-column: 2 \/ -2;/.test(playerHtml) &&
-    /\.palette-handle \{[^}]*grid-row: 1;[^}]*cursor: ew-resize;/.test(playerHtml) &&
-    /\.palette-resize-handle-left \{[^}]*grid-column: 1;/.test(playerHtml) &&
-    /\.palette-resize-handle-right \{[^}]*grid-column: -2 \/ -1;/.test(playerHtml),
-    "The two resize handles flank the toolbar in the same row"
+    /\.bottom-controls-panel \{[^}]*grid-template-columns: repeat\(var\(--palette-columns\), minmax\(0, 1fr\)\);/.test(playerHtml) &&
+    /\.palette-content \{[^}]*grid-column: 1 \/ -1;/.test(playerHtml),
+    "The toolbar fills its width without spare columns for handles"
 );
 assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('button.disabled = !previewPencil;'), "Only the preview pencil is enabled before selecting an expression");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
@@ -316,14 +312,14 @@ const paletteContext = vm.createContext({
     parseFontSize: parseFloat,
     PALETTE_DIGIT_CELL_RATIO: 0.48
 });
-for (const name of ["getViewportWidth", "getViewportHeight", "isPortraitPhoneViewport", "getWorkspaceViewportOrigin", "getFloatingPaletteViewportBounds", "getFloatingPaletteLimits", "setFloatingPaletteRect", "adjustFloatingPalette"]) {
+for (const name of ["getViewportWidth", "getViewportHeight", "isPortraitPhoneViewport", "getWorkspaceViewportOrigin", "getFloatingPaletteViewportBounds", "getFloatingPaletteLimits", "setFloatingPaletteRect"]) {
     const start = playerJs.indexOf(`        function ${name}(`);
     const end = playerJs.indexOf("\n        function ", start + 1);
     vm.runInContext(playerJs.slice(start, end), paletteContext);
 }
 const viewport = { left: 10, top: 10, right: 990, bottom: 680 };
-assert(Math.abs(paletteContext.getFloatingPaletteLimits(viewport).defaultWidth - 375) < 1e-9,
-    "A 20px workspace numeral needs a 20 / 0.48px cell across nine columns");
+assert(Math.abs(paletteContext.getFloatingPaletteLimits(viewport).defaultWidth - 20 / .48 * 7) < 1e-9,
+    "A 20px workspace numeral needs a 20 / 0.48px cell across seven columns");
 assert.equal(paletteContext.isPortraitPhoneViewport(600, 800), true);
 assert.equal(paletteContext.isPortraitPhoneViewport(601, 800), false);
 assert.equal(paletteContext.isPortraitPhoneViewport(800, 600), false);
@@ -338,43 +334,28 @@ assert(paletteContext.getFloatingPaletteLimits(phone).minimumWidth < 360,
 paletteContext.window.visualViewport = { offsetLeft: 0, offsetTop: 20, width: 1000, height: 660 };
 assert.equal(paletteContext.getFloatingPaletteViewportBounds().bottom, viewport.bottom, "The palette reaches the visual viewport edge");
 const paletteRect = () => {
-    const left = parseFloat(palette.style.left);
-    const top = parseFloat(palette.style.top);
-    const width = parseFloat(palette.style.width);
-    return { left, right: left + width, top, width };
+    const left = parseFloat(palette.style.left), top = parseFloat(palette.style.top), width = parseFloat(palette.style.width);
+    return {left, right:left+width, top, width};
 };
+const close = (a,b) => assert(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const assertSquarePalette = bounds => {
-    assert(Math.abs((bounds.bottom - paletteRect().top) / paletteRows - paletteRect().width / 9) < 1e-8);
+    close((bounds.bottom-paletteRect().top)/paletteRows,paletteRect().width/7);
+    close((paletteRect().left+paletteRect().right)/2,(bounds.left+bounds.right)/2);
 };
-paletteContext.setFloatingPaletteRect({ width: 360 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
-assert.deepEqual(paletteRect(), { left: 630, right: 990, top: 560, width: 360 });
-assertSquarePalette(viewport);
-paletteContext.setFloatingPaletteRect({ left: 630, top: 20, bottom: 250, width: 360 }, viewport, paletteContext.getFloatingPaletteLimits(viewport));
-assert.equal(paletteRect().top, 560, "Old saved vertical offsets cannot detach the toolbar");
-paletteContext.adjustFloatingPalette("resize-left", -72, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 558, right: 990, top: 536, width: 432 });
-assertSquarePalette(viewport);
-paletteContext.adjustFloatingPalette("resize-right", -72, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 558, right: 918, top: 560, width: 360 });
-paletteContext.adjustFloatingPalette("resize-right", 45, paletteRect(), viewport);
-assert.deepEqual(paletteRect(), { left: 558, right: 963, top: 545, width: 405 });
-assertSquarePalette(viewport);
-paletteContext.adjustFloatingPalette("resize-left", -1000, paletteRect(), viewport);
-assert.equal(paletteRect().left, viewport.left);
-assert.equal(paletteRect().right, 963);
-assertSquarePalette(viewport);
-paletteRows = 4;
-const shortViewport = { ...viewport, bottom: 170 };
-paletteContext.setFloatingPaletteRect({ width: 490 }, shortViewport, paletteContext.getFloatingPaletteLimits(shortViewport));
-assert.equal(paletteRect().top, shortViewport.top + 12, "The Builder and its resize handles fit in a short viewport");
+for (const width of [145, 291.6666666667, 437.5, 583.3333333333, 5000]) {
+    paletteContext.setFloatingPaletteRect({left:630,right:990,top:20,width},viewport,paletteContext.getFloatingPaletteLimits(viewport));
+    assertSquarePalette(viewport);
+    assert(paletteRect().left>=viewport.left && paletteRect().right<=viewport.right);
+    assert(paletteRect().top>=viewport.top);
+}
+paletteRows=4;
+const shortViewport={...viewport,bottom:170};
+paletteContext.setFloatingPaletteRect({width:490},shortViewport,paletteContext.getFloatingPaletteLimits(shortViewport));
+close(paletteRect().top,shortViewport.top+12);
 assertSquarePalette(shortViewport);
-
-paletteRows = 3;
-palette.dataset = {rewriteFooterHeight: '80'};
-paletteContext.setFloatingPaletteRect({width:360}, viewport, paletteContext.getFloatingPaletteLimits(viewport));
-assert.equal(paletteRect().top + 120 + 80, viewport.bottom,
-    "The full-page toolbar reserves room below the pencil for the given card");
+paletteRows=3;
+palette.dataset={rewriteFooterHeight:'80'};
+paletteContext.setFloatingPaletteRect({width:360},viewport,paletteContext.getFloatingPaletteLimits(viewport));
+close(paletteRect().top+360*3/7+80,viewport.bottom);
 assertSquarePalette({...viewport,bottom:viewport.bottom-80});
-
-console.log("Control layout checks passed.");
-
+console.log("Centered toolbar layout, resize menus and viewport caps passed.");
