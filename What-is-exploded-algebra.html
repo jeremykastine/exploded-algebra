@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Exploded Algebra represents mathematical expressions in two dimensions. See how its diagrams work and try three guided tours.">
+  <title>What is Exploded Algebra?</title>
+  <link rel="stylesheet" href="last-updated.css?v=20260923-top-right">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: #202020; font: 1rem/1.65 Verdana, Arial, Helvetica, sans-serif; }
+    main { max-width: 960px; margin: auto; padding: 58px 24px 64px; }
+    a { color: #174c52; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid #527ebe; outline-offset: 4px; }
+    h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; margin: 24px 0 18px; }
+    h2 { font-size: clamp(1.35rem, 4vw, 1.75rem); line-height: 1.3; margin: 0 0 14px; }
+    h3 { font-size: 1.1rem; line-height: 1.4; margin: 0 0 8px; }
+    p { margin: 0 0 16px; }
+    .intro { max-width: 70ch; font-size: 1.15rem; }
+    section { margin-top: 32px; padding-top: 28px; border-top: 1px solid #ccc; }
+    .gallery, .expressions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 22px 0; }
+    figure { min-width: 0; margin: 0; padding: 16px; border: 1px solid #ccc; border-radius: 9px; }
+    .photo-link { display: flex; height: 210px; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .photo-link img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+    figcaption { font-size: .9rem; }
+    figcaption strong { display: block; margin-bottom: 6px; }
+    .credit { display: block; margin-top: 10px; font-size: .73rem; color: #444; overflow-wrap: anywhere; }
+    .expression-picture { min-height: 154px; display: flex; align-items: center; justify-content: center; }
+    .diagram { display: block; max-width: 100%; height: auto; overflow: visible; }
+    .diagram text { font: 22px Verdana, Arial, sans-serif; dominant-baseline: central; text-anchor: middle; fill: #222; }
+    .diagram .bar { stroke: #999; stroke-width: 1.2; fill: none; }
+    .diagram .plus { stroke: #111; stroke-width: 2.7; fill: none; stroke-linecap: round; }
+    .diagram circle { fill: #111; }
+    .tour { padding: 20px 0; border-top: 1px solid #ddd; }
+    .tour p { max-width: 70ch; margin-bottom: 12px; }
+    .try { display: inline-block; max-width: 100%; padding: 10px 16px; border: 2px solid #386c47; border-radius: 8px; background: #eaf4e9; color: #173d22; font-weight: bold; text-decoration: none; }
+    .try:hover { background: #d9edd8; }
+    .next { margin-top: 24px; }
+    @media (max-width: 680px) {
+      main { padding: 48px 16px; }
+      .gallery, .expressions { grid-template-columns: 1fr; }
+      .photo-link { height: 250px; }
+    }
+  </style>
+</head>
+<body>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T23:05:10-05:00">12/28/26, 11:05 PM EST</time></p>
+  <main>
+    <nav aria-label="Exploded Algebra"><a href="index.html">Home</a></nav>
+    <header>
+      <h1>What is Exploded Algebra?</h1>
+      <p class="intro">Exploded Algebra represents mathematical expressions in two dimensions rather than one. It arranges the parts of an expression vertically and horizontally.</p>
+    </header>
+
+    <section aria-labelledby="exploded-views">
+      <h2 id="exploded-views">Exploded views</h2>
+      <p>The name comes from exploded-view diagrams. An exploded view shows the parts of an object separated, with their positions showing how they fit together.</p>
+      <div class="gallery">
+        <figure>
+          <a class="photo-link" href="assets/exploded-views/toy-boat.jpg" aria-label="Open the full-size exploded view of a toy boat">
+            <img src="assets/exploded-views/toy-boat.jpg" width="1280" height="1162" decoding="async" alt="A toy boat with its hull, cabin, roof, and other parts separated above two views of the assembled boat.">
+          </a>
+          <figcaption><strong>A toy boat</strong>The hull, cabin, roof, and other parts are separated above the assembled boat.
+            <span class="credit">3DBenchy illustration by CreativeTools. <a href="https://commons.wikimedia.org/wiki/File:3DBenchy_multi-part_exploded_view_illustration.jpg">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
+          </figcaption>
+        </figure>
+        <figure>
+          <a class="photo-link" href="assets/exploded-views/game-controller.png" aria-label="Open the full-size exploded view of a game controller">
+            <img src="assets/exploded-views/game-controller-preview.png" width="960" height="1143" decoding="async" alt="A Google Stadia game controller with the top shell, circuit board, and lower housing separated vertically.">
+          </a>
+          <figcaption><strong>A game controller</strong>The top shell, circuit board, and lower housing are separated vertically.
+            <span class="credit">Google Stadia controller diagram by zerforschung.org. <a href="https://commons.wikimedia.org/wiki/File:Exploded-view-drawing_Google_Stadia_Controller_(transparent_bg).png">Source</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</span>
+          </figcaption>
+        </figure>
+        <figure>
+          <a class="photo-link" href="assets/exploded-views/ball-bearing.png" aria-label="Open the full-size exploded view of a ball bearing">
+            <img src="assets/exploded-views/ball-bearing.png" width="1660" height="1286" decoding="async" alt="A ball bearing with its rings, balls, retaining cages, and small fasteners separated along the assembly direction.">
+          </a>
+          <figcaption><strong>A ball bearing</strong>The rings, balls, cages, and fasteners are arranged along the assembly direction.
+            <span class="credit">“SolidWorks Exploded View of Bearing” by ExcitedGamer18. <a href="https://commons.wikimedia.org/wiki/File:SolidWorks_Exploded_View_of_Bearing.png">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Image unchanged.</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="reading">
+      <h2 id="reading">Reading an expression</h2>
+      <p>In Exploded Algebra, the parts are numbers, variables, and operations. Addition runs vertically. Multiplication runs horizontally. Lines mark the extent of each operation.</p>
+      <div class="expressions">
+        <figure>
+          <div class="expression-picture">
+            <svg class="diagram" role="img" aria-label="Two above seven, with a horizontal line and plus sign between them: two plus seven." width="70" height="151.2" viewBox="0 0 50 108">
+              <g transform="translate(8 8)" aria-hidden="true">
+                <text x="17" y="17">2</text>
+                <path class="bar" d="M 0 46 H 10 M 24 46 H 34"/>
+                <path class="plus" d="M12 46h10 M17 41v10"/>
+                <text x="17" y="75">7</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption><strong>Addition</strong>Two and seven are stacked, with a plus sign in the horizontal line between them.</figcaption>
+        </figure>
+        <figure>
+          <div class="expression-picture">
+            <svg class="diagram" role="img" aria-label="Three beside four, with a vertical line and multiplication dot between them: three times four." width="151.2" height="70" viewBox="0 0 108 50">
+              <g transform="translate(8 8)" aria-hidden="true">
+                <text x="17" y="17">3</text>
+                <path class="bar" d="M 46 0 V 10 M 46 24 V 34"/>
+                <circle cx="46" cy="17" r="3.2"/>
+                <text x="75" y="17">4</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption><strong>Multiplication</strong>Three and four sit side by side, with a dot in the vertical line between them.</figcaption>
+        </figure>
+        <figure>
+          <div class="expression-picture">
+            <svg class="diagram" role="img" aria-label="Three to the left of a vertical multiplication line. On the right, two is stacked above four with a plus sign between them: three times the sum of two and four." width="151.2" height="151.2" viewBox="0 0 108 108">
+              <g transform="translate(8 8)" aria-hidden="true">
+                <text x="17" y="46">3</text>
+                <path class="bar" d="M 46 0 V 39 M 46 53 V 92"/>
+                <circle cx="46" cy="46" r="3.2"/>
+                <g transform="translate(58 0)">
+                  <text x="17" y="17">2</text>
+                  <path class="bar" d="M 0 46 H 10 M 24 46 H 34"/>
+                  <path class="plus" d="M12 46h10 M17 41v10"/>
+                  <text x="17" y="75">4</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <figcaption><strong>A group inside an expression</strong>Two and four form a sum. That whole sum is multiplied by three.</figcaption>
+        </figure>
+      </div>
+      <p>A term or factor can be a whole expression. Larger diagrams combine these vertical and horizontal arrangements, with smaller diagrams forming parts of larger ones.</p>
+    </section>
+
+    <section aria-labelledby="tours">
+      <h2 id="tours">Try three tours</h2>
+      <p>In a tour, you change the starting diagram into a destination diagram using moves that preserve its value. Follow the green highlights to select a part and use a tool or rewrite card. Each tour opens in a new tab.</p>
+      <article class="tour">
+        <h3>1. Swap two terms</h3>
+        <p>Start with two above seven. Select the sum and swap the terms so that seven is above two.</p>
+        <a class="try" href="exploded-algebra.html?file=exercises/swap-terms.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try swapping two terms</a>
+      </article>
+      <article class="tour">
+        <h3>2. Replace a sum</h3>
+        <p>Select the sum of two and three inside a larger product. Use the given rewrite to replace that sum with five, leaving the factor four beside it.</p>
+        <a class="try" href="exploded-algebra.html?file=exercises/visible-grouping.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try replacing a sum</a>
+      </article>
+      <article class="tour">
+        <h3>3. Distribute a factor</h3>
+        <p>Start with three times the sum of two and four, as shown above. Distribute the three to form two product rows: three times two, and three times four.</p>
+        <a class="try" href="exploded-algebra.html?file=exercises/how-to-play-copies.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try distributing a factor</a>
+      </article>
+      <p class="next">For more about the controls, read <a href="intros/how-to-play.html">How to play Exploded Algebra</a>.</p>
+    </section>
+  </main>
+</body>
+</html>
