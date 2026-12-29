@@ -21,6 +21,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             },
             original: () => loadedExerciseData, snapshot: makeSessionDownload, launch: launchJsonExercise, install: installRecordingText,
             skipIntroduction: finishWorkspaceIntroduction,
+            transition: () => uiState.simpleToolAnimation && ({
+                width: uiState.simpleToolAnimation.displayRoot.animationWidth,
+                height: uiState.simpleToolAnimation.displayRoot.animationHeight
+            }),
             performBuilderAction, activateTool, undo: undoExpressionStep, replay: replayGuidedActionForUndo,
             match: () => rewriteMatchingRun, clickMatch: chooseRewriteMatchingCard, cancel: cancelCurrentWorkspaceSelection,
             rewrite: index => playNextWorkspaceRewrite(cloneSelectedRangeNode(), index ?? null),
@@ -720,17 +724,83 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.getByRole('menuitem', { name: 'Allow Constant Rewrites Only', exact: true }).click();
         assert.equal((await state()).policy, "constant");
-        // The animated card flow still completes before celebrating.
-        fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin: '(1+2)', destination: '(3)',
-            rewrites: [['(1+2)', '(3)']], building: [], solution: [] };
-        await launch('have-some-rewrites-mode');
+        // Given cards disappear at their targets, leaving a blank and then the replacement.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await select([],0,1);
-        await page.evaluate(() => testSession.rewrite(0));
-        assert(await page.locator('#expressionWorkspaceSvg').getAttribute('data-rewrite-phase'));
-        assert.equal((await state()).complete, false);
-        await settle();
-        assert((await state()).complete);
+        const workspace = page.locator('#expressionWorkspaceSvg');
+        for (const mode of ['have-some-rewrites-mode', 'tour-mode-b']) {
+            for (const [origin, destination, lastPart] of [['(1+2)', '(3)', 1], ['(6)', '(2*3)', 0], ['(6)', '(1+5)', 0]]) {
+                fixture = { format: 'exploded-algebra-recording', formatVersion: 1, origin, destination,
+                    rewrites: [[origin, destination]], building: [], solution: [
+                        selectStep(origin, [], 0, lastPart), {type:'tool', tool:'numericalRewrite'},
+                        {type:'builder', action:'submit', flowVersion:5, numericalRewrite:{from:origin, to:destination}}
+                    ] };
+                await launch(mode);
+                await select([], 0, lastPart);
+                await page.evaluate(() => {
+                    window.rewriteObserver?.disconnect();
+                    window.rewritePhases = [];
+                    window.rewriteObserver = new MutationObserver(() => {
+                        rewritePhases.push(document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase ?? null);
+                    });
+                    rewriteObserver.observe(document.getElementById('expressionWorkspaceSvg'),
+                        {attributes:true, attributeFilter:['data-rewrite-phase']});
+                });
+                await page.locator('.workspace-rewrite-card-hit-area').click();
+                assert.equal(await workspace.getAttribute('data-rewrite-phase'), 'approach-before');
+                assert.equal((await state()).complete, false);
+                await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'resize-blank');
+                assert.equal(await page.locator('.workspace-rewrite-slot').count(), 1, 'The pre card leaves an empty slot');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="before"]').getAttribute('visibility'), 'hidden');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), 'hidden');
+                await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'approach-after');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), null);
+                assert.equal((await state()).complete, false, 'The expression changes when the post card arrives');
+                await settle();
+                assert((await state()).complete);
+                assert.equal(await page.locator('.workspace-rewrite-flying, .workspace-rewrite-slot').count(), 0, 'The cards and blank disappear, leaving the expression');
+                assert.deepEqual(await page.evaluate(() => rewritePhases), ['approach-before', 'resize-blank', 'approach-after', null],
+                    'Cards have no departure flight');
+            }
+        }
+        // Combining and separating inverses animate in both tours, including after Undo.
+        const combined = '((1)/((2)*(3)))', separated = '(((1)/(2))*((1)/(3)))';
+        for (const mode of ['tour-mode-a', 'tour-mode-b']) {
+            for (const [origin, destination, tool, lastPart] of [
+                [combined, separated, 'distributeInverseOverProduct', 0],
+                [separated, combined, 'factorProductOfInverses', 1]
+            ]) {
+                fixture = {format:'exploded-algebra-recording', formatVersion:1, origin, destination, building:[], rewrites:[],
+                    solution:[selectStep(origin, [], 0, lastPart), {type:'tool', tool}]};
+                await launch(mode);
+                await select([], 0, lastPart);
+                const original = (await state()).text;
+                await page.locator('[data-contextual-rule-pair="inverse"].demo-target-button').click();
+                assert(await workspace.evaluate(svg => svg.hasAttribute('data-tool-transition')), `${mode}: ${tool} starts its animation`);
+                const start = await page.evaluate(() => testSession.transition());
+                await page.waitForFunction(start => {
+                    const now = testSession.transition();
+                    return now && (now.width !== start.width || now.height !== start.height);
+                }, start);
+                await settle();
+                assert((await state()).complete);
+                assert.equal(await workspace.evaluate(svg => svg.hasAttribute('data-tool-transition')), false);
+                await page.evaluate(() => testSession.undo());
+                assert.equal((await state()).text, original, 'Undo restores the original inverses');
+                assert.equal(await page.evaluate(() => testSession.transition()), null, 'Undo reconstructs without animation');
+                await page.locator('[data-contextual-rule-pair="inverse"].demo-target-button').click();
+                assert(await workspace.evaluate(svg => svg.hasAttribute('data-tool-transition')), 'The restored step animates again');
+                await settle();
+                assert((await state()).complete);
+                await page.emulateMedia({reducedMotion:'reduce'});
+                await launch(mode);
+                await select([], 0, lastPart);
+                await page.locator('[data-contextual-rule-pair="inverse"].demo-target-button').click();
+                assert.equal(await page.evaluate(() => testSession.transition()), null, 'Reduced motion still applies immediately');
+                assert((await state()).complete);
+                await page.emulateMedia({reducedMotion:'no-preference'});
+            }
+        }
+        console.log('Given cards disappear on arrival; inverse animations run in both tours with Undo and reduced motion.');
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','2'); await build('submit');
         await page.evaluate(() => { window.savedOpenForTest = window.open; window.open = () => null; });

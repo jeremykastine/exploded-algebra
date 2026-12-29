@@ -67,7 +67,7 @@ assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '
 for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceEndpointPositions', 'shiftWorkspaceRewriteLists',
   'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite', 'makeWorkspaceRewriteDisplayRoot',
   'findPathToNode', 'getNodeAtPath']) load(name);
-vm.runInContext(source.match(/const REWRITE_(?:LIST|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
+vm.runInContext(source.match(/const REWRITE_(?:LIST|COLUMN|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
 const frames = new Map();
 let frameId = 0;
 let time = 0;
@@ -87,6 +87,8 @@ const card = {
   element: { classList: { remove() {} } }
 };
 const positions = {};
+const visibility = {};
+const phases = [];
 const next = { x: 500, y: 100, width: 90, height: 60, offsetX: 108, offsetY: 48 };
 const cards = [card, next];
 const bounds = { left: 250, top: 150, right: 400, bottom: 240 };
@@ -99,7 +101,12 @@ Object.assign(scope, {
     used: group('used'), remaining: group('remaining'),
     original: { width: 50, height: 30, element: group('original') }, destination: { width: 35, height: 35, element: group('destination') }
   },
-  workspaceSvg: { dataset: {} },
+  workspaceSvg: { dataset: new Proxy({}, {
+    set(target, name, value) { if (name === 'rewritePhase') phases.push(value); target[name] = value; return true; },
+    deleteProperty(target, name) { if (name === 'rewritePhase') phases.push(null); delete target[name]; return true; }
+  }) },
+  workspaceEndpointPositions: null,
+  getViewportHeight: () => 600,
   workspacePanX: 0,
   workspacePanY: 0,
   workspaceZoom: 1,
@@ -108,7 +115,11 @@ Object.assign(scope, {
   selection: { node: scope.textToExpression('(6)'), firstPart: 0, lastPart: 0 },
   compilingMoves: false,
   drawWorkspaceRewriteSide: side => ({
-    setAttribute(name, value) { if (name === 'transform') positions[side.name] = value; },
+    setAttribute(name, value) {
+      if (name === 'transform') positions[side.name] = value;
+      if (name === 'visibility') visibility[side.name] = value;
+    },
+    removeAttribute(name) { if (name === 'visibility') delete visibility[side.name]; },
     remove() { spritesRemoved++; },
     classList: { add() {}, remove() {} }
   }),
@@ -118,7 +129,9 @@ Object.assign(scope, {
   },
   stopWorkspaceMomentum() {},
   setWorkspacePan() { assert.fail('A rewrite must never move the current viewport'); },
-  drawExpression() {},
+  drawExpression() {
+    if (scope.workspaceRewriteFlight?.displayRoot) scope.layoutExpression(scope.workspaceRewriteFlight.displayRoot);
+  },
   refreshStatus() {},
   requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
   cancelAnimationFrame(id) { frames.delete(id); },
@@ -134,16 +147,16 @@ Object.assign(scope, {
 });
 const cardPosition = (index, step) => JSON.parse(JSON.stringify(
   scope.positionWorkspaceRewriteCard(scope.workspaceRewriteLists.cards[index], index, scope.workspaceRewriteLists.cards, step, bounds)));
-assert.deepEqual(cardPosition(0, 0), { x: 420, y: 150 });
-assert.deepEqual(cardPosition(1, 0), { x: 528, y: 198 });
-assert.deepEqual(cardPosition(0, 1), { x: 130, y: 150 });
-assert.deepEqual(cardPosition(1, 1), { x: 420, y: 150 });
-assert.deepEqual(cardPosition(0, 2), { x: 32, y: 218 });
-assert.deepEqual(cardPosition(1, 2), { x: 140, y: 150 });
+assert.deepEqual(cardPosition(0, 0), { x: 250, y: 260 });
+assert.deepEqual(cardPosition(1, 0), { x: 358, y: 260 });
+assert.deepEqual(cardPosition(0, 1), { x: 142, y: 260 });
+assert.deepEqual(cardPosition(1, 1), { x: 250, y: 260 });
+assert.deepEqual(cardPosition(0, 2), { x: 24, y: 260 });
+assert.deepEqual(cardPosition(1, 2), { x: 132, y: 260 });
 scope.workspaceRewriteLists.endpoints = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, 0);
 scope.shiftWorkspaceRewriteLists();
-assert.equal(positions.original, 'translate(180 150)');
-assert.equal(positions.destination, 'translate(638 278)');
+assert.equal(positions.original, 'translate(250 -1050)');
+assert.equal(positions.destination, 'translate(250 -450)');
 const selectedSix = scope.textToExpression('(6)');
 assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), false);
 scope.expressionRoot = scope.textToExpression(data.s);
@@ -152,16 +165,11 @@ assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), false, 'The same card cannot start twice');
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-before');
 tick(0); tick(450);
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-before');
-assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
-tick(0); tick(225);
-assert.deepEqual([positions.used, positions.remaining], ['translate(-54 24)', 'translate(0 0)']);
-assert.equal(positions.after, 'translate(448 28)', 'The replacement card stays centered while the original leaves');
-assert.equal(positions.original, 'translate(120 180)');
-assert.equal(positions.destination, 'translate(638 278)');
-tick(225);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
-assert.equal(positions.before, 'translate(130 150)');
+assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
+assert.equal(visibility.before, 'hidden', 'The pre card disappears at the slot');
+assert.equal(visibility.after, 'hidden', 'The post card waits for the blank to resize');
+const landedBefore = positions.before;
 const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
 assert.equal(blank.animationWidth, 20);
 tick(0); tick(160);
@@ -171,26 +179,34 @@ tick(160);
 assert.equal(blank.animationWidth, 32);
 assert.equal(blank.animationHeight, 4);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-after');
+assert.equal(visibility.after, undefined, 'The post card becomes visible for its approach');
+assert.equal(positions.before, landedBefore, 'The pre card never departs from the slot');
 assert.equal(commits, 0);
 tick(0); tick(450);
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'archive-after');
 assert.equal(commits, 1);
-tick(0);
-assert.equal(positions.remaining, 'translate(128 48)', 'Upcoming cards slide into place after the replacement is deposited');
-tick(470);
+assert.equal(visibility.after, 'hidden', 'The post card disappears as its expression is deposited');
 assert.equal(scope.workspaceRewriteFlight, null);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
 assert.equal(spritesRemoved, 2);
-assert.deepEqual([positions.used, positions.remaining], ['translate(0 0)', 'translate(0 0)']);
-assert.equal(positions.original, 'translate(60 210)');
-assert.equal(positions.destination, 'translate(510 230)');
+assert.deepEqual(phases, ['approach-before', 'resize-blank', 'approach-after', null], 'Neither card has a departure phase');
+assert.equal(positions.original, 'translate(250 -1050)');
+assert.equal(positions.destination, 'translate(250 -450)');
 const end = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, cards.length);
-assert.equal(end.destination.y, scope.workspaceRewriteLists.bounds.top, 'Destination aligns with the top when it is the nearest box');
+assert.equal(end.destination.y, bounds.top - 600, 'Destination stays one screen above current');
 scope.numericalRewriteIndex = 0;
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 scope.clearWorkspaceRewriteFlight();
 tick(2000);
 assert.equal(commits, 1, 'Cancelling during approach leaves the rewrite unused');
+for (const phase of ['resize-blank', 'approach-after']) {
+  assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+  tick(0); tick(450);
+  if (phase === 'approach-after') { tick(0); tick(320); }
+  assert.equal(scope.workspaceSvg.dataset.rewritePhase, phase);
+  scope.clearWorkspaceRewriteFlight();
+  tick(2000);
+  assert.equal(commits, 1, `Cancelling during ${phase} leaves the rewrite unused`);
+}
 reducedMotion = true;
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 assert.equal(scope.workspaceRewriteFlight, null);
@@ -211,6 +227,7 @@ for (const [reverse, needsSpacing, duration] of [[false, false, 3750], [true, tr
 }
 for (const name of ['getCommutePose', 'makeCommuteAnimation', 'animateCommute']) load(name);
 scope.ctx = { measureText: value => ({ width: 10 * String(value).length, actualBoundingBoxAscent: 14 }) };
+scope.uiState.previewColors = ['#f00', '#0f0', '#00f'];
 for (const [expression, axis, dimension] of [
   ['((2)*(123))', 'x', 'width'], ['((2)+((1)/(3)))', 'y', 'height']
 ]) {
@@ -220,7 +237,7 @@ for (const [expression, axis, dimension] of [
   const model = scope.makeCommuteAnimation();
   scope.uiState.commuteAnimation = model;
   let swapped = false;
-  scope.animateCommute(model, [1, 0], false, 'swap', 420, () => { swapped = true; });
+  scope.animateCommute(model, [1, 0], 'swap', 420, () => { swapped = true; });
   tick(0); tick(210);
   assert.equal(model.progress, 0.5);
   assert.ok(model.to.bars[0] > model.from.bars[0], 'The separator follows the larger leading item');
@@ -237,28 +254,28 @@ for (const [operator, axis] of [['+', 'y'], ['*', 'x']]) {
   vm.runInContext('layoutExpressionWithSettings(expressionRoot, ctx, SETTINGS, 0, 0)', scope);
   const model = scope.makeCommuteAnimation();
   scope.uiState.commuteAnimation = model;
-  const update = (chosen, openSlot) => {
+  const update = chosen => {
     let completed = false;
-    scope.animateCommute(model, chosen, openSlot, 'place-part', 320, () => { completed = true; });
+    scope.animateCommute(model, chosen, 'place-part', 320, () => { completed = true; });
     tick(0); tick(320);
     assert.ok(completed);
     return [...model.to.positions.keys()];
   };
-  assert.deepEqual(update([], true), [0, -1, 1, 2, 3, 4]);
+  assert.deepEqual(update([]), [0, 1, 2, 3, 4]);
   assert.equal(scope.workspaceSvg.dataset.commutePhase, 'choose');
-  assert.equal(model.to.positions.get(-1)[axis], model.from.positions.get(1)[axis]);
-  assert.ok(model.to.positions.get(1)[axis] > model.from.positions.get(1)[axis]);
-  assert.deepEqual(update([3], true), [0, 3, -1, 1, 2, 4]);
-  assert.deepEqual(update([3, 1], true), [0, 3, 1, -1, 2, 4]);
-  assert.deepEqual(update([3, 1, 2], false), [0, 3, 1, 2, 4]);
+  assert.equal(model.to.positions.has(-1), false, 'Commutation does not insert an empty spacer');
+  assert.deepEqual(update([3]), [0, 3, 1, 2, 4]);
+  assert.ok(model.to.positions.get(3)[axis] < model.from.positions.get(3)[axis]);
+  assert.deepEqual(update([3, 1]), [0, 3, 1, 2, 4]);
+  assert.deepEqual(update([3, 1, 2]), [0, 3, 1, 2, 4]);
   assert.equal(model.to.bars.length, 4);
   assert.deepEqual(Array.from(root.args, node => node.value), ['8', '2', '34', '5', '9'],
     'The animation poses leave the expression tree intact for the operation to commit');
 }
 for (const name of ['expressionToFullyParenthesizedText', 'getSimpleToolParts', 'matchSimpleToolParts',
   'drawSimpleToolFrame', 'getSimpleToolPose', 'captureSimpleToolTransition', 'beginSimpleToolAnimation',
-  'cloneSelectedRangeNode', 'replaceSelectedRange', 'replaceSelectedRangeWithAnimation',
-  'applyFactorProductOfInverses']) load(name);
+  'cloneSelectedRangeNode', 'replaceSelectedNode', 'replaceSelectedRange', 'replaceSelectedRangeWithAnimation',
+  'applyFactorProductOfInverses', 'applyDistributeInverseOverProduct']) load(name);
 scope.layoutExpression = node => {
   scope.layoutTestRoot = node;
   vm.runInContext('layoutExpressionWithSettings(layoutTestRoot, ctx, SETTINGS, 40, 40)', scope);
@@ -340,6 +357,37 @@ tick(0); tick(210);
 assert.equal(scope.uiState.simpleToolAnimation.displayRoot.animationWidth, (previous.width + scope.expressionRoot.layout.width) / 2);
 tick(210);
 assert.equal(scope.uiState.simpleToolAnimation, null);
+scope.syncCurrentExpressionRoot = () => {};
+scope.isDemoModeActive = () => true;
+scope.finishOperation = ({ transition }) => {
+  assert(transition, 'Guided inverse operations capture their initial pose');
+  scope.expressionRoot = scope.normalizeExpressionTree(scope.expressionRoot);
+  scope.layoutExpression(scope.expressionRoot);
+  scope.beginSimpleToolAnimation(transition);
+};
+for (const mode of ['tour-mode-a', 'tour-mode-b']) {
+  scope.exerciseMode = mode;
+  for (const [before, after, tool, lastPart] of [
+    [combined, split, 'applyDistributeInverseOverProduct', 0],
+    [split, combined, 'applyFactorProductOfInverses', 1]
+  ]) {
+    scope.expressionRoot = scope.textToExpression(before);
+    scope.selection = {node: scope.expressionRoot, firstPart: 0, lastPart};
+    assert(scope[tool](), `${mode} applies ${tool}`);
+    assert(scope.sameExpression(scope.expressionRoot, scope.textToExpression(after)));
+    const animation = scope.uiState.simpleToolAnimation;
+    assert(animation, `${mode} animates ${tool}`);
+    const startWidth = animation.displayRoot.animationWidth;
+    const targetWidth = scope.expressionRoot.layout.width;
+    tick(0); tick(210);
+    assert.equal(animation.displayRoot.animationWidth, (startWidth + targetWidth) / 2);
+    tick(210);
+    assert.equal(scope.uiState.simpleToolAnimation, null);
+  }
+}
+scope.compilingMoves = true;
+assert.equal(scope.captureSimpleToolTransition(), null, 'Tour compilation and Undo reconstruction stay immediate');
+scope.compilingMoves = false;
 reducedMotion = true;
 assert.equal(scope.captureSimpleToolTransition(), null);
-console.log('Playback layout, rewrite and distribution timing, commute, and simple tool transitions passed.');
+console.log('Playback layout, card arrival/disappearance/cancellation, distribution, commute, and inverse transitions in both tours passed.');

@@ -6462,7 +6462,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function captureSimpleToolTransition() {
-            if (compilingMoves || isDemoModeActive() ||
+            if (compilingMoves ||
                 window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
             layoutExpression(expressionRoot);
             return getSimpleToolPose();
@@ -7176,8 +7176,6 @@ ctx.font = SETTINGS.textFont;
             const sideAtCard = (side, position) => ({ x: position.x + side.x, y: position.y + side.y });
             const beforeStart = sideAtCard(card.beforeSide, card);
             const afterStart = sideAtCard(card.afterSide, card);
-            const archive = positionWorkspaceRewriteCard(card, index, lists.cards, index + 1, lists.bounds);
-            const beforeArchive = sideAtCard(card.beforeSide, archive);
             const placeSide = (element, { x, y }) => element.setAttribute("transform", `translate(${x} ${y})`);
             const lerp = (a, b, t) => a + (b - a) * t;
             const moveSide = (element, from, to, t) => placeSide(element, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) });
@@ -7200,23 +7198,13 @@ ctx.font = SETTINGS.textFont;
                 flight.frameId = requestAnimationFrame(tick);
             };
 
-            const archiveAfter = afterTarget => {
+            const finishRewrite = () => {
+                after.setAttribute("visibility", "hidden");
                 flight.displayRoot = null;
-                if (!commitRestrictedNumericalRewrite(selected, { preserveWorkspaceRewrite: true })) {
-                    clearWorkspaceRewriteFlight();
-                    drawExpression();
-                    return;
-                }
-                const done = workspaceRewriteLists.cards[index];
-                const afterArchive = sideAtCard(card.afterSide, done);
-                animate("archive-after", 470, t => {
-                    moveSide(after, afterTarget, afterArchive, t);
-                    shiftWorkspaceRewriteLists();
-                }, () => {
-                    clearWorkspaceRewriteFlight();
-                    refreshStatus();
-                    drawExpression();
-                });
+                commitRestrictedNumericalRewrite(selected, { preserveWorkspaceRewrite: true });
+                clearWorkspaceRewriteFlight();
+                refreshStatus();
+                drawExpression();
             };
 
             const approachAfter = () => {
@@ -7225,29 +7213,24 @@ ctx.font = SETTINGS.textFont;
                 const currentCard = workspaceRewriteLists.cards[index];
                 const afterSource = sideAtCard(card.afterSide, currentCard);
                 animate("approach-after", 450, t => moveSide(after, afterSource, afterTarget, t),
-                    () => archiveAfter(afterTarget));
+                    finishRewrite);
             };
 
             const resizeBlank = () => {
-                before.classList.remove("workspace-rewrite-flying");
                 animate("resize-blank", 320, t => {
                     slot.animationWidth = lerp(beforeSize.width, afterSize.width, t);
                     slot.animationHeight = lerp(beforeSize.height, afterSize.height, t);
                     drawExpression();
                     const currentCard = workspaceRewriteLists.cards[index];
-                    placeSide(before, sideAtCard(card.beforeSide,
-                        positionWorkspaceRewriteCard(card, index, workspaceRewriteLists.cards, index + 1, workspaceRewriteLists.bounds)));
                     placeSide(after, sideAtCard(card.afterSide, currentCard));
                 }, approachAfter);
             };
 
             animate("approach-before", 450, t => moveSide(before, beforeStart, beforeTarget, t), () => {
+                before.setAttribute("visibility", "hidden");
                 flight.displayRoot = displayRoot;
                 drawExpression();
-                animate("archive-before", 450, t => {
-                    moveSide(before, beforeTarget, beforeArchive, t);
-                    shiftWorkspaceRewriteLists();
-                }, resizeBlank);
+                resizeBlank();
             });
             return true;
         }
