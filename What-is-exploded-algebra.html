@@ -18,19 +18,16 @@
     p { margin: 0 0 16px; }
     .intro { max-width: 70ch; font-size: 1.15rem; }
     section { margin-top: 32px; padding-top: 28px; border-top: 1px solid #ccc; }
-    .gallery, .expressions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 22px 0; }
+    .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 22px 0; }
     figure { min-width: 0; margin: 0; padding: 16px; border: 1px solid #ccc; border-radius: 9px; }
     .photo-link { display: flex; height: 210px; align-items: center; justify-content: center; margin-bottom: 16px; }
     .photo-link img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
     figcaption { font-size: .9rem; }
     figcaption strong { display: block; margin-bottom: 6px; }
     .credit { display: block; margin-top: 10px; font-size: .73rem; color: #444; overflow-wrap: anywhere; }
-    .expression-picture { min-height: 154px; display: flex; align-items: center; justify-content: center; }
+    .expression-example { max-width: 680px; margin: 22px auto; }
+    .expression-picture { display: flex; align-items: center; justify-content: center; padding: 8px 0 24px; }
     .diagram { display: block; max-width: 100%; height: auto; overflow: visible; }
-    .diagram text { font: 22px Verdana, Arial, sans-serif; dominant-baseline: central; text-anchor: middle; fill: #222; }
-    .diagram .bar { stroke: #999; stroke-width: 1.2; fill: none; }
-    .diagram .plus { stroke: #111; stroke-width: 2.7; fill: none; stroke-linecap: round; }
-    .diagram circle { fill: #111; }
     .tour { padding: 20px 0; border-top: 1px solid #ddd; }
     .tour p { max-width: 70ch; margin-bottom: 12px; }
     .try { display: inline-block; max-width: 100%; padding: 10px 16px; border: 2px solid #386c47; border-radius: 8px; background: #eaf4e9; color: #173d22; font-weight: bold; text-decoration: none; }
@@ -38,19 +35,34 @@
     .next { margin-top: 24px; }
     @media (max-width: 680px) {
       main { padding: 48px 16px; }
-      .gallery, .expressions { grid-template-columns: 1fr; }
+      .gallery { grid-template-columns: 1fr; }
       .photo-link { height: 250px; }
     }
   </style>
 </head>
 <body>
-  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T23:05:10-05:00">12/28/26, 11:05 PM EST</time></p>
+  <p class="page-last-updated">Last updated: <time datetime="2026-12-28T23:21:10-05:00">12/28/26, 11:21 PM EST</time></p>
   <main>
     <nav aria-label="Exploded Algebra"><a href="index.html">Home</a></nav>
     <header>
       <h1>What is Exploded Algebra?</h1>
       <p class="intro">Exploded Algebra represents mathematical expressions in two dimensions rather than one. It arranges the parts of an expression vertically and horizontally.</p>
     </header>
+
+    <section aria-labelledby="reading">
+      <h2 id="reading">An exploded expression</h2>
+      <p>Start with <strong>2(x + 3) + 4(5x + 1)</strong>. Its exploded diagram arranges addition vertically and multiplication horizontally. Lines mark the extent of each operation.</p>
+      <figure class="expression-example">
+        <div class="expression-picture">
+          <svg aria-label="Two times the sum of x and three, plus four times the sum of five times x and one. The two products form a vertical sum; each product places its factors horizontally." xmlns="http://www.w3.org/2000/svg" class="diagram" role="img" focusable="false" width="148" height="211" viewBox="0 0 148 211"><text x="47.5" y="48" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">2</text><text x="100.5" y="19.5" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">x</text><text x="100.5" y="73.5" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">3</text><defs><linearGradient id="oops-operation-beam-gradient-1" gradientUnits="userSpaceOnUse" x1="94" x2="107" y1="45" y2="45"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="7.076923%" stop-color="#666666" stop-opacity="0"></stop><stop offset="92.923077%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 94 45 L 107 45" fill="none" stroke="url(#oops-operation-beam-gradient-1)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 96.42 45 L 104.58 45 M 100.5 40.92 L 100.5 49.08" fill="none" stroke="black" stroke-width="3" stroke-linecap="square" stroke-linejoin="round"></path><defs><linearGradient id="oops-operation-beam-gradient-2" gradientUnits="userSpaceOnUse" x1="74" x2="74" y1="14" y2="82"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="44.264706%" stop-color="#666666" stop-opacity="0"></stop><stop offset="55.735294%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 74 14 L 74 82" fill="none" stroke="url(#oops-operation-beam-gradient-2)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 77.9 48 A 3.9000000000000004 3.9000000000000004 0 1 1 70.1 48 A 3.9000000000000004 3.9000000000000004 0 1 1 77.9 48" fill="black" stroke="none"></path><text x="20.5" y="159.5" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">4</text><text x="74" y="131" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">5</text><text x="127.5" y="131" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">x</text><defs><linearGradient id="oops-operation-beam-gradient-3" gradientUnits="userSpaceOnUse" x1="101" x2="101" y1="122" y2="140"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="28.333333%" stop-color="#666666" stop-opacity="0"></stop><stop offset="71.666667%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 101 122 L 101 140" fill="none" stroke="url(#oops-operation-beam-gradient-3)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 104.9 131 A 3.9000000000000004 3.9000000000000004 0 1 1 97.1 131 A 3.9000000000000004 3.9000000000000004 0 1 1 104.9 131" fill="black" stroke="none"></path><text x="100.5" y="188.5" fill="#111" font="24px Verdana, Arial, Helvetica, sans-serif" font-family="Verdana, Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" dominant-baseline="central">1</text><defs><linearGradient id="oops-operation-beam-gradient-4" gradientUnits="userSpaceOnUse" x1="67" x2="134" y1="160" y2="160"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="41.671642%" stop-color="#666666" stop-opacity="0"></stop><stop offset="58.328358%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 67 160 L 134 160" fill="none" stroke="url(#oops-operation-beam-gradient-4)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 96.42 160 L 104.58 160 M 100.5 155.92 L 100.5 164.08" fill="none" stroke="black" stroke-width="3" stroke-linecap="square" stroke-linejoin="round"></path><defs><linearGradient id="oops-operation-beam-gradient-5" gradientUnits="userSpaceOnUse" x1="47" x2="47" y1="122" y2="197"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="44.800000%" stop-color="#666666" stop-opacity="0"></stop><stop offset="55.200000%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 47 122 L 47 197" fill="none" stroke="url(#oops-operation-beam-gradient-5)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 50.9 159.5 A 3.9000000000000004 3.9000000000000004 0 1 1 43.1 159.5 A 3.9000000000000004 3.9000000000000004 0 1 1 50.9 159.5" fill="black" stroke="none"></path><defs><linearGradient id="oops-operation-beam-gradient-6" gradientUnits="userSpaceOnUse" x1="14" x2="134" y1="102" y2="102"><stop offset="0.000000%" stop-color="#666666" stop-opacity="1"></stop><stop offset="45.350000%" stop-color="#666666" stop-opacity="0"></stop><stop offset="54.650000%" stop-color="#666666" stop-opacity="0"></stop><stop offset="100.000000%" stop-color="#666666" stop-opacity="1"></stop></linearGradient></defs><path d="M 14 102 L 134 102" fill="none" stroke="url(#oops-operation-beam-gradient-6)" stroke-width="0.8571428571428571" stroke-linecap="square" stroke-linejoin="round"></path><path d="M 69.92 102 L 78.08 102 M 74 97.92 L 74 106.08" fill="none" stroke="black" stroke-width="3" stroke-linecap="square" stroke-linejoin="round"></path></svg>
+        </div>
+        <figcaption>The whole expression is a vertical sum of two products. In the top product, 2 sits beside the sum of x and 3. In the bottom product, 4 sits beside the sum of 5 times x and 1.</figcaption>
+      </figure>
+      <h3>1. Expand and combine</h3>
+      <p>In the first guided run, distribute the 2 and the 4, evaluate the numeric products, and combine like terms to reach <strong>22x + 10</strong>. Follow the green highlights to select a part and use a tool or rewrite card.</p>
+      <a class="try" href="exploded-algebra.html?file=exercises/intro-expand-and-combine.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try the first guided run</a>
+      <p class="next">Each guided run opens in a new tab.</p>
+    </section>
 
     <section aria-labelledby="exploded-views">
       <h2 id="exploded-views">Exploded views</h2>
@@ -83,75 +95,17 @@
       </div>
     </section>
 
-    <section aria-labelledby="reading">
-      <h2 id="reading">Reading an expression</h2>
-      <p>In Exploded Algebra, the parts are numbers, variables, and operations. Addition runs vertically. Multiplication runs horizontally. Lines mark the extent of each operation.</p>
-      <div class="expressions">
-        <figure>
-          <div class="expression-picture">
-            <svg class="diagram" role="img" aria-label="Two above seven, with a horizontal line and plus sign between them: two plus seven." width="70" height="151.2" viewBox="0 0 50 108">
-              <g transform="translate(8 8)" aria-hidden="true">
-                <text x="17" y="17">2</text>
-                <path class="bar" d="M 0 46 H 10 M 24 46 H 34"/>
-                <path class="plus" d="M12 46h10 M17 41v10"/>
-                <text x="17" y="75">7</text>
-              </g>
-            </svg>
-          </div>
-          <figcaption><strong>Addition</strong>Two and seven are stacked, with a plus sign in the horizontal line between them.</figcaption>
-        </figure>
-        <figure>
-          <div class="expression-picture">
-            <svg class="diagram" role="img" aria-label="Three beside four, with a vertical line and multiplication dot between them: three times four." width="151.2" height="70" viewBox="0 0 108 50">
-              <g transform="translate(8 8)" aria-hidden="true">
-                <text x="17" y="17">3</text>
-                <path class="bar" d="M 46 0 V 10 M 46 24 V 34"/>
-                <circle cx="46" cy="17" r="3.2"/>
-                <text x="75" y="17">4</text>
-              </g>
-            </svg>
-          </div>
-          <figcaption><strong>Multiplication</strong>Three and four sit side by side, with a dot in the vertical line between them.</figcaption>
-        </figure>
-        <figure>
-          <div class="expression-picture">
-            <svg class="diagram" role="img" aria-label="Three to the left of a vertical multiplication line. On the right, two is stacked above four with a plus sign between them: three times the sum of two and four." width="151.2" height="151.2" viewBox="0 0 108 108">
-              <g transform="translate(8 8)" aria-hidden="true">
-                <text x="17" y="46">3</text>
-                <path class="bar" d="M 46 0 V 39 M 46 53 V 92"/>
-                <circle cx="46" cy="46" r="3.2"/>
-                <g transform="translate(58 0)">
-                  <text x="17" y="17">2</text>
-                  <path class="bar" d="M 0 46 H 10 M 24 46 H 34"/>
-                  <path class="plus" d="M12 46h10 M17 41v10"/>
-                  <text x="17" y="75">4</text>
-                </g>
-              </g>
-            </svg>
-          </div>
-          <figcaption><strong>A group inside an expression</strong>Two and four form a sum. That whole sum is multiplied by three.</figcaption>
-        </figure>
-      </div>
-      <p>A term or factor can be a whole expression. Larger diagrams combine these vertical and horizontal arrangements, with smaller diagrams forming parts of larger ones.</p>
-    </section>
-
     <section aria-labelledby="tours">
-      <h2 id="tours">Try three tours</h2>
-      <p>In a tour, you change the starting diagram into a destination diagram using moves that preserve its value. Follow the green highlights to select a part and use a tool or rewrite card. Each tour opens in a new tab.</p>
+      <h2 id="tours">More tours with this expression</h2>
       <article class="tour">
-        <h3>1. Swap two terms</h3>
-        <p>Start with two above seven. Select the sum and swap the terms so that seven is above two.</p>
-        <a class="try" href="exploded-algebra.html?file=exercises/swap-terms.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try swapping two terms</a>
+        <h3>2. Factor before expanding</h3>
+        <p>Start from 2(x + 3) + 4(5x + 1) again. Rewrite 4 as 2 times 2, then factor 2 from both terms.</p>
+        <a class="try" href="exploded-algebra.html?file=exercises/intro-factor-before-expanding.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try factoring first</a>
       </article>
       <article class="tour">
-        <h3>2. Replace a sum</h3>
-        <p>Select the sum of two and three inside a larger product. Use the given rewrite to replace that sum with five, leaving the factor four beside it.</p>
-        <a class="try" href="exploded-algebra.html?file=exercises/visible-grouping.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try replacing a sum</a>
-      </article>
-      <article class="tour">
-        <h3>3. Distribute a factor</h3>
-        <p>Start with three times the sum of two and four, as shown above. Distribute the three to form two product rows: three times two, and three times four.</p>
-        <a class="try" href="exploded-algebra.html?file=exercises/how-to-play-copies.json&amp;mode=tour-mode-a" target="_blank" rel="noopener">Try distributing a factor</a>
+        <h3>3. Simplify the factored expression</h3>
+        <p>Continue with the 2 outside the sum. Distribute within the sum, combine the x terms and constants, and finish at <strong>2(11x + 5)</strong>.</p>
+        <a class="try" href="exploded-algebra.html?file=exercises/intro-finish-factored.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Try simplifying inside the group</a>
       </article>
       <p class="next">For more about the controls, read <a href="intros/how-to-play.html">How to play Exploded Algebra</a>.</p>
     </section>

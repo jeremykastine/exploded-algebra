@@ -1,0 +1,68 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Factor out two before expanding",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))",
+  "destination": "((2)*((x)+(3)+((2)*(((5)*(x))+(1)))))",
+  "building": [],
+  "rewrites": [
+    [
+      "(4)",
+      "((2)*(2))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(4)",
+      "path": [
+        1,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((2)*(2))",
+      "numericalRewrite": {
+        "from": "(4)",
+        "to": "((2)*(2))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((2)*((x)+(3)))+((2)*(2)*(((5)*(x))+(1))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    }
+  ]
+}

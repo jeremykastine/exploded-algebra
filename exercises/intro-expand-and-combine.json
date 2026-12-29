@@ -1,0 +1,266 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Expand and combine: 2(x+3)+4(5x+1)",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))",
+  "destination": "(((22)*(x))+(10))",
+  "building": [],
+  "rewrites": [
+    [
+      "((2)*(3))",
+      "(6)"
+    ],
+    [
+      "((4)*(5))",
+      "(20)"
+    ],
+    [
+      "((4)*(1))",
+      "(4)"
+    ],
+    [
+      "((2)+(20))",
+      "(22)"
+    ],
+    [
+      "((6)+(4))",
+      "(10)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((2)*((x)+(3)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((2)*(3))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(6)",
+      "numericalRewrite": {
+        "from": "((2)*(3))",
+        "to": "(6)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((4)*(((5)*(x))+(1)))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((4)*(5))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(20)",
+      "numericalRewrite": {
+        "from": "((4)*(5))",
+        "to": "(20)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((4)*(1))",
+      "path": [
+        3
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            3
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(4)",
+      "numericalRewrite": {
+        "from": "((4)*(1))",
+        "to": "(4)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((6)+((20)*(x)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "(((2)*(x))+((20)*(x)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((2)+(20))",
+      "path": [
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(22)",
+      "numericalRewrite": {
+        "from": "((2)+(20))",
+        "to": "(22)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((6)+(4))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(10)",
+      "numericalRewrite": {
+        "from": "((6)+(4))",
+        "to": "(10)"
+      }
+    }
+  ]
+}
