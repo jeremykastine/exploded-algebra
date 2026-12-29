@@ -12,7 +12,7 @@ const ExplodedAlgebraCompact = (() => {
 
     function create({ svg, viewport, toolbar, change }) {
         const state = { seam: 180, reservedHeight: 108, requestedScale: 1,
-            toolbarLeft: null, toolbarWidth: null, box: null, view: null, height: null };
+            toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
         function layoutToolbar() {
             const width = viewport.clientWidth;
@@ -25,7 +25,7 @@ const ExplodedAlgebraCompact = (() => {
             const style = getComputedStyle(toolbar);
             const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
             const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
-            const height = Math.ceil(state.seam + state.toolbarWidth * rows / (columns + 2) + 8);
+            const height = Math.ceil(state.seam + state.toolbarWidth * rows / (columns + 2) + state.rewriteHeight + 8);
             document.body.style.height = `${height}px`;
             document.documentElement.style.height = `${height}px`;
             if (height !== state.height) {
@@ -42,6 +42,11 @@ const ExplodedAlgebraCompact = (() => {
                 layoutToolbar();
             },
             layoutToolbar,
+            setRewriteHeight(height) {
+                if (Math.abs(state.rewriteHeight - height) < .01) return;
+                state.rewriteHeight = Math.max(0, height);
+                layoutToolbar();
+            },
             adjustToolbar(action, dx, rect) {
                 if (action === 'move') state.toolbarLeft = rect.left + dx;
                 else if (action === 'resize-left') {

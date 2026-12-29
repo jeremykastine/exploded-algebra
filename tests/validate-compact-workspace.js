@@ -67,6 +67,54 @@ view=layout.position(box);
 assert.equal(view.scale,.75,'Only the Zoom control determines the expression size');
 close(view.left+view.width/2,355);
 assert(changes>=3 && messages.every(([,origin])=>origin==='https://example.test'));
+const heightWithoutCard=layout.height, seamWithCard=layout.seam;
+layout.setRewriteHeight(95);
+assert.equal(layout.height,heightWithoutCard+95,'The embedded player grows below the toolbar to fit a given card');
+view=layout.position(box);
+close(view.left+view.width/2,355);
+assert.equal(layout.seam,seamWithCard,'Showing a given card never moves the expression or toolbar vertically');
+layout.setRewriteHeight(0);
+assert.equal(layout.height,heightWithoutCard,'The extra space is removed when no card remains');
+
+// Card coordinates cancel pan and keep the card below, and centered on, the pencil.
+const cardPositions={};
+let layoutCalls=0, compactReserve=0, pencilWidth=80;
+const before={width:70,height:40,element:{}},after={width:90,height:90,element:{}};
+const card={beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
+    element:{lastChild:before.element,setAttribute(name,value){cardPositions[name]=value;},
+        replaceChildren(...children){this.lastChild=children.at(-1);}}};
+const panel={dataset:{}};
+const pencil={getBoundingClientRect(){
+    const bottom=positioning.window.ExplodedAlgebraCompact ? 380 : 800-(Number(panel.dataset.rewriteFooterHeight)||0);
+    return {left:280,width:pencilWidth,height:40,top:bottom-40,bottom};
+}};
+const positioning=vm.createContext({window:{},workspaceRewriteLists:{cards:[card],bounds:{},remaining:{style:{}}},
+    numericalRewriteIndex:0,workspaceRewritePreview:null,workspaceIntroduction:null,
+    mainActionPanel:{querySelector:()=>pencil},bottomControlsPanel:panel,
+    svgContainer:{getBoundingClientRect:()=>({left:7,top:11})},
+    workspaceZoom:1,workspacePanX:42,workspacePanY:-99,REWRITE_EXPRESSION_GAP:20,
+    layoutFloatingPalette(){layoutCalls++;}});
+for(const name of ['reserveWorkspaceRewriteSpace','positionNextWorkspaceRewrite']){
+    const match=source.match(new RegExp(`        function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n        \\}`));
+    assert(match,name);vm.runInContext(match[0],positioning);
+}
+for(const embedded of [false,true]){
+    positioning.window.ExplodedAlgebraCompact=embedded?{workspace:{setRewriteHeight(height){compactReserve=height;}}}:undefined;
+    for(const zoom of [.5,1,2]) for(const preview of [false,true]){
+        positioning.workspaceZoom=zoom;
+        positioning.workspaceRewritePreview=preview?{active:true,index:0}:null;
+        positioning.positionNextWorkspaceRewrite();
+        const button=pencil.getBoundingClientRect();
+        close(card.x*zoom+42+7+card.width*zoom/2,button.left+button.width/2);
+        close(card.y*zoom-99+11,button.bottom+20);
+        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+20+(embedded?0:8));
+        if(!embedded)close(card.y*zoom-99+11+card.height*zoom,792);
+    }
+    pencilWidth=0;positioning.positionNextWorkspaceRewrite();
+    assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),0);
+    pencilWidth=80;
+}
+assert(layoutCalls>0);
 
 const {scope}=createEngine();
 function load(name) {

@@ -17,7 +17,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const screen=(x,y)=>{const point=workspaceSvg.createSVGPoint();point.x=x;point.y=y;return point.matrixTransform(workspaceSvg.getScreenCTM());};
                 const first=screen(box.left,box.top),last=screen(box.right,box.bottom);
                 const toolbar=bottomControlsPanel.getBoundingClientRect();
+                const pencil=mainActionPanel.querySelector('[data-contextual-manual-rewrite]')?.getBoundingClientRect();
+                const card=workspaceRewriteLists?.cards[numericalRewriteIndex]?.hitArea.getBoundingClientRect();
                 return {left:first.x,top:first.y,right:last.x,bottom:last.y,zoom:workspaceZoom,
+                    pencil:pencil&&{left:pencil.left,width:pencil.width,bottom:pencil.bottom},
+                    card:card&&{left:card.left,width:card.width,top:card.top},
                     toolbar:{left:toolbar.left,top:toolbar.top,width:toolbar.width,height:toolbar.height}};
             }
         };
@@ -26,6 +30,10 @@ const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
 const anchored=view=>{
     close(view.bottom,view.toolbar.top,'The lower expression edge meets the toolbar');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
+    if(view.card?.width && view.pencil?.width){
+        close(view.card.top,view.pencil.bottom+20,'The given card stays below the pencil');
+        close(view.card.left+view.card.width/2,view.pencil.left+view.pencil.width/2,'The card is centered on the pencil');
+    }
 };
 (async()=>{
     const server=http.createServer((request,response)=>{

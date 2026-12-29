@@ -111,24 +111,24 @@ assert(!playerJs.includes('CHILD_ALIGNMENT_STORAGE_KEY'));
 assert(!/data-workspace-setting="bar-(shape|shading)"/.test(playerHtml), "Bar appearance must use the renderer defaults");
 assert(!/left-handed|handedness-toggle|handedness-choice/i.test(playerHtml) && !playerJs.includes("setLeftHandedLayout"), "The obsolete left-handed layout must be fully removed");
 assert(!playerJs.includes("function openSettingsPanel()"), "The removed Settings screen must not have an opener");
-assert(playerHtml.includes('.bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 1; grid-row: 2 / -1 !important; }'));
+assert(playerHtml.includes('.bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 1; grid-row: 1 / 3 !important; }'));
 assert(/\.palette-content > \.quadrant-tools \{\s*grid-column: 7 \/ -1 !important;/.test(playerHtml), "The menu and Undo occupy the right column");
-assert(/\.workspace-utility-menu \{[^}]*grid-row: 1;/.test(playerHtml));
+assert(/\.workspace-utility-menu \{[^}]*grid-row: 3;/.test(playerHtml));
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
     "Every Expression Builder refresh must update the live conventional workspace line"
 );
 assert(!playerHtml.includes("cancel-selection-button") && !playerJs.includes("data-cancel-selection"), "The action grid must not include a Cancel Selection button");
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 2 / span 2; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 2; }'));
-assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteTerms"] { grid-column: 1; grid-row: 1 / span 2; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-commute="commuteFactors"] { grid-column: 3 / span 2; grid-row: 1; }'));
+assert(playerHtml.includes('.main-action-panel .intent-category-actions > [data-contextual-manual-rewrite] { grid-column: 5 / span 2; grid-row: 3; }'));
 const expectedContextualButtonPositions = [
-    ["additive-identity", "2", "2 / span 2"],
-    ["multiplicative-identity", "3 / span 2", "3"],
-    ["distribute-left", "1 / span 2", "1"],
-    ["distribute-right", "3 / span 2", "1"],
-    ["inverse", "5", "2 / span 2"],
-    ["double-inverse", "6", "2 / span 2"]
+    ["additive-identity", "2", "1 / span 2"],
+    ["multiplicative-identity", "3 / span 2", "2"],
+    ["distribute-left", "1 / span 2", "3"],
+    ["distribute-right", "3 / span 2", "3"],
+    ["inverse", "5", "1 / span 2"],
+    ["double-inverse", "6", "1 / span 2"]
 ];
 for (const [pair, column, row] of expectedContextualButtonPositions) {
     assert(playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"] { grid-column: ${column}; grid-row: ${row}; }`),
@@ -214,14 +214,14 @@ assert(playerJs.includes('function resolveContextualManualRewriteAction()') &&
 assert(!playerJs.includes('installPressHoldDescriptions') && !playerJs.includes('getPressHoldDescriptionHtml') && !playerHtml.includes('data-hold-description='), "Long-hold information handlers and attributes must be removed");
 assert(playerJs.includes('resolveContextualCommuteTool(button.dataset.contextualCommute)'));
 assert(playerJs.includes('ruleName === "rewriteInvOneToOne"') && playerJs.includes('isInvNode(node) && isValueNode(node.args[0], "1") ? valueNode("1") : null'));
-assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 100 V300'));
-assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 100 H600'));
+assert(playerJs.includes('class="post-selection-grid-overlay"') && playerJs.includes('d="M100 0 V200'));
+assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 200 H600'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
 assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-overlay"'), "The permanent workspace row must draw the same continuous grid treatment as the action rows");
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
-assert(playerHtml.includes('class="controls-grid-lines action-toolbar-divider" d="M0 100 H100"'));
+assert(playerHtml.includes('class="controls-grid-lines action-toolbar-divider" d="M0 200 H100"'));
 assert(playerHtml.includes('class="controls-grid-lines builder-toolbar-divider" d="M0 150 H100"'));
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The workspace controls share the lower palette");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
@@ -368,6 +368,13 @@ const shortViewport = { ...viewport, bottom: 170 };
 paletteContext.setFloatingPaletteRect({ width: 490 }, shortViewport, paletteContext.getFloatingPaletteLimits(shortViewport));
 assert.equal(paletteRect().top, shortViewport.top + 12, "The Builder and its resize handles fit in a short viewport");
 assertSquarePalette(shortViewport);
+
+paletteRows = 3;
+palette.dataset = {rewriteFooterHeight: '80'};
+paletteContext.setFloatingPaletteRect({width:360}, viewport, paletteContext.getFloatingPaletteLimits(viewport));
+assert.equal(paletteRect().top + 120 + 80, viewport.bottom,
+    "The full-page toolbar reserves room below the pencil for the given card");
+assertSquarePalette({...viewport,bottom:viewport.bottom-80});
 
 console.log("Control layout checks passed.");
 

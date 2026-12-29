@@ -181,7 +181,7 @@ including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
 The workspace background is light green. Only the pre card for the next
-supplied rewrite is displayed, directly above the Manual Rewrite pencil.
+supplied rewrite is displayed, directly below the Manual Rewrite pencil.
 Pressing the pencil immediately replaces that preview with the post card in
 the same position, with no display delay. Releasing restores the pre card;
 releasing a held press does not apply a rewrite.
@@ -191,7 +191,7 @@ touch, or a held Space/Enter key. Completed cards disappear from the display.
 
 Exploded expressions pan and zoom. The next rewrite scales with workspace zoom
 and follows the pencil when the toolbar resizes, while workspace
-panning leaves it in place above the pencil. Pinch on a
+panning leaves it in place below the pencil. Pinch on a
 touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
 menu's Zoom presets set the scale and reset the pan to the upper-left of the
 viewport, independently of the controls. On portrait viewports up to 600 CSS
@@ -268,3 +268,9 @@ introduction retains its static prose and descriptions alongside its inline play
 
 node tests/validate-compact-workspace.js checks centering, exact zoom, fixed
 animation edges, toolbar resizing, selection rectangles and page integration.
+
+The three-row action toolbar places addition/multiplication/inverse controls in
+the first two rows, with distribute/factor, pencil and Menu in the bottom row.
+Undo occupies the two rows above Menu. The four-row expression builder keeps its
+existing key positions. Given cards stay centered below the pencil, and embedded
+players reserve room for them without moving the expression/toolbar seam.

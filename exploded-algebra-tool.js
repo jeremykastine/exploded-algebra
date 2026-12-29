@@ -688,7 +688,7 @@ Promise.resolve().then(() => {
 
         function buildPostSelectionGridOverlayHtml() {
             return `<svg class="post-selection-grid-overlay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="post-selection-grid-lines" d="M100 100 V300 M200 0 V300 M400 0 V300 M500 100 V300 M200 200 H400 M0 100 H600"/>
+                <path class="post-selection-grid-lines" d="M100 0 V200 M200 0 V300 M400 0 V300 M500 0 V200 M200 100 H400 M0 200 H600"/>
             </svg>`;
         }
 
@@ -2099,7 +2099,8 @@ Promise.resolve().then(() => {
             const columns = Number(style.getPropertyValue("--palette-columns"));
             const rows = Number(style.getPropertyValue("--palette-rows"));
             const gridRatio = (columns + 2) / rows;
-            const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rootFontSize * 0.75);
+            const rewriteFooter = Number(bottomControlsPanel?.dataset?.rewriteFooterHeight) || 0;
+            const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rewriteFooter - rootFontSize * 0.75);
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
             // Both control modes share the same default cell size, even in a
             // short viewport where the four-row builder is the limiting case.
@@ -2227,7 +2228,8 @@ Promise.resolve().then(() => {
             const requestedLeft = rect.left ?? (rect.right ?? bounds.right) - width;
             const left = Math.max(bounds.left, Math.min(requestedLeft, bounds.right - width));
             const height = width / limits.gridRatio;
-            const top = bounds.bottom - height;
+            const rewriteFooter = Number(bottomControlsPanel?.dataset?.rewriteFooterHeight) || 0;
+            const top = bounds.bottom - height - rewriteFooter;
             bottomControlsPanel.style.left = `${left}px`;
             bottomControlsPanel.style.top = `${top}px`;
             bottomControlsPanel.style.right = "auto";
@@ -7040,10 +7042,22 @@ ctx.font = SETTINGS.textFont;
             };
         }
 
+        function reserveWorkspaceRewriteSpace(height) {
+            if (window.ExplodedAlgebraCompact?.workspace) {
+                window.ExplodedAlgebraCompact.workspace.setRewriteHeight(height);
+                return;
+            }
+            const footer = height > 0 ? height + 8 : 0;
+            const previous = Number(bottomControlsPanel.dataset.rewriteFooterHeight) || 0;
+            if (Math.abs(previous - footer) < .01) return;
+            bottomControlsPanel.dataset.rewriteFooterHeight = String(footer);
+            layoutFloatingPalette();
+        }
+
         function positionNextWorkspaceRewrite() {
             const lists = workspaceRewriteLists;
             const card = lists?.cards[numericalRewriteIndex];
-            if (!card || !lists.bounds) return;
+            if (!card || !lists.bounds) { reserveWorkspaceRewriteSpace(0); return; }
             const preview = workspaceRewritePreview?.active && workspaceRewritePreview.index === numericalRewriteIndex;
             const side = preview ? card.afterSide : card.beforeSide;
             card.width = side.width;
@@ -7053,21 +7067,17 @@ ctx.font = SETTINGS.textFont;
             if (card.element.lastChild !== side.element) card.element.replaceChildren(card.hitArea, side.element);
             card.element.setAttribute("aria-label", `Rewrite ${numericalRewriteIndex + 1}, ${preview ? "post" : "pre"}: ${preview ? card.to : card.from}`);
             const pencil = mainActionPanel.querySelector("[data-contextual-manual-rewrite]");
-            const button = pencil?.getBoundingClientRect();
+            let button = pencil?.getBoundingClientRect();
             const visible = !workspaceIntroduction && button && button.width > 0 && button.height > 0;
             lists.remaining.style.display = visible ? "" : "none";
-            if (!visible) return;
+            if (!visible) { reserveWorkspaceRewriteSpace(0); return; }
+            reserveWorkspaceRewriteSpace(card.height * workspaceZoom + REWRITE_EXPRESSION_GAP);
+            button = pencil.getBoundingClientRect();
             const container = svgContainer.getBoundingClientRect();
-            if (window.ExplodedAlgebraCompact?.workspace) {
-                card.x = (container.width - 12 - workspacePanX) / workspaceZoom - card.width;
-                card.y = (6 - workspacePanY) / workspaceZoom;
-                card.element.setAttribute("transform", `translate(${card.x} ${card.y})`);
-                return;
-            }
             // Cancel the workspace translation while retaining its zoom. The
             // card follows the pencil when the toolbar changes size.
             card.x = (button.left + button.width / 2 - container.left - workspacePanX) / workspaceZoom - card.width / 2;
-            card.y = (button.top - REWRITE_EXPRESSION_GAP - container.top - workspacePanY) / workspaceZoom - card.height;
+            card.y = (button.bottom + REWRITE_EXPRESSION_GAP - container.top - workspacePanY) / workspaceZoom;
             card.element.setAttribute("transform", `translate(${card.x} ${card.y})`);
         }
 

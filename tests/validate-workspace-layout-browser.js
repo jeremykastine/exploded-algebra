@@ -79,7 +79,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const card=await page.locator('.workspace-rewrite-card-hit-area').boundingBox();
                 const pencil=await page.locator('[data-contextual-manual-rewrite]').boundingBox();
                 close(card.x+card.width/2,pencil.x+pencil.width/2,'The next replacement is centered over the pencil');
-                close(card.y+card.height,pencil.y-20,'The next replacement stays directly above the pencil');
+                close(card.y,pencil.y+pencil.height+20,'The next replacement stays directly below the pencil');
             }
             if(step) {
                 close(step.width,step.before.width,'The card uses the pre width');
@@ -200,12 +200,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const toolbar=()=>page.locator('#bottomControlsPanel').boundingBox();
         let bar;
         await page.locator('[data-palette-handle="resize-left"]').press('ArrowLeft');
-        bar=await toolbar();close(bar.y+bar.height,850,'Resizing keeps the toolbar at the bottom');
+        bar=await toolbar();close(bar.y+bar.height+(await nextBox()).height+28,850,'Resizing reserves space below the toolbar for the card');
         await assertNext(await layout());
         for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024,height:768}]) {
             await page.setViewportSize(viewport);
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-            bar=await toolbar();close(bar.y+bar.height,viewport.height,'Rotation preserves bottom docking');
+            bar=await toolbar();close(bar.y+bar.height+(await nextBox()).height+28,viewport.height,'Rotation preserves the toolbar and card stack');
             await assertNext(await layout());
         }
         console.log('Pre-card anchoring through pan, zoom, toolbar resizing and phone/tablet rotation passed.');
