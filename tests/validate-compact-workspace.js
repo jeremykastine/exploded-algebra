@@ -113,7 +113,7 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
 const cardPositions={};
 let layoutCalls=0, compactReserve=0, pencilWidth=80;
 const before={width:70,height:40,element:{}},after={width:90,height:90,element:{}};
-const card={beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
+const card={width:90,height:154,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
     element:{lastChild:before.element,setAttribute(name,value){cardPositions[name]=value;},
         replaceChildren(...children){this.lastChild=children.at(-1);}}};
 const panel={dataset:{}};
@@ -133,14 +133,13 @@ for(const name of ['reserveWorkspaceRewriteSpace','positionNextWorkspaceRewrite'
 }
 for(const embedded of [false,true]){
     positioning.window.ExplodedAlgebraCompact=embedded?{workspace:{setRewriteHeight(height){compactReserve=height;}}}:undefined;
-    for(const zoom of [.5,1,2]) for(const preview of [false,true]){
+    for(const zoom of [.5,1,2]){
         positioning.workspaceZoom=zoom;
-        positioning.workspaceRewritePreview=preview?{active:true,index:0}:null;
         positioning.positionNextWorkspaceRewrite();
         const button=pencil.getBoundingClientRect();
         close(card.x*zoom+42+7+card.width*zoom/2,button.left+button.width/2);
-        close(card.y*zoom-99+11,button.bottom+20);
-        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+20+(embedded?0:8));
+        close(card.y*zoom-99+11,button.bottom);
+        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+(embedded?0:8));
         if(!embedded)close(card.y*zoom-99+11+card.height*zoom,792);
     }
     pencilWidth=0;positioning.positionNextWorkspaceRewrite();
@@ -181,7 +180,7 @@ Object.assign(scope,{
     drawWorkspaceExpressions(node){return {left:node.left(),top:node.top(),right:node.right(),bottom:node.bottom()};},
     getSvgWidth:()=>300,getSvgHeight:()=>200,setSvgSize:noop,drawNodeRecursive(){rendered++;},
     hideBuilderRewritePreview:noop,drawExpressionBuilderHighlights:noop,drawDemoSelectionPrompt:noop,
-    drawWorkspaceRewriteFlight:noop,applyWorkspaceZoomSizing:noop,setWorkspacePan:noop
+    drawWorkspaceRewrites:noop,applyWorkspaceZoomSizing:noop,setWorkspacePan:noop
 });
 for(const playback of [false,true]){
     setup('((2)+(3))');

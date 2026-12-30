@@ -172,22 +172,24 @@ automatically without another press. This applies to three or more pieces,
 including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
-The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. Only the pre card for the next
-supplied rewrite is displayed, directly below the Manual Rewrite pencil.
-Pressing the pencil immediately replaces that preview with the post card in
-the same position, with no display delay. Releasing restores the pre card;
-releasing a held press does not apply a rewrite.
-A quick tap still applies an available rewrite to the selected expression.
-The hold preview also works before selecting an expression, with a mouse,
-touch, or a held Space/Enter key. Completed cards disappear from the display.
+The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. The next supplied rewrite displays both pre and post cards stacked beneath the
+Manual Rewrite pencil. Short vertical lines connect pencil to pre and pre to
+post. Each card keeps its own size, centered under the pencil. With a matching
+selection, tap the pencil or either card to replace the selected expression
+instantly. No cards fly into the expression and no blank slot is animated.
+Completed pairs disappear; Undo restores the pair and the previous expression.
 
 The expression and tools stay horizontally centered. Resize expression and
 Resize toolbar in the top menu independently choose 50%, 75%, 100%, 150% or
 200%, capped to fit the available screen width and height. The menu shows the
 actual percentage and disables further enlargement at the screen limit.
 Both the action tools and expression builder use a six-column, three-row grid.
+The builder's middle three columns contain square 1–9 keys. Inverse and −1
+share the left column; stacked X/Y/Z and 0 share column two; multiplication
+and addition share the right column. These other keys are one cell wide and
+one and a half cells tall. The −1 numeral matches the other digits.
 Menu and Undo are outside that grid. Before selection, property actions remain
-visible but inactive; the pencil can preview the next rewrite. Given cards
+visible but inactive. Given cards
 remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
 

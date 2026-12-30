@@ -10,7 +10,7 @@ const instrumented=source.replace('        let expressionRoot = null;',`
         window.integratedCheck={
             state:()=>({text:expressionRoot&&expressionToFullyParenthesizedText(expressionRoot),building:buildingStartingExpression,
                 next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
-                busy:!!workspaceRewriteFlight||!!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
+                busy:!!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
                     !!uiState.commuteAnimation&&uiState.commuteAnimation.frameId!==null}),
             replay:replayGuidedActionForUndo
         };
@@ -54,10 +54,22 @@ async function checkLayout(frame,builder=false){
         assert(!keys.some(key=>['submit','next'].includes(key.action)),'The on-screen Enter key is removed');
         for(const key of keys){
             assert(key.left>=g.toolbar.left-.1&&key.right<=g.toolbar.right+.1&&key.top>=g.toolbar.top-.1&&key.bottom<=g.toolbar.bottom+.1,`Builder key stays within three rows: ${JSON.stringify(key)}`);
-            if(key.action==='enterInverse')close(key.height,key.width*2,'Inverse spans two rows');
-            else if(key.action==='pendingOperation')close(key.width,key.height*2,'Times and Plus span two columns');
-            else close(key.width,key.height,'Other builder keys occupy square cells');
+            if(key.action==='digit' && key.value!=='0')close(key.width,key.height,'Digits 1–9 stay square');
+            else close(key.height,key.width*1.5,'Every other key is one by one and a half units');
         }
+        const zero=keys.find(key=>key.value==='0'),variable=keys.find(key=>['value','cycleVariable'].includes(key.action));
+        close(zero.left,g.toolbar.left+g.toolbar.width/6,'Zero is in column two');
+        close(variable.left,zero.left,'Variables share column two');
+        assert(variable.top<zero.top,'Variables are above zero');
+        assert.equal(await frame.locator('.builder-key-label:visible').count(),0,'Operations use symbols only');
+        const typography=await frame.evaluate(()=>({
+            digit:getComputedStyle(document.querySelector('[data-builder-action="digit"][data-value="7"]')).fontSize,
+            negative:getComputedStyle(document.querySelector('.builder-negative-one-symbol')).fontSize,
+            variables:[...document.querySelectorAll('#builderVariableButton > span')].map(span=>({text:span.textContent,top:span.getBoundingClientRect().top}))
+        }));
+        assert.equal(typography.negative,typography.digit,'Negative one matches digit size');
+        assert.deepEqual(typography.variables.map(v=>v.text),['X','Y','Z']);
+        assert(typography.variables[0].top<typography.variables[1].top&&typography.variables[1].top<typography.variables[2].top,'Variable letters are stacked');
         for(let a=0;a<keys.length;a++)for(let b=a+1;b<keys.length;b++)assert(
             Math.min(keys[a].right,keys[b].right)-Math.max(keys[a].left,keys[b].left)<1||
             Math.min(keys[a].bottom,keys[b].bottom)-Math.max(keys[a].top,keys[b].top)<1,'Builder keys never overlap');

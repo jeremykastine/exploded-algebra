@@ -3879,13 +3879,6 @@
         }
         #expressionWorkspaceSvg:focus { outline: none; }
         #expressionWorkspaceSvg[data-playback-layout] { overflow: visible; }
-        .workspace-rewrite-slot {
-            fill: none;
-            stroke: #637d9a;
-            stroke-width: 1.5;
-            stroke-dasharray: 5 3;
-            pointer-events: none;
-        }
         #svgContainer {
             background-color: transparent;
         }
@@ -3913,16 +3906,18 @@
             pointer-events: all;
             cursor: pointer;
         }
-        .workspace-rewrite-next[aria-disabled="false"] .workspace-rewrite-card-face,
-        .workspace-rewrite-flying .workspace-rewrite-card-face {
+        .workspace-rewrite-next[aria-disabled="false"] .workspace-rewrite-card-face {
             fill: none;
             stroke: none;
         }
         .workspace-rewrite-next:focus-visible .workspace-rewrite-card-face {
             stroke-width: 2;
         }
-        .workspace-rewrite-in-flight {
-            visibility: hidden;
+        .workspace-rewrite-connector {
+            stroke: #77746c;
+            stroke-width: 1;
+            vector-effect: non-scaling-stroke;
+            pointer-events: none;
         }
         .workspace-rewrite-preview {
             display: inline-grid;
@@ -4397,10 +4392,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261230-unified-tap">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261230-keypad-instant-rewrites">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T11:52:12-05:00">12/30/26, 11:52 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T13:00-05:00">December 30, 2026 at 1:00 PM EST</time></p>
     <div class="app-container">
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
             <div id="workspaceUtilityMenu" class="workspace-utility-menu">
@@ -4444,7 +4439,7 @@
             <div id="builderKeypadPanel" class="builder-keypad-panel hidden" role="group" aria-label="Expression builder keypad">
                 <div id="builderInputRail" class="builder-input-rail hidden">
                     <div id="builderVariableRail" class="builder-variable-rail">
-                        <button type="button" id="builderVariableButton" class="builder-variable-button" data-builder-action="value" data-value="x">XYZ</button>
+                        <button type="button" id="builderVariableButton" class="builder-variable-button" data-builder-action="value" data-value="x"><span>X</span><span>Y</span><span>Z</span></button>
                         <select id="builderExtraValues" class="builder-extra-value" aria-label="Insert another value" hidden></select>
                     </div>
                     <div id="builderDigitRail" class="builder-digit-rail" aria-label="Expression builder digits">
@@ -4462,7 +4457,7 @@
                 </div>
                 <div id="builderCommandPanel" class="builder-command-panel"></div>
                 <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path class="controls-grid-lines" d="M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 200 V300 M100 100 H600 M0 200 H600"/>
+                    <path class="controls-grid-lines" d="M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 0 V300 M200 100 H500 M200 200 H500 M0 150 H200 M500 150 H600"/>
                 </svg>
             </div>
 
@@ -4531,10 +4526,10 @@
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
-    <script src="level-transfer.js?v=20261230-unified-tap"></script>
+    <script src="level-transfer.js?v=20261230-keypad-instant-rewrites"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261230-unified-tap"></script>
-    <script src="exploded-algebra-tool.js?v=20261230-unified-tap"></script>
+    <script src="compact-workspace.js?v=20261230-keypad-instant-rewrites"></script>
+    <script src="exploded-algebra-tool.js?v=20261230-keypad-instant-rewrites"></script>
 
 </body>
 </html>

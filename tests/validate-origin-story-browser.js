@@ -16,7 +16,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             select: (path, firstPart = 0, lastPart = firstPart) => selectWorkspaceTarget({ node: nodeAtPath(expressionRoot, path), firstPart, lastPart }),
             build: performBuilderAction, tool: activateTool, snapshot: makeSessionDownload,
             restart: resetCurrentRun, creative: startCreativeSession,
-            busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null)
+            busy: () => !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null)
         };
         let expressionRoot = null;`);
 

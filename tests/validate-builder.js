@@ -33,11 +33,11 @@ assert(!/exercise[ -]guidance|showExerciseGuidance/i.test([builderHtml, playerHt
   "The player and editor must omit the retired help interface");
 const workspaceCss = fs.readFileSync(path.join(__dirname, '../compact-workspace.css'), 'utf8');
 assert(!playerJs.includes('class="builder-submit-button"') && !playerJs.includes('class="builder-next-submit-button"'), "Expression entry has no on-screen Enter key");
-assert(workspaceCss.includes('.builder-variable-rail { grid-column: 5; grid-row: 3; }'), "XYZ remains reachable in the third row");
-assert(workspaceCss.includes('.builder-prod-button { grid-column: 5 / span 2; grid-row: 1; }') && workspaceCss.includes('.builder-sum-button { grid-column: 5 / span 2; grid-row: 2; }'), "Times and Plus fill the two right columns");
-assert(workspaceCss.includes('[data-builder-action="digit"][data-value="0"] { grid-column: 6; grid-row: 3; }'), "Zero remains reachable in the third row");
-assert(workspaceCss.includes('.builder-inv-button { grid-column: 1; grid-row: 1 / span 2; }') && workspaceCss.includes('.builder-negative-one-button { grid-column: 1; grid-row: 3; }'), "Inverse and negative one remain available");
-assert(playerHtml.includes('M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 200 V300 M100 100 H600 M0 200 H600'), "Grid lines respect the merged inverse and operation keys");
+assert(workspaceCss.includes('.builder-variable-rail { grid-column: 2; grid-row: 1 / span 3; }'), "XYZ is above zero in column two");
+assert(workspaceCss.includes('.builder-prod-button { grid-column: 6; grid-row: 1 / span 3; }') && workspaceCss.includes('.builder-sum-button { grid-column: 6; grid-row: 4 / span 3; }'), "Multiplication and addition share the right column");
+assert(workspaceCss.includes('[data-builder-action="digit"][data-value="0"] { grid-column: 2; grid-row: 4 / span 3; }'), "Zero occupies the lower half of column two");
+assert(workspaceCss.includes('.builder-inv-button { grid-column: 1; grid-row: 1 / span 3; }') && workspaceCss.includes('.builder-negative-one-button { grid-column: 1; grid-row: 4 / span 3; }'), "Inverse and negative one share column one");
+assert(playerHtml.includes('M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 0 V300 M200 100 H500 M200 200 H500 M0 150 H200 M500 150 H600'), "Grid lines follow square digits and tall outer keys");
 assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('id="workspaceZoomMenuToggle"'), "The Builder must use the permanent workspace Zoom menu");
 assert(workspaceCss.includes('--palette-rows: 3;'), "The Builder keypad has exactly three rows");
 assert(/\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml), "The Builder keypad must inherit the floating palette's entire six-by-four grid");
@@ -122,7 +122,7 @@ assert(collapseContext.collapseCompletedIntegratedBuilderNode(
   pendingSequence([testValue("2"), incompleteOpenInverse], ["prod"])
 ) === null, "Submit must remain disabled when an inverse contains a genuinely missing entry");
 assert(!playerJs.includes('authoring-variable-select'), "Authoring must not use a variable dropdown");
-assert(playerHtml.includes('data-builder-action="value" data-value="x">XYZ</button>'), "The shared builder must expose XYZ");
+assert(playerHtml.includes('data-builder-action="value" data-value="x"><span>X</span><span>Y</span><span>Z</span></button>'), "The shared builder must expose XYZ");
 assert(playerJs.includes('builderVariableButton.disabled = false;'), "XYZ must stay visually enabled when variables are unavailable");
 assert(playerJs.includes('flowVersion: 5') && playerJs.includes('root: makePlaceholderNode()'), "New Expression Builder sessions must begin directly in exploded notation rather than a diagonal sequence");
 assert(!rendererJs.includes('builderItemOutlineBoxes'), "Builder entries must not have surrounding boxes");

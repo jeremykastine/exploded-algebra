@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(root,'exploded-algebra-tool.js'),'utf8'
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.compactCheck = {
             state: () => ({building:buildingStartingExpression,text:getExpressionTextForTrace(),next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
-                busy:!!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation ||
+                busy:!!uiState.simpleToolAnimation || !!uiState.distributionAnimation ||
                     !!uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null}),
             replay:replayGuidedActionForUndo,
             geometry: () => {
@@ -33,7 +33,7 @@ const anchored=view=>{
     close(view.top,56,'Only a small buffer remains above the visible expression');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){
-        close(view.card.top,view.pencil.bottom+20,'The given card stays below the pencil');
+        close(view.card.top,view.pencil.bottom,'The given connectors start below the pencil');
         close(view.card.left+view.card.width/2,view.pencil.left+view.pencil.width/2,'The card is centered on the pencil');
     }
 };

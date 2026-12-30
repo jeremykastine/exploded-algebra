@@ -252,7 +252,7 @@ assert(
     /\.palette-content \{[^}]*grid-column: 1 \/ -1;/.test(playerHtml),
     "The toolbar fills its width without spare columns for handles"
 );
-assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('button.disabled = !previewPencil;'), "Only the preview pencil is enabled before selecting an expression");
+assert(playerJs.includes("function showInactivePostSelectionPalette()") && playerJs.includes('mainActionPanel.inert = true;'), "All actions stay inactive before selection");
 assert(playerJs.includes("function setWorkspaceUtilityMenuOpen(open)") && !playerHtml.includes('data-workspace-action="openSettings"'), "The hamburger menu must manage its expanded state without Settings");
 assert(/document\.body\.classList\.toggle\("selection-active", selectionActive\);[\s\S]{0,500}?applyResponsiveMainButtonSize\(\);/.test(playerJs));
 
