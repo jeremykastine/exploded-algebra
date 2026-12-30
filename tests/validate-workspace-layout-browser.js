@@ -38,7 +38,7 @@ async function tapEntry(frame){
 }
 async function checkLayout(frame,builder=false){
     const g=await geometry(frame);
-    assert(g.utilityOutside,'Menu and Undo live outside the tool grid');
+    assert(g.utilityOutside,'The top controls live outside the tool grid');
     assert(g.header.bottom<g.first.y,'The utility row is above the expression');
     close(g.first.y,g.header.bottom+12,'A small buffer follows the utility row');
     close(g.last.y+16,g.toolbar.top,'The expression keeps its buffer above the tools');
@@ -46,6 +46,17 @@ async function checkLayout(frame,builder=false){
     close(g.header.left+g.header.width/2,g.toolbar.left+g.toolbar.width/2,'The top row is centered with the workspace');
     close(g.toolbar.width/g.toolbar.height,2,'Both tool modes have six columns and three rows');
     assert.equal(Number(g.rows),3);
+    const controls=await frame.locator('#workspaceToolbar > button').evaluateAll(buttons=>buttons.map(button=>{
+        const r=button.getBoundingClientRect();return {action:button.dataset.workspaceAction,left:r.left,width:r.width,top:r.top};
+    }));
+    assert.deepEqual(controls.map(c=>c.action),['undoExpression','sizeDown','sizeUp','resetRun','toggleRewritePolicy','downloadJson']);
+    for(let i=0;i<6;i++){
+        close(controls[i].left,g.toolbar.left+i*g.toolbar.width/6,'Top controls line up with the six columns');
+        close(controls[i].width,g.toolbar.width/6,'Each top control fills one column');
+        close(controls[i].top,g.header.top,'Top controls share one row');
+    }
+    assert.equal(await frame.locator('#workspaceUtilityMenuToggle').count(),0);
+
     if(builder){
         const keys=await frame.locator('#builderKeypadPanel button:visible').evaluateAll(buttons=>buttons.map(button=>{
             const r=button.getBoundingClientRect();return {action:button.dataset.builderAction,value:button.dataset.value,left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
@@ -98,6 +109,11 @@ async function checkLayout(frame,builder=false){
             await page.setViewportSize(size);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
             await checkLayout(page,true);
         }
+        await page.locator('[data-workspace-action="sizeUp"]').focus();await page.keyboard.press('Space');
+        assert((await state(page)).building,'Space on a top control keeps entry active');
+        await page.locator('[data-workspace-action="sizeDown"]').focus();await page.keyboard.press('Enter');
+        assert((await state(page)).building,'Enter on a top control keeps entry active');
+        await checkLayout(page,true);
         await page.locator('[data-builder-action="digit"][data-value="9"]').click();
         await page.locator('#workspaceToolbar [data-workspace-action="undoExpression"]').click();
         assert((await state(page)).building,'Top Undo remains usable during expression entry');
@@ -115,7 +131,6 @@ async function checkLayout(frame,builder=false){
         assert((await state(page)).building,'A drag across the entry does not finish');
         await tapEntry(page);
         assert.equal((await state(page)).text,'((2)+(3))');await checkLayout(page);
-        await page.locator('#workspaceUtilityMenuToggle').click();
         const downloadPromise=page.waitForEvent('download');
         await page.locator('[data-workspace-action="downloadJson"]').click();
         const download=await downloadPromise;
@@ -170,6 +185,6 @@ async function checkLayout(frame,builder=false){
         await frame.frameLocator('iframe').locator('.rewrite-matching-card').first().waitFor();
         assert.equal(page.url(),base+'/index.html');assert.equal(page.context().pages().length,1);
         assert.deepEqual(errors,[]);
-        console.log('Default integrated links, top Menu/Undo, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
+        console.log('Default integrated links, six top controls, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

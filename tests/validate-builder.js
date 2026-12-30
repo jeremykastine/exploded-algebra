@@ -38,7 +38,7 @@ assert(workspaceCss.includes('.builder-prod-button { grid-column: 6; grid-row: 1
 assert(workspaceCss.includes('[data-builder-action="digit"][data-value="0"] { grid-column: 2; grid-row: 4 / span 3; }'), "Zero occupies the lower half of column two");
 assert(workspaceCss.includes('.builder-inv-button { grid-column: 1; grid-row: 1 / span 3; }') && workspaceCss.includes('.builder-negative-one-button { grid-column: 1; grid-row: 4 / span 3; }'), "Inverse and negative one share column one");
 assert(playerHtml.includes('M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 0 V300 M200 100 H500 M200 200 H500 M0 150 H200 M500 150 H600'), "Grid lines follow square digits and tall outer keys");
-assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('id="workspaceZoomMenuToggle"'), "The Builder must use the permanent workspace Zoom menu");
+assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('data-workspace-action="sizeUp"'), "The Builder uses the shared top sizing controls");
 assert(workspaceCss.includes('--palette-rows: 3;'), "The Builder keypad has exactly three rows");
 assert(/\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml), "The Builder keypad must inherit the floating palette's entire six-by-four grid");
 assert(!playerHtml.includes('left-handed') && !playerHtml.includes('handedness'), "Expression Builder must not retain an obsolete left-handed variant");

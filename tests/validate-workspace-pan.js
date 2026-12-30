@@ -42,6 +42,7 @@ const context = vm.createContext({
     workspaceRewriteFlight: null,
     positionNextWorkspaceRewrite() {},
     cancelWorkspaceRewritePreview() {},
+    updateWorkspaceSizeControls() {},
     workspaceIntroduction: null,
     workspacePanX: 0,
     workspacePanY: 0,

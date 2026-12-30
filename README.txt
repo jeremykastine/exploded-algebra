@@ -6,7 +6,7 @@ from disk (file://) or when hosted, for example on GitHub Pages.
 FREE PLAY
 
 Free Play is separate from the five JSON exercise modes. Build an origin,
-transform it, and choose Download JSON from the workspace menu. The current
+transform it, and use Download JSON on the top bar. The current
 completed expression becomes the destination. Finish the current entry or
 transformation before downloading. The session continues after downloading.
 
@@ -159,7 +159,9 @@ WORKSPACE AND EXPRESSION ENTRY
 
 Free Play, JSON exercises and embedded examples share one integrated workspace.
 Direct exercise URLs load that same layout, with no opening pan or separate
-origin/destination cards. Menu and Undo sit in a row above the expression.
+origin/destination cards. A six-column bar above the expression contains Undo,
+Size −, Size +, Reset, Rewrites and Download JSON. It aligns with the six columns
+of tools below; no workspace menu needs to be opened.
 Free Play starts directly in the expression builder. The home-page Free Play,
 JSON import and Matching Practice controls open their activity in place.
 
@@ -181,16 +183,19 @@ expression. Post waits at its source while pre moves. Neither card flies away
 after arrival. Completed pairs disappear; Undo restores both cards and the
 previous expression. Reduced motion applies the rewrite immediately.
 
-The expression and tools stay horizontally centered. Resize expression and
-Resize toolbar in the top menu independently choose 50%, 75%, 100%, 150% or
-200%, capped to fit the available screen width and height. The menu shows the
-actual percentage and disables further enlargement at the screen limit.
+The expression and tools stay horizontally centered and share one size.
+The top bar's − and + buttons step through 50%, 75%, 100%, 150% and 200%.
+The + button shows the actual percentage. If either the expression or the tools
+reaches the available screen width or height, both stop at the same scale and
+further enlargement is disabled. Rewrites switches between constants only and
+all equivalent rewrites in Free Play. In an exercise that control stays in its
+column but is disabled because the mode determines the rewrite policy.
 Both the action tools and expression builder use a six-column, three-row grid.
 The builder's middle three columns contain square 1–9 keys. Inverse and −1
 share the left column; stacked X/Y/Z and 0 share column two; multiplication
 and addition share the right column. These other keys are one cell wide and
 one and a half cells tall. The −1 numeral matches the other digits.
-Menu and Undo are outside that grid. Before selection, property actions remain
+The top controls are outside that grid. Before selection, property actions remain
 visible but inactive. Given cards
 remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
@@ -244,12 +249,12 @@ ExplodedAlgebraEmbeds.mount also hosts Free Play, imports and matching on the ho
 
 The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
-over the centered toolbar. Resize expression and Resize toolbar in the menu set
-their sizes independently, capped at the reading viewport dimensions. Every
+over the centered toolbar. The top − and + size buttons resize both together,
+capped at the reading viewport dimensions. Every
 animation frame keeps a fixed 16-pixel gap between the expression's lower edge
 and the toolbar.
 The compact height follows the displayed expression, with a 12-pixel buffer below
-the 44-pixel Menu/Undo row;
+the 44-pixel top control row;
 it does not reserve empty space for expressions in future steps.
 
 Clicking extends a selection; a drag beginning within the expression selects a
@@ -269,11 +274,11 @@ drags over embedded tools, blank space, given cards and selection regions.
 
 The three-row action toolbar places addition/multiplication/inverse controls in
 the first two rows, with distribute/factor and the pencil in the bottom row.
-The three-row builder keeps every digit, XYZ, inverse, negative one, Times and
-Plus. It has no Enter key. Tap the entered expression to finish; the keyboard Enter key
-is also supported. Menu and Undo stay above the expression. Given cards stay
-centered below the pencil, and integrated
-players reserve room for them below the toolbar.
+The three-row builder keeps every digit, XYZ, inverse, negative one,
+multiplication and addition. It has no Enter key. Tap the entered expression to finish; the keyboard Enter key
+is also supported. The six top controls stay above the expression. Pre stays
+centered below the pencil, with post below and to its left. Integrated players
+reserve room for the cards below the toolbar.
 
 The What is Exploded Algebra page also shows a complete worked simplification of
 2(x+3)+4(5x+1) to 22x+10. Its ten exploded diagrams include the starting expression

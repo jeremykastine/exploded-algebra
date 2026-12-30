@@ -68,19 +68,16 @@ const anchored=view=>{
         assert.equal((await page.evaluate(()=>compactCheck.state())).next.type,'tool','A drag rectangle selects the guided region');
         const original=view;
         assert.equal(await page.locator('[data-palette-handle]').count(),0);
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.locator('#workspaceToolbarSizeMenuToggle').click();
-        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="1.5"]').click();
+        await page.locator('[data-workspace-action="sizeUp"]').click();
         view=await page.evaluate(()=>compactCheck.geometry());anchored(view);
-        close(view.toolbar.width,original.toolbar.width*1.5,'The toolbar size menu resizes only the toolbar');
-        close(view.right-view.left,original.right-original.left,'Toolbar resizing preserves expression size');
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.locator('#workspaceZoomMenuToggle').click();
-        await page.locator('[data-workspace-action="zoomPreset"][data-zoom="0.75"]').click();
+        close(view.toolbar.width,original.toolbar.width*1.5,'Larger resizes the tools');
+        close(view.right-view.left,(original.right-original.left)*1.5,'Larger resizes the expression equally');
+        await page.locator('[data-workspace-action="sizeDown"]').click();
+        await page.locator('[data-workspace-action="sizeDown"]').click();
         view=await page.evaluate(()=>compactCheck.geometry());anchored(view);
         assert.equal(view.zoom,.75);
-        close(view.toolbar.width,original.toolbar.width*1.5,'Resizing the expression preserves toolbar size');
-        close(view.right-view.left,(original.right-original.left)*.75,'Menu zoom sets the exact expression size');
+        close(view.toolbar.width,original.toolbar.width*.75,'Smaller resizes the tools');
+        close(view.right-view.left,(original.right-original.left)*.75,'Smaller applies the same percentage to the expression');
         await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b&embed=1');
         await page.waitForFunction(()=>window.compactCheck?.state().next);
         for(let step=0;step<100 && !(await page.evaluate(()=>compactCheck.state())).complete;step++){
@@ -114,7 +111,7 @@ const anchored=view=>{
             assert.equal(await exercise.evaluate(()=>JSON.stringify(compactCheck.state().next)),nextBefore,'Scrolling never advances the exercise');
             assert.equal(await exercise.locator('[data-drag-selection]').count(),0,'Scrolling leaves no selection rectangle');
         };
-        for(const selector of ['[data-contextual-manual-rewrite]', '#workspaceUtilityMenuToggle',
+        for(const selector of ['[data-contextual-manual-rewrite]', '[data-workspace-action="sizeUp"]',
             '.main-action-panel button[disabled]', '.workspace-rewrite-card-hit-area']) await drag(selector,-55);
         // The blank part of the SVG also belongs to page scrolling.
         await frameElement.scrollIntoViewIfNeeded();
@@ -124,17 +121,13 @@ const anchored=view=>{
         await page.mouse.move(frameRect.x+20,frameRect.y+view.top+20);await page.mouse.down();
         await page.mouse.move(frameRect.x+20,frameRect.y+view.top+65,{steps:6});await page.mouse.up();
         closeScroll(await scrollY(),before-45,'Blank workspace drags scroll the page in either direction');
-        // Tool taps and handle drags remain local interactions.
-        await exercise.locator('#workspaceUtilityMenuToggle').click();
-        assert.equal(await exercise.locator('#workspaceUtilityMenuToggle').getAttribute('aria-expanded'),'true');
-        await exercise.locator('#workspaceUtilityMenuToggle').click();
+        // A size-button tap resizes both parts without navigating.
         const expressionWidth=(await exercise.evaluate(()=>compactCheck.geometry())).right-(await exercise.evaluate(()=>compactCheck.geometry())).left;
-        await exercise.locator('#workspaceUtilityMenuToggle').click();
-        await exercise.locator('#workspaceToolbarSizeMenuToggle').click();
-        await exercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="0.5"]').click();
+        await exercise.locator('[data-workspace-action="sizeDown"]').click();
+        await exercise.locator('[data-workspace-action="sizeDown"]').click();
         view=await exercise.evaluate(()=>compactCheck.geometry());anchored(view);
-        close(view.toolbar.width,120,'The toolbar can be reduced to 50%');
-        close(view.right-view.left,expressionWidth,'Resizing the toolbar leaves the expression unchanged');
+        close(view.toolbar.width,120,'The workspace can be reduced to 50%');
+        close(view.right-view.left,expressionWidth*.5,'The expression shares the tools percentage');
         // A rectangle starting within the expression still selects, even when
         // its endpoint leaves the expression.
         await frameElement.scrollIntoViewIfNeeded();frameRect=await frameElement.boundingBox();
@@ -159,8 +152,10 @@ const anchored=view=>{
         await phone.waitForFunction(()=>document.querySelector('.inline-exercise iframe')?.contentWindow?.compactCheck?.state().next);
         const phoneExercise=phone.frames().find(frame=>frame.url().includes('intro-expand-and-combine.json'));
         const touchSession=await mobile.newCDPSession(phone);
+        // Timestamp the intended flick consistently even when the test host is busy.
+        let touchTime=Date.now()/1000;
         const touch=async(type,x,y)=>touchSession.send('Input.dispatchTouchEvent',{
-            type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+            type,timestamp:(touchTime+=.016),touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
         const phonePencil=await phoneExercise.locator('[data-contextual-manual-rewrite]').boundingBox();
         const x=phonePencil.x+phonePencil.width/2,y=phonePencil.y+phonePencil.height/2;
         before=await phone.evaluate(()=>scrollY);
@@ -174,32 +169,26 @@ const anchored=view=>{
         before=await phone.evaluate(()=>scrollY);await phone.waitForTimeout(80);
         assert((await phone.evaluate(()=>scrollY))>before,'A touch flick continues scrolling after release');
         assert.equal(await phoneExercise.evaluate(()=>compactCheck.state().next.type),'select','A touch scroll never activates the pencil');
-        // Menu sizes are independently capped in portrait and landscape views.
-        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
-        await phoneExercise.locator('#workspaceToolbarSizeMenuToggle').click();
-        await phoneExercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="2"]').click();
+        // Either part reaching a screen limit caps the shared size.
+        for(let step=0;step<6 && await phoneExercise.locator('[data-workspace-action="sizeUp"]').isEnabled();step++){
+            await phoneExercise.locator('[data-workspace-action="sizeUp"]').click();
+        }
         let phoneView=await phoneExercise.evaluate(()=>compactCheck.geometry());anchored(phoneView);
         const phoneWidth=await phoneExercise.evaluate(()=>innerWidth);
-        close(phoneView.toolbar.width,phoneWidth,'An oversized toolbar stops at the frame width');
-        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
-        await phoneExercise.locator('#workspaceToolbarSizeMenuToggle').click();
-        assert(await phoneExercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="2"]').isDisabled(),'Further toolbar zoom is disabled at the screen limit');
-        assert((await phoneExercise.locator('#workspaceToolbarSizeStatus').textContent()).includes('screen limit'));
-        await phone.keyboard.press('Escape');await phone.keyboard.press('Escape');
+        close(phoneView.toolbar.width,phoneWidth,'Toolbar width caps the shared size on a phone');
+        close(phoneView.zoom,phoneView.toolbar.width/240,'The expression and tools use one scale');
+        assert(await phoneExercise.locator('[data-workspace-action="sizeUp"]').isDisabled(),'Larger stops at the screen limit');
+        assert((await phoneExercise.locator('[data-workspace-action="sizeUp"]').getAttribute('title')).includes('screen limit'));
         await phone.setViewportSize({width:850,height:240});await phone.waitForTimeout(100);
         await phoneFrame.scrollIntoViewIfNeeded();
-        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
-        await phoneExercise.locator('#workspaceZoomMenuToggle').click();
-        const largerExpression=phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]');
-        if(await largerExpression.isEnabled()) await largerExpression.click();
-        else { await phone.keyboard.press('Escape'); await phone.keyboard.press('Escape'); }
+        for(let step=0;step<6 && await phoneExercise.locator('[data-workspace-action="sizeUp"]').isEnabled();step++){
+            await phoneExercise.locator('[data-workspace-action="sizeUp"]').click();
+        }
         phoneView=await phoneExercise.evaluate(()=>compactCheck.geometry());anchored(phoneView);
-        assert(phoneView.bottom-phoneView.top<=172.1,'A tall expression stops at the available screen height');
-        assert(phoneView.toolbar.height<=216.1,'The toolbar is capped by screen height after rotation');
-        await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
-        await phoneExercise.locator('#workspaceZoomMenuToggle').click();
-        assert(await phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]').isDisabled(),'Further expression zoom is disabled at the screen limit');
-        await phone.keyboard.press('Escape');await phone.keyboard.press('Escape');
+        assert(phoneView.bottom-phoneView.top<=172.1,'Expression height also caps the shared size');
+        assert(phoneView.toolbar.height<=216.1,'The toolbar fits screen height after rotation');
+        close(phoneView.zoom,phoneView.toolbar.width/240,'Rotation keeps one scale');
+        assert(await phoneExercise.locator('[data-workspace-action="sizeUp"]').isDisabled());
         const free=phone.locator('iframe[title="Try Free Play"]');await free.scrollIntoViewIfNeeded();
         const freeFrame=await (await free.elementHandle()).contentFrame();
         await freeFrame.waitForFunction(()=>window.compactCheck?.state().building);
@@ -213,6 +202,6 @@ const anchored=view=>{
         assert.equal(await freeFrame.evaluate(()=>compactCheck.state().building),false,'Touching the entered expression finishes it');
         assert.equal(await freeFrame.evaluate(()=>compactCheck.state().text),'((2)+(3))');
         assert.deepEqual(errors,[]);
-        console.log('Inline players, mouse/touch page scrolling, tool taps, independent resize menus and screen limits, drag selection, exact zoom and every frame of the first guided tour passed.');
+        console.log('Inline players, mouse/touch page scrolling, tool taps, shared sizing and screen limits, drag selection, exact zoom and every frame of the first guided tour passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

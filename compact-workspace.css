@@ -1,7 +1,7 @@
 body.compact-workspace { overflow-x: hidden; overflow-y: auto; background: transparent; }
 body.compact-workspace:not(.workspace-embedded) { width: min(100%, 960px); margin: 0 auto; }
 body.compact-workspace.workspace-embedded { overflow: hidden; }
-body.compact-workspace :is(.bottom-controls-panel, .main-action-panel, .builder-keypad-panel, #workspaceToolbar > button, #workspaceUtilityMenuToggle) { touch-action: none; }
+body.compact-workspace :is(.bottom-controls-panel, .main-action-panel, .builder-keypad-panel, #workspaceToolbar > button) { touch-action: none; }
 body.compact-workspace > .page-last-updated { display: none; }
 body.compact-workspace .app-container { position: relative; display: block; min-height: 0 !important; height: 100% !important; overflow: visible; }
 body.compact-workspace .main { height: var(--compact-expression-height, 12px) !important; overflow: visible; background: transparent; }
@@ -9,12 +9,19 @@ body.compact-workspace #svgContainer { position: absolute; inset: 0; width: 100%
 body.compact-workspace #rightTopBar { display: none !important; }
 body.compact-workspace .bottom-controls-panel { position: absolute; z-index: 120; }
 body.compact-workspace .palette-content { border-radius: 8px; }
-body.compact-workspace #workspaceToolbar { position: absolute; z-index: 140; display: flex !important; align-items: center; justify-content: space-between; gap: 8px; height: 44px; min-height: 0; padding: 0; background: transparent; border: 0; box-shadow: none; font: 14px Verdana, Arial, sans-serif; --workspace-menu-scale: 1; }
-body.compact-workspace #workspaceToolbar > button, body.compact-workspace #workspaceUtilityMenuToggle { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: auto; height: 44px; min-width: 44px; padding: 8px 12px; border: 1px solid #a0a0a0; border-radius: 6px; background: #fff; color: #202020; font: inherit; }
-body.compact-workspace #workspaceToolbar > button:disabled { color: #777; }
+body.compact-workspace #workspaceToolbar { position: absolute; z-index: 140; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 44px; gap: 0; height: 44px; min-height: 0; padding: 0; background: #fff; border: 0; border-radius: 8px; box-shadow: none; overflow: hidden; font-family: Verdana, Arial, sans-serif; }
+body.compact-workspace #workspaceToolbar::after { content: ""; position: absolute; inset: 0; border: 1px solid #77746c; border-radius: inherit; pointer-events: none; }
+body.compact-workspace #workspaceToolbar > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; grid-column: auto !important; grid-row: 1 !important; width: 100%; height: 44px; min-width: 0; min-height: 0; margin: 0; padding: 2px 0; border: 0; border-right: 1px solid #aaa; border-radius: 0; background: transparent; color: #202020; box-sizing: border-box; overflow: hidden; cursor: pointer; touch-action: none; }
+body.compact-workspace #workspaceToolbar > button:last-child { border-right: 0; }
+body.compact-workspace #workspaceToolbar > button:disabled { color: #999; cursor: default; }
+body.compact-workspace #workspaceToolbar > button:not(:disabled):hover { background: #e8f1ff; }
+body.compact-workspace #workspaceToolbar > button:focus-visible { outline: 2px solid #205fa8; outline-offset: -3px; }
+body.compact-workspace #workspaceToolbar .workspace-control-icon { display: block; font-size: clamp(14px, calc(var(--workspace-control-cell, 40px) * .55), 28px); font-weight: 700; line-height: 1; }
+body.compact-workspace #workspaceToolbar svg.workspace-control-icon { width: 1em; height: 1em; }
+body.compact-workspace #workspaceToolbar .workspace-control-label { display: block; font-size: clamp(7px, calc(var(--workspace-control-cell, 40px) * .23), 12px); line-height: 1.1; font-weight: 600; }
+body.compact-workspace #workspaceToolbar .workspace-policy-icon { font-size: clamp(12px, calc(var(--workspace-control-cell, 40px) * .4), 24px); }
+body.compact-workspace #workspaceToolbar [aria-pressed="true"] { background: #e8f1ff; }
 body.compact-workspace #workspaceToolbar .demo-target-button { background: #def7e5; }
-body.compact-workspace #workspaceToolbar .workspace-utility-menu { position: relative; display: block; align-self: auto; width: auto; height: 44px; }
-body.compact-workspace #workspaceUtilityMenuToggle > svg { width: 24px; height: 24px; }
 body.compact-workspace #bottomControlsPanel { --palette-columns: 6; --palette-rows: 3; }
 body.compact-workspace.expression-builder-active .palette-content { grid-template-rows: repeat(6, minmax(0, 1fr)); }
 body.compact-workspace #builderKeypadPanel .builder-prod-button { grid-column: 6; grid-row: 1 / span 3; }

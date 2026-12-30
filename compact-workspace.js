@@ -16,7 +16,7 @@ const ExplodedAlgebraCompact = (() => {
         // page itself rather than moving anything inside the player.
         try { void page.document; } catch { return; }
         const independentControl = target => target.closest(
-            'dialog, #workspaceUtilityMenuItems, #toolOptionMenu, ' +
+            'dialog, #toolOptionMenu, ' +
             '#floatingToolMenu, #rewriteMatchingStage, input, textarea, select, [contenteditable="true"]');
         let drag = null, suppressClick = false, momentumFrame = null;
         const stopMomentum = () => {
@@ -119,7 +119,7 @@ const ExplodedAlgebraCompact = (() => {
     }
 
     function create({ svg, viewport, toolbar, header, change, cancelInteraction }) {
-        const state = { seam: 56, headerHeight: 44, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
+        const state = { seam: 56, headerHeight: 44, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, scale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
         if (window.parent !== window) document.body.classList.add('workspace-embedded');
@@ -161,11 +161,18 @@ const ExplodedAlgebraCompact = (() => {
                     y >= state.view.top - 4 && y <= state.seam + 4;
             }
         });
+        function scaleLimit() {
+            return Math.min(expressionScaleLimit(), toolbarScaleLimit());
+        }
         function layoutToolbar() {
-            state.toolbarScale = Math.min(state.requestedToolbarScale, toolbarScaleLimit());
-            state.toolbarWidth = 240 * state.toolbarScale;
+            state.scale = Math.min(state.requestedScale, scaleLimit());
+            state.seam = (state.box ? Math.max(0, state.box.bottom - state.box.top) * state.scale : 0) + state.headerHeight + 12;
+            state.toolbarWidth = 240 * state.scale;
             state.toolbarLeft = (viewport.clientWidth - state.toolbarWidth) / 2;
-            if (header) Object.assign(header.style, {left: `${state.toolbarLeft}px`, top: '0px', width: `${state.toolbarWidth}px`});
+            if (header) {
+                Object.assign(header.style, {left: `${state.toolbarLeft}px`, top: '0px', width: `${state.toolbarWidth}px`});
+                header.style.setProperty('--workspace-control-cell', `${state.toolbarWidth / 6}px`);
+            }
             const toolbarTop = state.seam + state.toolbarGap;
             Object.assign(toolbar.style, { left: `${state.toolbarLeft}px`, top: `${toolbarTop}px`,
                 right: 'auto', bottom: 'auto', width: `${state.toolbarWidth}px` });
@@ -193,6 +200,7 @@ const ExplodedAlgebraCompact = (() => {
             layoutToolbar,
             expressionScaleLimit,
             toolbarScaleLimit,
+            scaleLimit,
             setOverlayHeight(height) {
                 state.overlayHeight = Math.max(0, height);
                 layoutToolbar();
@@ -202,20 +210,14 @@ const ExplodedAlgebraCompact = (() => {
                 state.rewriteHeight = Math.max(0, height);
                 layoutToolbar();
             },
-            setToolbarScale(scale) {
-                state.requestedToolbarScale = clamp(scale, .1, 4);
-                layoutToolbar();
-                change();
-            },
             setScale(scale) {
                 state.requestedScale = clamp(scale, .1, 4);
                 change();
             },
             position(box) {
                 state.box = box;
-                const scale = Math.min(state.requestedScale, expressionScaleLimit(box));
-                state.seam = Math.max(0, box.bottom - box.top) * scale + state.headerHeight + 12;
                 layoutToolbar();
+                const scale = state.scale;
                 const center = state.toolbarLeft + state.toolbarWidth / 2;
                 state.view = fit(box, state.seam, scale, center);
                 return state.view;

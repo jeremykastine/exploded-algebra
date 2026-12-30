@@ -1269,13 +1269,6 @@ Promise.resolve().then(() => {
         const builderDigitRail = document.getElementById("builderDigitRail");
         const workspaceError = document.getElementById("workspaceError");
         const workspaceToolbar = document.getElementById("workspaceToolbar");
-        const workspaceUtilityMenu = document.getElementById("workspaceUtilityMenu");
-        const workspaceUtilityMenuToggle = document.getElementById("workspaceUtilityMenuToggle");
-        const workspaceUtilityMenuItems = document.getElementById("workspaceUtilityMenuItems");
-        const workspaceZoomMenuToggle = document.getElementById("workspaceZoomMenuToggle");
-        const workspaceZoomMenuOptions = document.getElementById("workspaceZoomMenuOptions");
-        const workspaceToolbarSizeMenuToggle = document.getElementById("workspaceToolbarSizeMenuToggle");
-        const workspaceToolbarSizeMenuOptions = document.getElementById("workspaceToolbarSizeMenuOptions");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
@@ -2233,9 +2226,6 @@ Promise.resolve().then(() => {
             document.body.style.setProperty("--palette-top", `${top}px`);
             applyResponsiveMainButtonSize();
             positionNextWorkspaceRewrite();
-            if (workspaceUtilityMenuToggle?.getAttribute("aria-expanded") === "true") {
-                positionWorkspaceUtilityMenu();
-            }
         }
 
 
@@ -2253,15 +2243,6 @@ Promise.resolve().then(() => {
             setFloatingPaletteRect({ width: limits.defaultWidth * workspaceToolbarScale }, bounds, limits);
         }
 
-        function setWorkspaceToolbarSizePreset(scale) {
-            const compact = window.ExplodedAlgebraCompact?.workspace;
-            if (compact) compact.setToolbarScale(scale);
-            else {
-                workspaceToolbarScale = Math.max(.1, Math.min(4, scale));
-                layoutFloatingPalette();
-            }
-        }
-
         function getWorkspaceExpressionScaleLimit() {
             const compact = window.ExplodedAlgebraCompact?.workspace;
             if (compact) return compact.expressionScaleLimit();
@@ -2271,25 +2252,43 @@ Promise.resolve().then(() => {
                 Math.max(1, getViewportHeight() - 24) / Math.max(1, box.bottom - box.top));
         }
 
-        function updateWorkspaceSizeMenus() {
+        const WORKSPACE_SIZE_PRESETS = [.5, .75, 1, 1.5, 2];
+
+        function getWorkspaceSizeLimit() {
             const compact = window.ExplodedAlgebraCompact?.workspace;
-            const limits = compact ? null : getFloatingPaletteLimits();
-            const toolbarScale = compact ? compact.toolbarScale : bottomControlsPanel.getBoundingClientRect().width / limits.defaultWidth;
-            const toolbarLimit = compact ? compact.toolbarScaleLimit() : limits.maximumWidth / limits.defaultWidth;
-            for (const [options, statusId, scale, limit] of [
-                [workspaceZoomMenuOptions, "workspaceExpressionSizeStatus", workspaceZoom, getWorkspaceExpressionScaleLimit()],
-                [workspaceToolbarSizeMenuOptions, "workspaceToolbarSizeStatus", toolbarScale, toolbarLimit]
-            ]) {
-                const atLimit = scale >= limit - .001;
-                document.getElementById(statusId).textContent = `Current: ${Math.round(scale * 100)}%${atLimit ? " (screen limit)" : ""}`;
-                options.querySelectorAll("button[data-zoom]").forEach(button => {
-                    const requested = Number(button.dataset.zoom);
-                    button.disabled = atLimit && requested > limit + .001;
-                    button.title = requested > limit ? `Limited to ${Math.round(limit * 100)}% to fit the screen` : "";
-                });
-            }
+            if (compact) return compact.scaleLimit();
+            return getWorkspaceExpressionScaleLimit();
         }
 
+        function updateWorkspaceSizeControls() {
+            const compact = window.ExplodedAlgebraCompact?.workspace;
+            const scale = compact ? compact.scale : workspaceZoom;
+            const screenLimit = getWorkspaceSizeLimit();
+            const limit = Math.min(2, screenLimit);
+            const percent = Math.round(scale * 100);
+            const atLimit = scale >= limit - .001;
+            const screenCapped = scale >= screenLimit - .001;
+            for (const direction of ["Down", "Up"]) {
+                const button = workspaceToolbar.querySelector(`[data-workspace-action="size${direction}"]`);
+                if (!button) continue;
+                const smaller = direction === "Down";
+                button.disabled = smaller ? scale <= .501 : atLimit;
+                const action = smaller ? "Decrease" : "Increase";
+                button.setAttribute("aria-label", `${action} size`);
+                button.querySelector(".workspace-control-label").textContent = smaller ? "Size" : `${percent}%`;
+                button.title = `${action} expression and tool size. Current: ${percent}%${screenCapped ? " (screen limit)" : ""}`;
+            }
+            workspaceToolbar.dataset.sizePercent = String(percent);
+            workspaceToolbar.setAttribute("aria-label", `Workspace controls. Size ${percent}%${screenCapped ? ", screen limit" : ""}`);
+        }
+
+        function changeWorkspaceSize(direction) {
+            const compact = window.ExplodedAlgebraCompact?.workspace;
+            const scale = compact ? compact.scale : workspaceZoom;
+            const presets = direction > 0 ? WORKSPACE_SIZE_PRESETS : [...WORKSPACE_SIZE_PRESETS].reverse();
+            const next = presets.find(value => direction > 0 ? value > scale + .001 : value < scale - .001);
+            if (next !== undefined) setWorkspaceZoomPreset(next);
+        }
 
         function renderProbeMath(probe) {
             probe.querySelectorAll(".katex-placeholder").forEach(node => {
@@ -4406,9 +4405,16 @@ Promise.resolve().then(() => {
             if (loadedExerciseData) resetRunButton.setAttribute("aria-haspopup", "dialog");
             else resetRunButton.removeAttribute("aria-haspopup");
             const policyButton = document.querySelector('[data-workspace-action="toggleRewritePolicy"]');
-            policyButton.hidden = !level?.creative;
-            policyButton.textContent = freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only";
-            policyButton.setAttribute("aria-pressed", String(freeRewritePolicy === "all"));
+            policyButton.hidden = false;
+            policyButton.disabled = !level?.creative;
+            const policy = level?.creative ? freeRewritePolicy : ExplodedAlgebraSession.modes[exerciseMode]?.rewrites;
+            const label = level?.creative
+                ? freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only"
+                : "Rewrite policy is fixed for this exercise";
+            policyButton.setAttribute("aria-label", label);
+            policyButton.title = label;
+            policyButton.querySelector(".workspace-policy-icon").textContent = policy === "constant" ? "123" : policy === "all" ? "≈" : "≡";
+            policyButton.setAttribute("aria-pressed", String(!!level?.creative && freeRewritePolicy === "all"));
         }
 
         const STEP_PANEL_SCROLL_DURATION_MS = 2000;
@@ -4767,62 +4773,6 @@ Promise.resolve().then(() => {
             return true;
         }
 
-        function setWorkspaceUtilityMenuOpen(open) {
-            if (!workspaceUtilityMenuToggle || !workspaceUtilityMenuItems) {
-                return;
-            }
-            const shouldOpen = !!open;
-            workspaceUtilityMenuItems.classList.toggle("hidden", !shouldOpen);
-            workspaceUtilityMenuToggle.setAttribute("aria-expanded", String(shouldOpen));
-            workspaceUtilityMenuToggle.setAttribute("aria-label", shouldOpen ? "Close workspace menu" : "Open workspace menu");
-            if (shouldOpen) {
-                positionWorkspaceUtilityMenu();
-            } else {
-                setWorkspaceZoomMenuOpen(false);
-                setWorkspaceToolbarSizeMenuOpen(false);
-            }
-        }
-
-        function setWorkspaceZoomMenuOpen(open) {
-            setWorkspaceSizeMenuOpen("expression", open);
-        }
-
-        function setWorkspaceToolbarSizeMenuOpen(open) {
-            setWorkspaceSizeMenuOpen("toolbar", open);
-        }
-
-        function setWorkspaceSizeMenuOpen(kind, open) {
-            for (const [name, toggle, options] of [
-                ["expression", workspaceZoomMenuToggle, workspaceZoomMenuOptions],
-                ["toolbar", workspaceToolbarSizeMenuToggle, workspaceToolbarSizeMenuOptions]
-            ]) {
-                const expanded = !!open && name === kind;
-                toggle.setAttribute("aria-expanded", String(expanded));
-                options.hidden = !expanded;
-            }
-            if (open) updateWorkspaceSizeMenus();
-            if (!workspaceUtilityMenuItems.classList.contains("hidden")) positionWorkspaceUtilityMenu();
-        }
-
-        function positionWorkspaceUtilityMenu() {
-            updateWorkspaceSizeMenus();
-            const button = workspaceUtilityMenuToggle.getBoundingClientRect();
-            const bounds = getFloatingPaletteViewportBounds();
-            workspaceUtilityMenuItems.style.maxWidth = `${bounds.right - bounds.left}px`;
-            workspaceUtilityMenuItems.style.setProperty("--workspace-menu-max-width", `${bounds.right - bounds.left}px`);
-            workspaceUtilityMenuItems.style.right = "0px";
-            const menu = workspaceUtilityMenuItems.getBoundingClientRect();
-            const left = Math.max(bounds.left, Math.min(menu.left, bounds.right - menu.width));
-            workspaceUtilityMenuItems.style.right = `${menu.left - left}px`;
-            const scale = parseFloat(window.getComputedStyle(workspaceUtilityMenuItems).getPropertyValue("--workspace-menu-scale")) || 1;
-            const gap = 8 * scale;
-            const above = button.top - bounds.top - gap;
-            const below = bounds.bottom - button.bottom - gap;
-            const opensDown = above < workspaceUtilityMenuItems.scrollHeight && below > above;
-            workspaceUtilityMenuItems.classList.toggle("opens-down", opensDown);
-            workspaceUtilityMenuItems.style.maxHeight = `${Math.max(1, opensDown ? below : above)}px`;
-        }
-
         function resetCurrentRun() {
             if (matchingPracticeActive) { startMatchingPractice(); return; }
             if (loadedExerciseData) {
@@ -4839,7 +4789,6 @@ Promise.resolve().then(() => {
                     svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel, header: workspaceToolbar,
                     change: () => {
                         applyResponsiveMainButtonSize(); drawExpression();
-                        if (workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") positionWorkspaceUtilityMenu();
                     },
                     cancelInteraction: clearWorkspaceGesture
                 });
@@ -4890,89 +4839,28 @@ Promise.resolve().then(() => {
             }, true);
             if (workspaceToolbar) {
                 workspaceToolbar.addEventListener("click", event => {
-                    const button = event.target.closest("button");
-                    if (!button || button.disabled) {
-                        return;
-                    }
-                    if (button.dataset.workspaceAction === "undoExpression") {
+                    const button = event.target.closest("button[data-workspace-action]");
+                    if (!button || button.disabled) return;
+                    const action = button.dataset.workspaceAction;
+                    if (action === "undoExpression") {
                         const builder = uiState.expressionBuilder;
                         if (uiState.stage === "builder" && builder) {
                             performBuilderAction(isIntegratedExpressionBuilder(builder) ? "undo" : "undoBackspace");
-                        } else {
-                            undoExpressionStep();
-                        }
-                        return;
-                    }
-                });
-            }
-            if (workspaceUtilityMenu) {
-                workspaceUtilityMenu.addEventListener("click", event => {
-                    if (event.target.closest("#workspaceUtilityMenuToggle")) {
-                        const open = workspaceUtilityMenuToggle.getAttribute("aria-expanded") !== "true";
-                        setWorkspaceUtilityMenuOpen(open);
-                        if (open) {
-                            const firstItem = workspaceUtilityMenuItems.querySelector(':scope > button:not([hidden]):not([disabled])');
-                            if (firstItem) firstItem.focus();
-                        }
-                        event.stopPropagation();
-                        return;
-                    }
-                    const button = event.target.closest("button[data-workspace-action]");
-                    if (!button || button.disabled) {
-                        return;
-                    }
-                    if (button === workspaceZoomMenuToggle) {
-                        setWorkspaceZoomMenuOpen(workspaceZoomMenuOptions.hidden);
-                        event.stopPropagation();
-                        return;
-                    }
-                    if (button === workspaceToolbarSizeMenuToggle) {
-                        setWorkspaceToolbarSizeMenuOpen(workspaceToolbarSizeMenuOptions.hidden);
-                        event.stopPropagation();
-                        return;
-                    }
-                    setWorkspaceUtilityMenuOpen(false);
-                    if (button.dataset.workspaceAction === "toolbarSizePreset") {
-                        setWorkspaceToolbarSizePreset(Number(button.dataset.zoom));
-                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
-                    } else if (button.dataset.workspaceAction === "zoomPreset") {
-                        setWorkspaceZoomPreset(Number(button.dataset.zoom));
-                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
-                    } else if (button.dataset.workspaceAction === "resetRun") {
+                        } else undoExpressionStep();
+                    } else if (action === "sizeDown" || action === "sizeUp") {
+                        changeWorkspaceSize(action === "sizeUp" ? 1 : -1);
+                    } else if (action === "resetRun") {
                         resetCurrentRun();
-                        if (!exerciseModeDialog.open) workspaceUtilityMenuToggle.focus();
-                    } else if (button.dataset.workspaceAction === "toggleRewritePolicy") {
+                    } else if (action === "toggleRewritePolicy") {
                         if (!getCurrentLevel()?.creative) return;
                         freeRewritePolicy = freeRewritePolicy === "constant" ? "all" : "constant";
                         sessionRecording.interactions.push({ type: "rewritePolicy", value: freeRewritePolicy, at: Date.now() - sessionRecording.started });
                         updateExerciseMenu(getCurrentLevel());
-                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
-                    } else if (button.dataset.workspaceAction === "downloadJson") {
-                        workspaceUtilityMenuToggle.focus({ preventScroll: true });
-                        try {
-                            downloadSessionJson();
-                        } catch (error) {
-                            showWorkspaceError(error.message);
-                        }
+                    } else if (action === "downloadJson") {
+                        try { downloadSessionJson(); }
+                        catch (error) { showWorkspaceError(error.message); }
                     }
                     event.stopPropagation();
-                });
-                document.addEventListener("click", event => {
-                    if (!workspaceUtilityMenu.contains(event.target)) {
-                        setWorkspaceUtilityMenuOpen(false);
-                    }
-                });
-                document.addEventListener("keydown", event => {
-                    if (event.key === "Escape" && workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") {
-                        const expanded = !workspaceZoomMenuOptions.hidden ? workspaceZoomMenuToggle
-                            : !workspaceToolbarSizeMenuOptions.hidden ? workspaceToolbarSizeMenuToggle : null;
-                        setWorkspaceUtilityMenuOpen(!expanded ? false : true);
-                        if (expanded) {
-                            setWorkspaceZoomMenuOpen(false);
-                            expanded.focus();
-                        } else workspaceUtilityMenuToggle.focus();
-                        event.preventDefault();
-                    }
                 });
             }
             installTopPanelResizing();
@@ -5066,7 +4954,7 @@ Promise.resolve().then(() => {
 
             document.addEventListener("keydown", event => {
                 if (event.defaultPrevented || exerciseModeDialog.open ||
-                    (event.key === "Enter" && workspaceUtilityMenu.contains(event.target))) {
+                    (["Enter", " "].includes(event.key) && workspaceToolbar.contains(event.target))) {
                     return;
                 }
                 if (rewriteMatchingRun) {
@@ -5237,7 +5125,10 @@ ctx.font = SETTINGS.textFont;
                     left: workspaceDisplayBounds.left - padding, right: workspaceDisplayBounds.right + padding,
                     top: workspaceDisplayBounds.top - padding, bottom: workspaceDisplayBounds.bottom + padding
                 };
-                const view = window.ExplodedAlgebraCompact.workspace.position(box);
+                const compact = window.ExplodedAlgebraCompact.workspace;
+                const previousWidth = compact.toolbarWidth;
+                const view = compact.position(box);
+                if (compact.toolbarWidth !== previousWidth) applyResponsiveMainButtonSize();
                 workspaceZoom = view.scale;
                 workspacePanX = view.x;
                 workspacePanY = view.y;
@@ -5253,6 +5144,7 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.style.marginLeft = "0px";
             workspaceSvg.style.marginTop = "0px";
             applyWorkspaceContentTransform();
+            updateWorkspaceSizeControls();
         }
 
         function applyWorkspaceContentTransform() {

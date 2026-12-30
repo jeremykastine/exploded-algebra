@@ -154,25 +154,24 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await page.setViewportSize(viewport);await nextFrame();
             const toolbar=await toolbarRect(),current=await box();
             closeTo(current.x+current.width/2,viewport.width/2,'The expression stays centered');
-            closeTo(current.y,56,'The expression sits below Menu and Undo');
+            closeTo(current.y,56,'The expression sits below The top controls');
             closeTo(toolbar.y,current.y+current.height+16,'The tools follow the expression with a buffer');
             closeTo(toolbar.width/toolbar.height,2,'Builder and action tools both have three rows');
             assert(toolbar.x>=-.1&&toolbar.x+toolbar.width<=viewport.width+.1);
             const key=await page.locator('[data-builder-action="digit"][data-value="2"]').boundingBox();
             closeTo(key.width,key.height,'Builder cells are square');
         }
-        // Each size menu leaves the other element unchanged.
+        // One size control scales both expression and toolbar.
         await page.setViewportSize({width:1100,height:800});await nextFrame();
-        const initialToolbar=await page.locator('#bottomControlsPanel').boundingBox();
+        const initialToolbar=await toolbarRect(),initialExpression=await box();
         assert.equal(await page.locator('[data-palette-handle]').count(),0);
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.locator('#workspaceToolbarSizeMenuToggle').click();
-        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="0.75"]').click();
-        const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
-        closeTo(resizedToolbar.width,initialToolbar.width*.75,'Toolbar percentages set its size');
+        await page.locator('[data-workspace-action="sizeDown"]').click();
+        const resizedToolbar=await toolbarRect(),resizedExpression=await box();
+        closeTo(resizedToolbar.width,initialToolbar.width*.75,'Size buttons resize the tools');
+        closeTo(resizedExpression.width,initialExpression.width*.75,'The same size resizes the expression');
         closeTo(resizedToolbar.x+resizedToolbar.width/2,550,'Toolbar stays centered while resizing');
-        closeTo(resizedToolbar.y,(await box()).y+(await box()).height+16,'Toolbar stays below the expression');
-        closeTo((await box()).x+(await box()).width/2,550,'Resizing toolbar keeps the expression centered');
+        closeTo(resizedToolbar.y,resizedExpression.y+resizedExpression.height+16,'Toolbar stays below the expression');
+        closeTo(resizedExpression.x+resizedExpression.width/2,550,'Expression remains centered');
         await page.evaluate(()=>localStorage.removeItem('explodedAlgebraFixedPaletteV3'));
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
@@ -196,8 +195,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(fixture.interactions.some(e => e.type === 'click'));
         assert.deepEqual(fixture.rewrites, [['((2)+(3))', '(5)']]);
         // Download is JSON, not a URL, and does not navigate.
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download JSON', exact: true }).click()]);
         assert(download.suggestedFilename().endsWith('.json'));
         const stream = await download.createReadStream(); let downloaded = '';
         for await (const chunk of stream) downloaded += chunk;
@@ -217,11 +215,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
         assert.equal((await state()).mode, null, 'The author remains in Free Play');
         // The same Reset menu item creates a fresh Free Play expression without a mode prompt.
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        assert.equal(await page.getByRole('menuitem',{name:'Reset',exact:true}).count(),1);
-        assert.equal(await page.getByRole('menuitem',{name:'Free Play / New Expression',exact:true}).count(),0);
-        assert.equal(await page.getByRole('menuitem',{name:'Change Playback Mode…',exact:true}).count(),0);
-        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        assert.equal(await page.getByRole('button',{name:'Reset',exact:true}).count(),1);
+        assert.equal(await page.getByRole('button',{name:'Free Play / New Expression',exact:true}).count(),0);
+        assert.equal(await page.getByRole('button',{name:'Change Playback Mode…',exact:true}).count(),0);
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         assert((await state()).building);
         assert.equal(await page.locator('#exerciseModeDialog').isVisible(),false);
         await build('digit','9'); await build('submit');
@@ -229,11 +226,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(fresh.origin,'(9)'); assert.equal(fresh.destination,'(9)');
         assert.equal(fresh.solution.length,0,'Reset clears the previous solution recording');
         // Reset also clears an unfinished initial entry.
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         await build('digit','7');
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
         await build('digit','8'); await build('submit');
         assert.equal((await state()).text,'(8)');
 
@@ -244,8 +239,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         });
         const openReset = async () => {
             const currentMode = await playback.evaluate(() => testSession.state().mode);
-            await playback.locator('#workspaceUtilityMenuToggle').click();
-            await playback.getByRole('menuitem', {name: 'Reset', exact:true}).click();
+            await playback.getByRole('button', {name: 'Reset', exact:true}).click();
             assert(await playback.locator('#exerciseModeRestartNote').isVisible());
             assert.equal(await playback.locator('#exerciseModeSelect').inputValue(),currentMode,'Reset keeps the current mode selected');
         };
@@ -517,11 +511,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             ] };
         await page.setViewportSize({width: 360, height: 800});
         await launch('tour-mode-b'); await follow();
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.locator('#workspaceZoomMenuToggle').click();
-        const menu = await page.locator('#workspaceUtilityMenuItems').boundingBox();
-        assert(menu.x >= 0 && menu.x + menu.width <= 360 && menu.width <= 360);
-        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        const bar = await page.locator('#workspaceToolbar').boundingBox();
+        assert(bar.x>=0 && bar.x+bar.width<=360,'Top controls fit a phone');
+        assert.equal(await page.locator('#workspaceToolbar > button').count(),6);
         await page.setViewportSize({width: 1100, height: 800});
         // Each selection activity targets the final region, with free attempts and resets.
         const selectStep=(expression,path,firstPart=0,lastPart=firstPart,clicks=[{path,firstPart,lastPart}])=>({type:'select',expression,path,firstPart,lastPart,clicks});
@@ -698,11 +690,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         }
         // Free Play can switch pencil policy; it remains separate from the JSON modes.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.getByRole('menuitem', { name: 'Allow All Equivalent Rewrites', exact: true }).click();
+        await page.getByRole('button', { name: 'Allow All Equivalent Rewrites', exact: true }).click();
         assert.equal((await state()).policy, "all");
-        await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.getByRole('menuitem', { name: 'Allow Constant Rewrites Only', exact: true }).click();
+        await page.getByRole('button', { name: 'Allow Constant Rewrites Only', exact: true }).click();
         assert.equal((await state()).policy, "constant");
         // Given cards disappear at their targets, leaving a blank and then the replacement.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -784,9 +774,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','2'); await build('submit');
         await page.evaluate(() => { window.savedOpenForTest = window.open; window.open = () => null; });
-        await page.locator('#workspaceUtilityMenuToggle').click();
         const [blockedDownload] = await Promise.all([
-            page.waitForEvent('download'), page.getByRole('menuitem', {name:'Download JSON', exact:true}).click()
+            page.waitForEvent('download'), page.getByRole('button', {name:'Download JSON', exact:true}).click()
         ]);
         assert(blockedDownload.suggestedFilename().endsWith('.json'));
         assert.equal(page.url(), base);

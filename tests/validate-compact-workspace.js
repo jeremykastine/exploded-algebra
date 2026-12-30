@@ -45,16 +45,18 @@ layout.prepare({width:300,height:160});
 const box={left:20,top:20,right:180,bottom:140};
 layout.position(box);
 const top=toolbar.style.top, originalHeight=layout.height;
-layout.setToolbarScale(1.5);
+layout.setScale(1.5);
+layout.position(box);
 assert.equal(toolbar.style.width,'360px');
 assert.equal(toolbar.style.left,'120px');
 let view=layout.position(box);
 close(view.left+view.width/2,300);
-assert.equal(view.scale,1,'Resizing the toolbar preserves expression size');
-assert.equal(toolbar.style.top,top,'Toolbar resizing keeps its upper edge fixed');
+assert.equal(view.scale,1.5,'One size changes expression and toolbar together');
+close(parseFloat(toolbar.style.top),parseFloat(top)+(box.bottom-box.top)*.5);
+const scaledTop=toolbar.style.top;
 rows=3;
 layout.layoutToolbar();
-assert.equal(toolbar.style.top,top,'Entering the builder expands the toolbar below the expression');
+assert.equal(toolbar.style.top,scaledTop,'Builder keeps the same three-row footprint');
 assert(layout.height>originalHeight);
 assert.equal(header.style.top,'0px');
 assert.equal(header.style.width,toolbar.style.width);
@@ -64,7 +66,7 @@ layout.setScale(.75);
 view=layout.position(box);
 assert.equal(view.scale,.75,'The expression size menu determines its scale');
 close(view.left+view.width/2,300);
-assert.equal(toolbar.style.width,'360px','Expression resizing preserves toolbar size');
+assert.equal(toolbar.style.width,'180px','Both elements share the same size');
 assert(changes>=2 && messages.every(([,origin])=>origin==='https://example.test'));
 const heightWithoutCard=layout.height, seamWithCard=layout.seam;
 layout.setRewriteHeight(95);
@@ -83,7 +85,7 @@ for(const zoom of [.5,.75,1,2]){
         close(view.scale,zoom);
         close(parseFloat(toolbar.style.top),height*zoom+56+16);
         close(view.left+view.width/2,300);
-        assert.equal(layout.height,Math.ceil(height*zoom+56+16+360*3/6+8),
+        assert.equal(layout.height,Math.ceil(height*zoom+56+16+240*zoom*3/6+8),
             'The embed tracks the displayed expression without reserving headroom for other steps');
     }
 }
@@ -94,7 +96,6 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
     dom.window.parent.innerHeight=height;
     dom.window.parent.document={};
     for(const scale of [.5,.75,1,1.5,2]){
-        layout.setToolbarScale(scale);
         layout.setScale(scale);
         for(const [expressionWidth,expressionHeight] of [[80,40],[700,50],[100,1200]]){
             const current={left:20,top:20,right:20+expressionWidth,bottom:20+expressionHeight};
@@ -103,6 +104,7 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
             assert(expressionHeight*view.scale<=height-24-layout.headerHeight+1e-8);
             close(view.left+view.width/2,width/2);
             close(layout.toolbarLeft+layout.toolbarWidth/2,width/2);
+            close(layout.toolbarWidth,240*view.scale);
             assert(layout.toolbarWidth<=width+1e-8);
             assert(layout.toolbarWidth*rows/6<=height-24+1e-8);
         }
