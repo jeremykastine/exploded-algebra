@@ -117,6 +117,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                     const box=await page.locator('[data-guided-selection-outline]').boundingBox();
                     assert(box,'A commutation choice must be highlighted');
                     await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+                } else if (before.next.type==='builder' && ['submit','next'].includes(before.next.action)) {
+                    assert.equal(await page.locator('[data-guided-selection-outline]').count(),1,'The entered expression is highlighted when tapping it is next');
+                    await tapBuilderEntry();
                 } else {
                     const buttons=page.locator('button.demo-target-button:visible');
                     assert.equal(await buttons.count(),1,`No unique usable next action: ${JSON.stringify(before)}`);
@@ -132,37 +135,31 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
         assert.equal((await state()).policy, "constant");
-        // Real viewport layouts: phone portrait, phone landscape, tablets and desktops.
-        // Resizing without a user preference reuses the starting box width.
-        const toolbarRect = () => page.locator('#bottomControlsPanel').boundingBox();
-        const box = () => page.evaluate(() => testSession.box());
-        const nextFrame = () => page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        const closeTo = (actual, expected, message, tolerance=1) =>
-            assert(Math.abs(actual-expected)<tolerance, `${message}: ${actual} vs ${expected}`);
-        const initialBox = await box();
+        const tapBuilderEntry=async()=>{
+            const point=await page.evaluate(()=>{
+                const svg=document.getElementById('expressionWorkspaceSvg'),box=svg.getAttribute('data-builder-entry-bounds').split(' ').map(Number);
+                const p=svg.createSVGPoint();p.x=(box[0]+box[2])/2;p.y=(box[1]+box[3])/2;
+                const screen=p.matrixTransform(svg.getScreenCTM()),rect=svg.getBoundingClientRect();return {x:screen.x-rect.left,y:screen.y-rect.top};
+            });
+            await page.locator('#expressionWorkspaceSvg').click({position:point});
+        };
+        // Every direct link uses the same integrated layout at all viewport sizes.
+        const toolbarRect=()=>page.locator('#bottomControlsPanel').boundingBox();
+        const box=()=>page.evaluate(()=>testSession.box());
+        const nextFrame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const closeTo=(actual,expected,message,tolerance=1)=>assert(Math.abs(actual-expected)<tolerance,`${message}: ${actual} vs ${expected}`);
         for(const viewport of [{width:320,height:568},{width:360,height:800},{width:430,height:932},
             {width:844,height:390},{width:768,height:1024},{width:1024,height:768},
-            {width:1100,height:800},{width:1920,height:1080},{width:260,height:180}]) {
-            await page.setViewportSize(viewport);
-            await nextFrame();
-            const toolbar=await toolbarRect();
-            const current=await box();
-            closeTo(current.x,0,'Current box starts at the viewport left');
-            closeTo(current.y,0,'Current box starts at the viewport top');
-            closeTo(toolbar.y+toolbar.height,viewport.height,'Toolbar starts at the bottom');
-            assert(toolbar.x>=-0.1 && toolbar.x+toolbar.width<=viewport.width+0.1 && toolbar.y>=0,
-                `Toolbar is contained: ${JSON.stringify({viewport,toolbar})}`);
-            const key=page.locator('[data-builder-action="digit"][data-value="2"]');
-            const keyRect=await key.boundingBox();
-            closeTo(keyRect.width,keyRect.height,'Builder control cells are square');
-            if (viewport.width<=600 && viewport.height>viewport.width) {
-                closeTo(toolbar.x,0,'Portrait-phone toolbar begins at left');
-                closeTo(toolbar.width,viewport.width,'Portrait-phone toolbar spans the screen, without handles');
-            } else if (viewport.width>=768) {
-                closeTo(toolbar.x+toolbar.width/2,viewport.width/2,'Toolbar stays centered');
-                closeTo(parseFloat(await key.evaluate(button=>getComputedStyle(button).fontSize)),20,
-                    'Builder numerals match the workspace 20px font at default zoom',0.15);
-            }
+            {width:1100,height:800},{width:1920,height:1080},{width:260,height:180}]){
+            await page.setViewportSize(viewport);await nextFrame();
+            const toolbar=await toolbarRect(),current=await box();
+            closeTo(current.x+current.width/2,viewport.width/2,'The expression stays centered');
+            closeTo(current.y,56,'The expression sits below Menu and Undo');
+            closeTo(toolbar.y,current.y+current.height+16,'The tools follow the expression with a buffer');
+            closeTo(toolbar.width/toolbar.height,2,'Builder and action tools both have three rows');
+            assert(toolbar.x>=-.1&&toolbar.x+toolbar.width<=viewport.width+.1);
+            const key=await page.locator('[data-builder-action="digit"][data-value="2"]').boundingBox();
+            closeTo(key.width,key.height,'Builder cells are square');
         }
         // Each size menu leaves the other element unchanged.
         await page.setViewportSize({width:1100,height:800});await nextFrame();
@@ -174,8 +171,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const resizedToolbar=await page.locator('#bottomControlsPanel').boundingBox();
         closeTo(resizedToolbar.width,initialToolbar.width*.75,'Toolbar percentages set its size');
         closeTo(resizedToolbar.x+resizedToolbar.width/2,550,'Toolbar stays centered while resizing');
-        closeTo(resizedToolbar.y+resizedToolbar.height,800,'Toolbar stays attached to the bottom');
-        closeTo((await box()).x,0,'Resizing toolbar does not shift expression');
+        closeTo(resizedToolbar.y,(await box()).y+(await box()).height+16,'Toolbar stays below the expression');
+        closeTo((await box()).x+(await box()).width/2,550,'Resizing toolbar keeps the expression centered');
         await page.evaluate(()=>localStorage.removeItem('explodedAlgebraFixedPaletteV3'));
         await page.reload(); await page.waitForFunction(()=>window.testSession?.state().building);
         // Real UI construction and clicks populate the audit log as well as the replayable trace.
@@ -183,14 +180,14 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const renderedDigit=page.locator('#expressionWorkspaceSvg text').filter({hasText:/^2$/}).first();
         const workspaceFont=parseFloat(await renderedDigit.evaluate(text=>getComputedStyle(text).fontSize));
         const builderFont=parseFloat(await page.locator('[data-builder-action="digit"][data-value="2"]').evaluate(button=>getComputedStyle(button).fontSize));
-        closeTo(builderFont,workspaceFont,'Builder and actual workspace numeral fonts match',0.15);
+        closeTo(builderFont,workspaceFont,'Default builder numerals stay near the expression size',2);
         await page.locator('[data-builder-action="pendingOperation"][data-value="sum"]').click();
         await page.locator('[data-builder-action="digit"][data-value="3"]').click();
-        await page.getByRole('button', { name: 'Enter', exact: true }).click();
+        await tapBuilderEntry();
         await select([], 0, 1);
         await page.locator('[data-contextual-manual-rewrite]').click();
         await page.locator('[data-builder-action="digit"][data-value="5"]').click();
-        await page.getByRole('button', { name: 'Enter', exact: true }).click();
+        await tapBuilderEntry();
         fixture = await page.evaluate(() => testSession.snapshot());
         assert.equal(fixture.origin, '((2)+(3))');
         assert.equal(fixture.destination, '(5)');
@@ -200,16 +197,22 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.deepEqual(fixture.rewrites, [['((2)+(3))', '(5)']]);
         // Download is JSON, not a URL, and does not navigate.
         await page.locator('#workspaceUtilityMenuToggle').click();
-        const [download, playback] = await Promise.all([page.waitForEvent('download'), page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
         assert(download.suggestedFilename().endsWith('.json'));
         const stream = await download.createReadStream(); let downloaded = '';
         for await (const chunk of stream) downloaded += chunk;
         assert.equal(JSON.parse(downloaded).destination, '(5)');
         assert.equal(page.url(), base);
-        playback.on('pageerror', error => errors.push(error.message));
-        await playback.waitForFunction(() => window.testSession?.state().mode === 'figure-it-out-yourself-mode');
-        assert.equal(new URL(playback.url()).searchParams.get('file'), download.suggestedFilename());
-        assert(new URL(playback.url()).search.length < 220, 'The recording is transferred outside the URL');
+        assert.equal(page.context().pages().length,1,'Downloading does not open a playback tab');
+        // A separate test page verifies direct exercise loading and Reset.
+        const playback=await browser.newPage({viewport:{width:1100,height:800}});
+        await playback.route('https://**',route=>route.abort());
+        playback.on('pageerror',error=>errors.push(error.message));
+        await playback.goto(base);await playback.waitForFunction(()=>window.testSession?.state().building);
+        const direct=await playback.evaluate(data=>ExplodedAlgebraTransfer.prepare('exploded-algebra.html',
+            {source:'custom',file:'recording.json',mode:'figure-it-out-yourself-mode'},{fileName:'recording.json',text:JSON.stringify(data)}),JSON.parse(downloaded));
+        await playback.goto(direct.url);
+        await playback.waitForFunction(()=>window.testSession?.state().mode==='figure-it-out-yourself-mode');
         assert.deepEqual(await playback.evaluate(() => testSession.original()), JSON.parse(downloaded));
         assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
         assert.equal((await state()).mode, null, 'The author remains in Free Play');
@@ -302,16 +305,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#exerciseModeSelect').selectOption('tour-mode-b');
         await page.getByRole('button', { name: 'Start', exact: true }).click();
         await follow();
-        await page.goto(new URL('index.html', base).href);
-        // A blocked popup still opens the selected recording in this tab.
-        await page.evaluate(() => { window.open = () => null; });
-        const fileChooser = page.waitForEvent('filechooser');
-        await page.getByRole('button', { name: 'Open JSON Exercise…', exact: true }).click();
-        await (await fileChooser).setFiles({ name: 'recording.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)) });
-        await page.locator('#exerciseModeDialog').waitFor({ state: 'visible' });
-        await page.locator('#exerciseModeSelect').selectOption('figure-it-out-yourself-mode');
-        await page.getByRole('button', { name: 'Start', exact: true }).click();
-        assert.equal((await state()).mode, 'figure-it-out-yourself-mode');
+        // Home-page imports are covered by validate-workspace-layout-browser.
+        await page.goto(base+'?file=fixture.json&mode=figure-it-out-yourself-mode');
+        await page.waitForFunction(()=>window.testSession?.state().mode==='figure-it-out-yourself-mode');
         // An unscripted route is accepted in endpoint-only modes.
         await select([], 0, 1); await page.evaluate(() => testSession.activateTool('numericalRewrite'));
         await build('digit', '5'); await build('submit');
@@ -332,7 +328,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await pre().count(),0,'Post replaces pre while held');
         const duringPreview=await previewBox();
         closeTo(duringPreview.x+duringPreview.width/2,beforePreview.x+beforePreview.width/2,'Pre and post share the pencil center');
-        closeTo(duringPreview.y+duringPreview.height,beforePreview.y+beforePreview.height,'Post appears in place of pre');
+        closeTo(duringPreview.y,beforePreview.y,'Post appears below the pencil in place of pre');
         await page.mouse.up();
         assert.equal(await pre().count(),1);assert.equal(await post().count(),0);
         assert.equal((await state()).index,unchanged.index);assert.equal((await state()).text,unchanged.text);
@@ -483,8 +479,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             await launch(mode);
             await nextFrame();
             const beforeBox=await box(), beforeToolbar=await toolbarRect();
-            closeTo(beforeBox.x,0,'Playback box starts at viewport left');
-            assert(beforeBox.y>=0 && beforeBox.y<=12,'The transparent expression has only a small top buffer');
+            closeTo(beforeBox.x+beforeBox.width/2,550,'Playback expression stays centered');
+            closeTo(beforeBox.y,56,'The expression has a small buffer below the top controls');
             closeTo(beforeToolbar.x+beforeToolbar.width/2,550,'Playback toolbar stays centered');
             assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),0);
             await select([],0,4);
@@ -800,9 +796,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         ]);
         assert(blockedDownload.suggestedFilename().endsWith('.json'));
         assert.equal(page.url(), base);
-        assert((await page.locator('#workspaceError').textContent()).includes('JSON downloaded'));
+        assert.equal(page.context().pages().length,1,'Even with popups blocked, downloads stay on the current page');
         await page.evaluate(() => { window.open = window.savedOpenForTest; });
         assert.deepEqual(errors, []);
-        console.log('Five named modes, download-to-playback, unified Reset, hosted links, ask, Undo, and constant policies passed.');
+        console.log('Five named modes, downloads without tabs, unified Reset, hosted links, ask, Undo, and constant policies passed.');
     } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

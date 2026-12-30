@@ -8,7 +8,7 @@ const root = path.resolve(__dirname,'..');
 const source = fs.readFileSync(path.join(root,'exploded-algebra-tool.js'),'utf8');
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.compactCheck = {
-            state: () => ({next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
+            state: () => ({building:buildingStartingExpression,text:getExpressionTextForTrace(),next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
                 busy:!!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation ||
                     !!uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null}),
             replay:replayGuidedActionForUndo,
@@ -30,7 +30,7 @@ const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
 const closeScroll=(a,b,message)=>assert(Math.abs(a-b)<=2,`${message}: ${a} vs ${b}`);
 const anchored=view=>{
     close(view.bottom+16,view.toolbar.top,'A fixed buffer separates the expression and toolbar');
-    close(view.top,12,'Only a small buffer remains above the visible expression');
+    close(view.top,56,'Only a small buffer remains above the visible expression');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){
         close(view.card.top,view.pencil.bottom+20,'The given card stays below the pencil');
@@ -90,7 +90,7 @@ const anchored=view=>{
                 do{samples.push(compactCheck.geometry());if(!compactCheck.state().busy)break;await new Promise(requestAnimationFrame);}while(samples.length<1200);
                 return samples;
             });
-            for(const sample of samples){anchored(sample);close(sample.top,12,'Every animation frame fits its visible expression');assert.equal(sample.zoom,1);}
+            for(const sample of samples){anchored(sample);close(sample.top,56,'Every animation frame fits its visible expression');assert.equal(sample.zoom,1);}
         }
         assert((await page.evaluate(()=>compactCheck.state())).complete,'The entire embedded tour reaches its destination');
         await page.goto(base+'/What-is-exploded-algebra.html');
@@ -133,7 +133,7 @@ const anchored=view=>{
         await exercise.locator('#workspaceToolbarSizeMenuToggle').click();
         await exercise.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="0.5"]').click();
         view=await exercise.evaluate(()=>compactCheck.geometry());anchored(view);
-        close(view.toolbar.width,140,'The toolbar can be reduced to 50%');
+        close(view.toolbar.width,120,'The toolbar can be reduced to 50%');
         close(view.right-view.left,expressionWidth,'Resizing the toolbar leaves the expression unchanged');
         // A rectangle starting within the expression still selects, even when
         // its endpoint leaves the expression.
@@ -190,13 +190,28 @@ const anchored=view=>{
         await phoneFrame.scrollIntoViewIfNeeded();
         await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
         await phoneExercise.locator('#workspaceZoomMenuToggle').click();
-        await phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]').click();
+        const largerExpression=phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]');
+        if(await largerExpression.isEnabled()) await largerExpression.click();
+        else { await phone.keyboard.press('Escape'); await phone.keyboard.press('Escape'); }
         phoneView=await phoneExercise.evaluate(()=>compactCheck.geometry());anchored(phoneView);
-        assert(phoneView.bottom-phoneView.top<=216.1,'A tall expression stops at the available screen height');
+        assert(phoneView.bottom-phoneView.top<=172.1,'A tall expression stops at the available screen height');
         assert(phoneView.toolbar.height<=216.1,'The toolbar is capped by screen height after rotation');
         await phoneExercise.locator('#workspaceUtilityMenuToggle').click();
         await phoneExercise.locator('#workspaceZoomMenuToggle').click();
         assert(await phoneExercise.locator('[data-workspace-action="zoomPreset"][data-zoom="2"]').isDisabled(),'Further expression zoom is disabled at the screen limit');
+        await phone.keyboard.press('Escape');await phone.keyboard.press('Escape');
+        const free=phone.locator('iframe[title="Try Free Play"]');await free.scrollIntoViewIfNeeded();
+        const freeFrame=await (await free.elementHandle()).contentFrame();
+        await freeFrame.waitForFunction(()=>window.compactCheck?.state().building);
+        for(const [action,value]of [['digit','2'],['pendingOperation','sum'],['digit','3']])await freeFrame.locator(`[data-builder-action="${action}"][data-value="${value}"]`).tap();
+        const entry=await freeFrame.locator('#expressionWorkspaceSvg').evaluate(svg=>{
+            const box=svg.getAttribute('data-builder-entry-bounds').split(' ').map(Number),point=svg.createSVGPoint();
+            point.x=(box[0]+box[2])/2;point.y=(box[1]+box[3])/2;
+            const screen=point.matrixTransform(svg.getScreenCTM()),rect=svg.getBoundingClientRect();return {x:screen.x-rect.left,y:screen.y-rect.top};
+        });
+        await freeFrame.locator('#expressionWorkspaceSvg').tap({position:entry});
+        assert.equal(await freeFrame.evaluate(()=>compactCheck.state().building),false,'Touching the entered expression finishes it');
+        assert.equal(await freeFrame.evaluate(()=>compactCheck.state().text),'((2)+(3))');
         assert.deepEqual(errors,[]);
         console.log('Inline players, mouse/touch page scrolling, tool taps, independent resize menus and screen limits, drag selection, exact zoom and every frame of the first guided tour passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

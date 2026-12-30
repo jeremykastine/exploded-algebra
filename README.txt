@@ -78,21 +78,18 @@ has been removed; the built-in recording that used it now defaults to Tour-Mode-
 
 DOWNLOAD, OPENING, AND MODE SWITCHING
 
-Download JSON saves the complete recording and immediately opens playback of
-that same file in a new tab in Figure-It-Out-Yourself-Mode. The authoring tab
-stays open. The recording is transferred through tab storage, with window.name
-as fallback; no mathematical data is embedded in the URL. If the browser blocks
-the new tab, the JSON still downloads and the app reports the blocked opening.
+Download JSON saves the complete recording and leaves the workspace in place.
+It does not open a tab or navigate the page.
 
-Open JSON Exercise on index.html is the only file picker for loading a recording
-from disk. It opens playback in a new tab, or in the same tab if popups are
-blocked. Exercises.html redirects to index.html. Reset is the single menu
-option for starting again: in Free Play it opens a fresh expression builder;
-in playback it offers the current JSON's mode chooser. Restarting in the same
-or another mode uses the original recording from its origin and keeps its authored rewrite
-pairs and solution, even if the learner has taken another route. Canceling
-keeps the current activity intact. The selected mode is reflected in the URL
-and survives reload.
+Open JSON Exercise on index.html is the file picker for loading a recording.
+It opens the recording in the home-page workspace. The payload is transferred
+through per-frame session storage, with the frame name as a fallback; no
+mathematical data is embedded in the URL. Exercises.html redirects to index.html.
+Reset opens a fresh Free Play builder or the current recording's mode chooser.
+Restarting in the same or another mode uses the original recording and keeps
+its authored rewrites and solution. Canceling keeps the current activity intact.
+Direct exercise links preserve the selected mode through reloads.
+
 
 Hosted recordings can use:
   exploded-algebra.html?file=exercises/example.json&mode=figure-it-out-yourself-mode
@@ -160,16 +157,11 @@ Reduced-motion mode performs the distribution without spatial movement.
 
 WORKSPACE AND EXPRESSION ENTRY
 
-When a JSON exercise starts, its origin, destination and current cards are
-stacked vertically with their left edges aligned. Each consecutive pair of tops
-is one load-time screen height apart at 100% zoom. The distances are captured
-on load and preserved through resizing, rotation, rewrites and Undo.
-The opening view shows origin for one second, pans to destination, holds there
-for one second, then pans to current. There is no countdown. Reduced-motion
-users see direct view changes between the same one-second holds.
-Rewrites and Undo preserve the reference area's vertical position;
-pan upward to revisit them. The current card contains the expression without
-a visible label. Free Play starts directly in the expression builder.
+Free Play, JSON exercises and embedded examples share one integrated workspace.
+Direct exercise URLs load that same layout, with no opening pan or separate
+origin/destination cards. Menu and Undo sit in a row above the expression.
+Free Play starts directly in the expression builder. The home-page Free Play,
+JSON import and Matching Practice controls open their activity in place.
 
 Commute colors each selected term or factor differently without inserting an
 empty spacer or moving anything before the first choice. Press the pieces in
@@ -189,20 +181,15 @@ A quick tap still applies an available rewrite to the selected expression.
 The hold preview also works before selecting an expression, with a mouse,
 touch, or a held Space/Enter key. Completed cards disappear from the display.
 
-Exploded expressions pan and zoom. The next rewrite scales with workspace zoom
-and follows the pencil when the toolbar resizes, while workspace
-panning leaves it in place below the pencil. Pinch on a
-touchscreen or roll the mouse wheel over the workspace to zoom. The workspace
-menu offers independent Resize expression and Resize toolbar controls, each with
-50%, 75%, 100%, 150% and 200% choices. Each element is capped at the available
-screen width and height; the menu shows its actual percentage and marks the
-screen limit. Further enlargement is disabled once the limit is reached.
-The toolbar remains horizontally centered and attached to the bottom in full-page
-playback. Its square cells retain the same proportions in both action and builder
-modes. It has no side handles or saved horizontal offsets.
-The bottom row holds the distributive rules, Manual Rewrite pencil and Menu.
-Undo sits above Menu in the right column. Before selection, property
-actions remain visible but inactive; the pencil can preview the next rewrite.
+The expression and tools stay horizontally centered. Resize expression and
+Resize toolbar in the top menu independently choose 50%, 75%, 100%, 150% or
+200%, capped to fit the available screen width and height. The menu shows the
+actual percentage and disables further enlargement at the screen limit.
+Both the action tools and expression builder use a six-column, three-row grid.
+Menu and Undo are outside that grid. Before selection, property actions remain
+visible but inactive; the pencil can preview the next rewrite. Given cards
+remain below the pencil. Dragging outside the expression scrolls the page;
+clicking or dragging within it selects. Download JSON only downloads the file.
 
 Tap a value, inverse header or separator to select; tap other parts to extend
 the selection. Tap inside the selection or outside the expression to clear it.
@@ -248,7 +235,8 @@ INLINE EXERCISES IN WRITING PAGES
 Writing pages load embedded-exercises.css and embedded-exercises.js. Exercise
 references outside navigation become independent inline players, loaded as the
 reader reaches them (including inside opened FAQ answers). The player URL adds
-embed=1; ordinary standalone playback keeps its existing layout and gestures.
+embed=1. Direct links initialize the same layout without needing that flag.
+ExplodedAlgebraEmbeds.mount also hosts Free Play, imports and matching on the home page.
 
 The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
@@ -256,7 +244,8 @@ over the centered toolbar. Resize expression and Resize toolbar in the menu set
 their sizes independently, capped at the reading viewport dimensions. Every
 animation frame keeps a fixed 16-pixel gap between the expression's lower edge
 and the toolbar.
-The compact height follows the displayed expression with a 12-pixel top buffer;
+The compact height follows the displayed expression, with a 12-pixel buffer below
+the 44-pixel Menu/Undo row;
 it does not reserve empty space for expressions in future steps.
 
 Clicking extends a selection; a drag beginning within the expression selects a
@@ -265,7 +254,7 @@ given cards, scroll the reading page. Taps still activate tools and given cards;
 the menu resizes each element independently. Touch scrolling coasts
 on release, and the mouse wheel scrolls the page without changing expression zoom.
 Neither gesture pans the embedded workspace. Reset and mode changes stay in the player,
-and downloading JSON in an embed does not open a playback tab. The read-aloud
+and downloading JSON never opens a playback tab. The read-aloud
 introduction retains its static prose and descriptions alongside its inline player.
 
 node tests/validate-compact-workspace.js checks centering, exact zoom, tight
@@ -275,9 +264,11 @@ momentum. The compact workspace browser check also exercises real mouse and touc
 drags over embedded tools, blank space, given cards and selection regions.
 
 The three-row action toolbar places addition/multiplication/inverse controls in
-the first two rows, with distribute/factor, pencil and Menu in the bottom row.
-Undo occupies the two rows above Menu. The four-row expression builder keeps its
-existing key positions. Given cards stay centered below the pencil, and embedded
+the first two rows, with distribute/factor and the pencil in the bottom row.
+The three-row builder keeps every digit, XYZ, inverse, negative one, Times and
+Plus. It has no Enter key. Tap the entered expression to finish; the keyboard Enter key
+is also supported. Menu and Undo stay above the expression. Given cards stay
+centered below the pencil, and integrated
 players reserve room for them below the toolbar.
 
 The What is Exploded Algebra page also shows a complete worked simplification of

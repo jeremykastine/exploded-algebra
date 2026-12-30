@@ -1,4 +1,4 @@
-/* Turn exercise references in writing pages into independent inline players. */
+/* Reuse one integrated player format throughout the site. */
 (() => {
     const frames = new Set();
     window.addEventListener('message', event => {
@@ -15,30 +15,47 @@
         for (const entry of entries) if (entry.isIntersecting) { load(entry.target); observer.unobserve(entry.target); }
     }, {rootMargin:'240px'}) : null;
 
+    function createPlayer(href, label, {eager = false, name = ''} = {}) {
+        const url = new URL(href, document.baseURI);
+        const matching = /\/Matching\.html$/.test(url.pathname);
+        url.searchParams.set('embed', '1');
+        const player = document.createElement('section');
+        player.className = 'inline-exercise';
+        player.setAttribute('aria-label', label);
+        const title = document.createElement('p');
+        title.className = 'inline-exercise-title';
+        title.textContent = label;
+        const frame = document.createElement('iframe');
+        frame.title = label;
+        frame.name = name;
+        frame.loading = eager ? 'eager' : 'lazy';
+        frame.dataset.exerciseSrc = url.href;
+        frame.style.height = matching ? '440px' : '360px';
+        const hint = document.createElement('p');
+        hint.className = 'inline-exercise-hint';
+        hint.textContent = matching ? 'Choose a matching diagram from each column.'
+            : 'Tap an expression you are entering to finish. Click or drag within a finished expression to select. Drag elsewhere, including on the tools, to scroll the page. Use the menu above the expression to resize the expression or tools independently.';
+        player.append(title, frame, hint);
+        frames.add(frame);
+        if (eager || !observer) load(frame);
+        else observer.observe(frame);
+        return player;
+    }
+
+    function mount(target, href, label, options) {
+        for (const frame of frames) if (target.contains(frame)) { observer?.unobserve(frame); frames.delete(frame); }
+        const player = createPlayer(href, label, options);
+        target.replaceChildren(player);
+        return player.querySelector('iframe');
+    }
+
     function install(root = document) {
         for (const link of root.querySelectorAll('a[href]')) {
             const url = new URL(link.href, document.baseURI);
             const matching = /\/Matching\.html$/.test(url.pathname);
             if (url.origin !== location.origin || !(/\/exploded-algebra\.html$/.test(url.pathname) || matching) ||
                 link.closest('nav') || link.dataset.standalone !== undefined) continue;
-            url.searchParams.set('embed', '1');
-            const label = link.textContent.replace(/↗/g, '').trim();
-            const player = document.createElement('section');
-            player.className = 'inline-exercise';
-            player.setAttribute('aria-label', label);
-            const title = document.createElement('p');
-            title.className = 'inline-exercise-title';
-            title.textContent = label;
-            const frame = document.createElement('iframe');
-            frame.title = label;
-            frame.loading = 'lazy';
-            frame.dataset.exerciseSrc = url.href;
-            frame.style.height = matching ? '440px' : '360px';
-            const hint = document.createElement('p');
-            hint.className = 'inline-exercise-hint';
-            hint.textContent = matching ? 'Choose a matching diagram from each column.'
-                : 'Click or drag within the expression to select. Drag elsewhere, including on the tools, to scroll the page. Use Resize expression and Resize toolbar in the menu to set their sizes independently.';
-            player.append(title, frame, hint);
+            const player = createPlayer(url.href, link.textContent.replace(/↗/g, '').trim());
             const dream = link.closest('.dream');
             const faq = link.closest('.faq-answer');
             if (dream) {
@@ -52,11 +69,9 @@
             } else if (link.parentElement.tagName === 'P' && link.parentElement.textContent.trim() === link.textContent.trim()) {
                 link.parentElement.replaceWith(player);
             } else link.replaceWith(player);
-            frames.add(frame);
-            if (observer) observer.observe(frame);
-            else load(frame);
         }
     }
+    window.ExplodedAlgebraEmbeds = {mount, install};
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => install(), {once:true});
     else install();
 })();

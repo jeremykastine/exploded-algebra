@@ -1,233 +1,163 @@
 // CHROMIUM_PATH=/path/to/chromium node tests/validate-workspace-layout-browser.js
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const http = require('node:http');
-const { chromium } = require('playwright');
-const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'exploded-algebra-tool.js'), 'utf8');
-const instrumented = source.replace('        let expressionRoot = null;', `
-        window.layoutTest = {
-            state: () => ({ introduction: workspaceIntroduction?.phase ?? null, zoom: workspaceZoom,
-                pan: {x: workspacePanX, y: workspacePanY},
-                manuallyPanned: workspaceViewManuallyPanned,
-                index: numericalRewriteIndex, next: getCurrentDemoStep(), text: getExpressionTextForTrace(),
-                busy: !!workspaceRewriteFlight, phase: workspaceSvg.dataset.rewritePhase,
-                building: buildingStartingExpression, matching: !!rewriteMatchingRun }),
-            layout: () => workspaceRewriteLists && ({ bounds: {...workspaceRewriteLists.bounds},
-                endpoints: clonePlainData(workspaceRewriteLists.endpoints),
-                cards: workspaceRewriteLists.cards.map(card => ({x:card.x,y:card.y,width:card.width,height:card.height,
-                    before: {x:card.beforeSide.x,y:card.beforeSide.y,width:card.beforeSide.width,height:card.beforeSide.height},
-                    after: {x:card.afterSide.x,y:card.afterSide.y,width:card.afterSide.width,height:card.afterSide.height}})) }),
-            replay: replayGuidedActionForUndo, undo: undoExpressionStep, launch: launchJsonExercise,
-            creative: startCreativeSession, pan: (x,y) => { workspaceViewManuallyPanned=true; setWorkspacePan(x,y); },
-            zoom: setWorkspaceZoomPreset,
-            skipIntroduction: finishWorkspaceIntroduction,
-            home: () => {workspaceViewManuallyPanned=false; resetWorkspacePanToDefault();}
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const http=require('node:http');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const source=fs.readFileSync(path.join(root,'exploded-algebra-tool.js'),'utf8');
+const instrumented=source.replace('        let expressionRoot = null;',`
+        window.integratedCheck={
+            state:()=>({text:expressionRoot&&expressionToFullyParenthesizedText(expressionRoot),building:buildingStartingExpression,
+                next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
+                busy:!!workspaceRewriteFlight||!!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
+                    !!uiState.commuteAnimation&&uiState.commuteAnimation.frameId!==null}),
+            replay:replayGuidedActionForUndo
         };
         let expressionRoot = null;`);
-
-(async () => {
-    const server = http.createServer((request, response) => {
-        const pathname = new URL(request.url, 'http://localhost').pathname;
-        const filename = path.resolve(root, '.' + (pathname === '/' ? '/exploded-algebra.html' : pathname));
-        if (!filename.startsWith(root + path.sep)) return response.writeHead(404).end();
-        try {
-            response.setHeader('Content-Type', {'.js':'application/javascript','.json':'application/json','.css':'text/css','.html':'text/html'}[path.extname(filename)] || 'text/plain');
-            response.end(filename.endsWith('/exploded-algebra-tool.js') ? instrumented : fs.readFileSync(filename));
-        } catch { response.writeHead(404).end(); }
+const close=(a,b,message)=>assert(Math.abs(a-b)<1,`${message}: ${a} vs ${b}`);
+const state=frame=>frame.evaluate(()=>integratedCheck.state());
+const frameFor=async locator=>(await locator.elementHandle()).contentFrame();
+async function geometry(frame){return frame.evaluate(()=>{
+    const svg=document.getElementById('expressionWorkspaceSvg');
+    const box=svg.getAttribute('data-current-expression-bounds').split(' ').map(Number);
+    const point=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const s=p.matrixTransform(svg.getScreenCTM());return {x:s.x,y:s.y};};
+    const first=point(box[0],box[1]),last=point(box[2],box[3]);
+    const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+    return {first,last,toolbar:rect('bottomControlsPanel'),header:rect('workspaceToolbar'),
+        rows:getComputedStyle(document.getElementById('bottomControlsPanel')).getPropertyValue('--palette-rows'),
+        utilityOutside:!document.getElementById('bottomControlsPanel').contains(document.getElementById('workspaceToolbar'))};
+});}
+async function tapEntry(frame){
+    const point=await frame.evaluate(()=>{
+        const svg=document.getElementById('expressionWorkspaceSvg'),box=svg.getAttribute('data-builder-entry-bounds').split(' ').map(Number);
+        const p=svg.createSVGPoint();p.x=(box[0]+box[2])/2;p.y=(box[1]+box[3])/2;
+        const screen=p.matrixTransform(svg.getScreenCTM()),rect=svg.getBoundingClientRect();return {x:screen.x-rect.left,y:screen.y-rect.top};
     });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const base = `http://127.0.0.1:${server.address().port}`;
+    await frame.locator('#expressionWorkspaceSvg').click({position:point});
+}
+async function checkLayout(frame,builder=false){
+    const g=await geometry(frame);
+    assert(g.utilityOutside,'Menu and Undo live outside the tool grid');
+    assert(g.header.bottom<g.first.y,'The utility row is above the expression');
+    close(g.first.y,g.header.bottom+12,'A small buffer follows the utility row');
+    close(g.last.y+16,g.toolbar.top,'The expression keeps its buffer above the tools');
+    close((g.first.x+g.last.x)/2,g.toolbar.left+g.toolbar.width/2,'Expression and tools are centered together');
+    close(g.header.left+g.header.width/2,g.toolbar.left+g.toolbar.width/2,'The top row is centered with the workspace');
+    close(g.toolbar.width/g.toolbar.height,2,'Both tool modes have six columns and three rows');
+    assert.equal(Number(g.rows),3);
+    if(builder){
+        const keys=await frame.locator('#builderKeypadPanel button:visible').evaluateAll(buttons=>buttons.map(button=>{
+            const r=button.getBoundingClientRect();return {action:button.dataset.builderAction,value:button.dataset.value,left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
+        }));
+        assert.equal(keys.filter(key=>key.action==='digit').length,10,'Every digit remains available');
+        assert(!keys.some(key=>['submit','next'].includes(key.action)),'The on-screen Enter key is removed');
+        for(const key of keys){
+            assert(key.left>=g.toolbar.left-.1&&key.right<=g.toolbar.right+.1&&key.top>=g.toolbar.top-.1&&key.bottom<=g.toolbar.bottom+.1,`Builder key stays within three rows: ${JSON.stringify(key)}`);
+            if(key.action==='enterInverse')close(key.height,key.width*2,'Inverse spans two rows');
+            else if(key.action==='pendingOperation')close(key.width,key.height*2,'Times and Plus span two columns');
+            else close(key.width,key.height,'Other builder keys occupy square cells');
+        }
+        for(let a=0;a<keys.length;a++)for(let b=a+1;b<keys.length;b++)assert(
+            Math.min(keys[a].right,keys[b].right)-Math.max(keys[a].left,keys[b].left)<1||
+            Math.min(keys[a].bottom,keys[b].bottom)-Math.max(keys[a].top,keys[b].top)<1,'Builder keys never overlap');
+    }
+}
+(async()=>{
+    const server=http.createServer((req,res)=>{
+        const url=new URL(req.url,'http://localhost');
+        const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+        if(!file.startsWith(root+path.sep))return res.writeHead(404).end();
+        try{res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json'})[path.extname(file)]||'application/octet-stream');
+            res.end(file.endsWith('/exploded-algebra-tool.js')?instrumented:fs.readFileSync(file));}catch{res.writeHead(404).end();}
+    });
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     let browser;
-    try {
-        browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
-            args: ['--no-sandbox','--no-zygote','--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
-        const page = await browser.newPage({ viewport:{width:1100,height:850} });
-        await page.context().route('https://**', route => route.abort());
-        const errors = [];
-        page.on('pageerror', error => errors.push(error.message));
-        const state = () => page.evaluate(() => layoutTest.state());
-        const layout = () => page.evaluate(() => layoutTest.layout());
-        const referenceTransforms = () => page.locator('[data-workspace-exploded]').evaluateAll(elements => elements.map(element => element.getAttribute('transform')));
-        const currentBox = () => page.evaluate(() => {
-            const bounds=layoutTest.layout().bounds, svg=document.getElementById('expressionWorkspaceSvg');
-            const point=svg.createSVGPoint();point.x=bounds.left;point.y=bounds.top;
-            const screen=point.matrixTransform(svg.getScreenCTM());return {x:screen.x,y:screen.y};
-        });
-        const close = (a,b,message) => assert(Math.abs(a-b)<1, `${message}: ${a} vs ${b}`);
-        const assertReferenceVisible = async (name, inset = 0) => {
-            const box=await page.locator(`[data-workspace-exploded="${name}"]`).boundingBox();
-            close(box.x,inset,'The reference card aligns with the left edge');
-            close(box.y,inset,'The reference card aligns with the top edge');
-            assert(box.x+box.width<=page.viewportSize().width+1 && box.y+box.height<=page.viewportSize().height+1,'The reference fits the view');
-        };
-        const assertStack = (snapshot, height) => {
-            close(snapshot.bounds.left,snapshot.endpoints.origin.x,'Origin aligns with current');
-            close(snapshot.bounds.left,snapshot.endpoints.destination.x,'Destination aligns with current');
-            close(snapshot.endpoints.destination.y-snapshot.endpoints.origin.y,height,'Origin is one screen above destination');
-            close(snapshot.bounds.top-snapshot.endpoints.destination.y,height,'Destination is one screen above current');
-        };
-        const assertNext = async snapshot => {
-            const step=snapshot.cards[(snapshot.index ?? 0)];
-            close(snapshot.endpoints.origin.x,snapshot.bounds.left,'Origin and current cards share their left edge');
-            assert.equal(await page.locator('.workspace-rewrite-card').count(),step ? 1 : 0,'Only the next replacement is displayed');
-            assert.equal(await page.locator('[data-rewrite-group="used"]').count(),0,'Completed replacements are not displayed');
-            if(step) {
-                assert.equal(await page.locator('.workspace-rewrite-card > [data-rewrite-side="before"]').count(),1,'Only the pre card is displayed by default');
-                assert.equal(await page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]').count(),0,'The post card is hidden');
-                const card=await page.locator('.workspace-rewrite-card-hit-area').boundingBox();
-                const pencil=await page.locator('[data-contextual-manual-rewrite]').boundingBox();
-                close(card.x+card.width/2,pencil.x+pencil.width/2,'The next replacement is centered over the pencil');
-                close(card.y,pencil.y+pencil.height+20,'The next replacement stays directly below the pencil');
-            }
-            if(step) {
-                close(step.width,step.before.width,'The card uses the pre width');
-                close(step.height,step.before.height,'The card uses the pre height');
-            }
-        };
-
-        const started=Date.now();
-        await page.goto(`${base}/exploded-algebra.html?file=exercises/story-quiet-numbers.json`);
-        await page.waitForFunction(() => window.layoutTest?.state().introduction === 'origin');
-        await page.evaluate(()=>{
-            const capture=()=>{
-                const phase=layoutTest.state().introduction, name=phase==='origin'?'original':phase==='destination'?'goal':null;
-                const box=name&&document.querySelector(`[data-workspace-exploded="${name}"]`).getBoundingClientRect();
-                return {phase,time:performance.now(),box:box&&{x:box.x,y:box.y,right:box.right,bottom:box.bottom},width:innerWidth,height:innerHeight};
-            };
-            window.openingPhases=[capture()];
-            new MutationObserver(()=>openingPhases.push(capture()))
-                .observe(document.getElementById('expressionWorkspaceSvg'),{attributes:true,attributeFilter:['data-introduction-phase']});
-        });
-        await assertReferenceVisible('original');
-        assert.equal(await page.locator('#workspaceIntroductionCountdown').count(),0,'The countdown is removed');
-        const fixed=await referenceTransforms(), initial=await layout();
-        assertStack(initial,850);
-        close((await currentBox()).y,1700,'Current begins two full screens below origin at 100% zoom');
-        assert.equal(await page.locator('#bottomControlsPanel').isVisible(),false);
-        assert.equal(await page.locator('.workspace-rewrite-card').isVisible(),false,'Tools and rewrite cards wait until the opening sequence finishes');
-        assert.equal(await page.locator('#svgContainer').evaluate(element=>getComputedStyle(element).backgroundColor),'rgba(0, 0, 0, 0)');
-        await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(850,600,{steps:5});await page.mouse.up();
-        await page.mouse.wheel(0,-200);
-        assert.equal((await state()).manuallyPanned,false,'Gestures cannot fight the opening sequence');
-        await page.setViewportSize({width:390,height:844});
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        assert.deepEqual(await referenceTransforms(),fixed,'Resizing reframes the view without moving reference cards');
-        assertStack(await layout(),850);
-        await page.setViewportSize({width:844,height:390});
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        assert.deepEqual(await referenceTransforms(),fixed,'Landscape rotation preserves the captured reference distance');
-        await page.setViewportSize({width:390,height:844});
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        await page.waitForFunction(() => !layoutTest.state().introduction);
-        const phases=await page.evaluate(()=>window.openingPhases);
-        assert.deepEqual(phases.map(state=>state.phase),['origin','pan-to-destination','destination','pan-to-current',null]);
-        assert(phases[1].time-phases[0].time>=800,'Origin remains visible for one second');
-        assert(phases[3].time-phases[2].time>=950,'Destination remains visible for one second');
-        assert(phases[2].time-phases[1].time>=850 && phases[4].time-phases[3].time>=850,'Both pans are smooth transitions');
-        for(const visit of [phases[0],phases[2]]) {
-            close(visit.box.x,0,'Each reference visit starts at the left edge');
-            close(visit.box.y,0,'Each reference visit starts at the top edge');
-            assert(visit.box.right<=visit.width+1 && visit.box.bottom<=visit.height+1,'Each visited reference fits the viewport');
+    try{
+        browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,
+            args:['--no-sandbox','--no-zygote','--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+        const page=await browser.newPage({viewport:{width:1100,height:850},reducedMotion:'reduce'}),errors=[];
+        page.on('pageerror',error=>errors.push(error.message));await page.route('https://**',route=>route.abort());
+        const base=`http://127.0.0.1:${server.address().port}`;
+        await page.goto(base+'/exploded-algebra.html');
+        await page.waitForFunction(()=>window.integratedCheck?.state().building);
+        assert(await page.locator('body').evaluate(body=>body.classList.contains('compact-workspace')),'A direct Free Play link uses the integrated workspace');
+        for(const size of [{width:1100,height:850},{width:390,height:844},{width:844,height:390}]){
+            await page.setViewportSize(size);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            await checkLayout(page,true);
         }
-        assert(Date.now()-started>=3600,'Both one-second holds and both pans complete');
-        const home=await currentBox();close(home.x,0,'The current expression starts at the left');close(home.y,0,'The current expression starts at the top');
-        assert.equal(await page.locator('#bottomControlsPanel').isVisible(),true);
-        assert.deepEqual(await referenceTransforms(),fixed,'Panning leaves reference coordinates fixed');
-        console.log('Origin/destination/current sequence, one-second holds, both pans, rotation and fixed screen-height spacing passed.');
-
-        await page.setViewportSize({width:1100,height:850});
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        await page.screenshot({path:process.env.LAYOUT_SCREENSHOT || '/tmp/exploded-algebra-layout.png'});
-        while((await state()).next) {
-            const before=await state();
-            if(before.next.type==='select') {
-                assert.notEqual(await page.evaluate(()=>layoutTest.replay()),false);
-                continue;
-            }
-            assert(before.next.rewrite,'This fixture supplies arithmetic shortcuts');
-            const positions=await layout();positions.index=before.index;await assertNext(positions);
-            await page.locator('.workspace-rewrite-card.demo-target-button .workspace-rewrite-card-hit-area').click();
-            await page.waitForFunction(()=>layoutTest.state().phase==='resize-blank');
-            assert.deepEqual(await referenceTransforms(),fixed,'References do not move during the rewrite flight');
-            await page.waitForFunction(()=>!layoutTest.state().busy);
-            const after=await state(), shifted=await layout();shifted.index=after.index;await assertNext(shifted);
-            assertStack(shifted,850);
-            assert.deepEqual(await referenceTransforms(),fixed,'Arithmetic and resizing preserve reference positions');
-        }
-        assert.notEqual((await layout()).bounds.bottom,initial.bounds.bottom,'The fixture exercises a change in expression height');
-        await page.evaluate(()=>layoutTest.undo());
-        const undone=await layout();undone.index=(await state()).index;await assertNext(undone);
-        assertStack(undone,850);
-        assert.deepEqual(await referenceTransforms(),fixed,'Undo preserves the reference area');
-        const refs=(await layout()).endpoints;
-        await page.evaluate(ref=>layoutTest.pan(24-ref.origin.x,24-ref.origin.y),refs);
-        await assertReferenceVisible('original',24);
-        await page.evaluate(ref=>layoutTest.pan(24-ref.destination.x,24-ref.destination.y),refs);
-        await assertReferenceVisible('goal',24);
-        assert.deepEqual(await referenceTransforms(),fixed,'Panning back up reaches the same reference cards');
-        await page.evaluate(()=>layoutTest.home());
-        console.log('One pre card over the pencil, animated rewrites, Undo and aligned reference cards passed.');
-
-        const endpointOnly={format:'exploded-algebra-recording',formatVersion:1,origin:'((2)+(3))',destination:'(5)',solution:[],rewrites:[]};
-        await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
-        const reloaded=await layout();
-        assertStack(reloaded,page.viewportSize().height);
-        assert.equal((await state()).introduction,'origin');
-        assert.equal((await layout()).cards.length,0,'Endpoint-only JSON still has an overview');
-        await page.evaluate(()=>layoutTest.skipIntroduction());
-        assert.equal((await state()).introduction,null);
-        assert.equal(await page.locator('#workspaceIntroductionCountdown').count(),0);
-        assert.equal(await page.locator('#workspaceReferenceArrows').count(),0,'The reference cards have no connecting arrows');
-        const matchFixture=JSON.parse(fs.readFileSync(path.join(root,'exercises/story-quiet-numbers.json'),'utf8'));
-        await page.evaluate(data=>layoutTest.launch(data,'have-some-rewrites-mode'),matchFixture);
-        assert.equal((await state()).matching,false,'JSON exercises do not start matching');
-        await page.evaluate(()=>layoutTest.skipIntroduction());
-        assert.equal((await state()).matching,false,'Given rewrites are ready immediately after the overview');
-        const snapshot=await layout();snapshot.index=(await state()).index;await assertNext(snapshot);
-        const nextBox=()=>page.locator('.workspace-rewrite-card-hit-area').boundingBox();
-        const anchored=await nextBox(), oldView=await state();
-        await page.evaluate(view=>layoutTest.pan(view.pan.x-120,view.pan.y-90),oldView);
-        assert.notDeepEqual((await state()).pan,oldView.pan,'The workspace actually pans');
-        assert.deepEqual(await nextBox(),anchored,'The replacement does not pan with the workspace');
-        await page.evaluate(()=>layoutTest.zoom(1.5));
-        const enlarged=await nextBox();
-        close(enlarged.width,anchored.width*1.5,'Replacement width follows workspace zoom');
-        close(enlarged.height,anchored.height*1.5,'Replacement height follows workspace zoom');
-        await assertNext(await layout());
-        assert.equal(await page.locator('[data-palette-handle="move"]').count(),0,'The top handle is removed');
-        const toolbar=()=>page.locator('#bottomControlsPanel').boundingBox();
-        let bar;
+        await page.locator('[data-builder-action="digit"][data-value="9"]').click();
+        await page.locator('#workspaceToolbar [data-workspace-action="undoExpression"]').click();
+        assert((await state(page)).building,'Top Undo remains usable during expression entry');
+        await tapEntry(page);
+        assert((await state(page)).building,'Tapping an empty entry does not finish');
+        for(const [action,value]of [['digit','2'],['pendingOperation','sum']])await page.locator(`[data-builder-action="${action}"][data-value="${value}"]`).click();
+        await tapEntry(page);
+        assert((await state(page)).building,'An unfinished operation stays in entry mode');
+        await page.locator('[data-builder-action="digit"][data-value="3"]').click();
+        await page.locator('#svgContainer').click({position:{x:8,y:70}});
+        assert((await state(page)).building,'A tap outside the entered expression does not finish');
+        const draft=await geometry(page),middle=(draft.first.x+draft.last.x)/2;
+        await page.mouse.move(middle,draft.first.y+4);await page.mouse.down();
+        await page.mouse.move(middle,draft.last.y-4,{steps:5});await page.mouse.up();
+        assert((await state(page)).building,'A drag across the entry does not finish');
+        await tapEntry(page);
+        assert.equal((await state(page)).text,'((2)+(3))');await checkLayout(page);
         await page.locator('#workspaceUtilityMenuToggle').click();
-        await page.locator('#workspaceToolbarSizeMenuToggle').click();
-        await page.locator('[data-workspace-action="toolbarSizePreset"][data-zoom="1.5"]').click();
-        bar=await toolbar();close(bar.y+bar.height+(await nextBox()).height+28,850,'Resizing reserves space below the toolbar for the card');
-        await assertNext(await layout());
-        for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1024,height:768}]) {
-            await page.setViewportSize(viewport);
-            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-            bar=await toolbar();close(bar.y+bar.height+(await nextBox()).height+28,viewport.height,'Rotation preserves the toolbar and card stack');
-            await assertNext(await layout());
+        const downloadPromise=page.waitForEvent('download');
+        await page.locator('[data-workspace-action="downloadJson"]').click();
+        const download=await downloadPromise;
+        assert(download.suggestedFilename().endsWith('.json'));
+        assert.equal(page.context().pages().length,1,'Download JSON never opens another tab');
+        await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b');
+        await page.waitForFunction(()=>window.integratedCheck?.state().next);
+        assert.equal((await state(page)).introduction,null,'Direct exercises have no separate panning introduction');
+        assert.equal(await page.locator('[data-workspace-exploded]').count(),0);
+        await checkLayout(page);
+        await page.locator('[data-contextual-manual-rewrite]').scrollIntoViewIfNeeded();
+        const pencil=await page.locator('[data-contextual-manual-rewrite]').boundingBox();
+        const beforeScroll=await page.evaluate(()=>scrollY);
+        await page.mouse.move(pencil.x+pencil.width/2,pencil.y+pencil.height/2);await page.mouse.down();
+        await page.mouse.move(pencil.x+pencil.width/2,pencil.y+pencil.height/2-20,{steps:4});await page.mouse.up();
+        assert(Math.abs((await page.evaluate(()=>scrollY))-beforeScroll-20)<=2,'Dragging a direct-link tool scrolls the webpage');
+        for(let move=0;move<100&&!(await state(page)).complete;move++){
+            assert.notEqual(await page.evaluate(()=>integratedCheck.replay()),false);
+            await page.waitForFunction(()=>!integratedCheck.state().busy);
+            await checkLayout(page);
         }
-        console.log('Pre-card anchoring through pan, zoom, toolbar resizing and phone/tablet rotation passed.');
-        await page.evaluate(()=>layoutTest.creative());
-        assert.equal((await state()).introduction,null);
-        assert.equal(await page.locator('#workspaceIntroductionCountdown').count(),0);
-        assert.equal((await state()).building,true,'Free Play goes directly to its builder');
-        await page.emulateMedia({reducedMotion:'reduce'});
-        await page.evaluate(data=>layoutTest.launch(data,'figure-it-out-yourself-mode'),endpointOnly);
-        const reducedLoad=await layout();
-        assertStack(reducedLoad,page.viewportSize().height);
-        await page.evaluate(()=>{
-            window.introductionPhases=[];
-            new MutationObserver(()=>introductionPhases.push(document.getElementById('expressionWorkspaceSvg').dataset.introductionPhase))
-                .observe(document.getElementById('expressionWorkspaceSvg'),{attributes:true,attributeFilter:['data-introduction-phase']});
-        });
-        await page.waitForFunction(()=>!layoutTest.state().introduction);
-        assert.equal(await page.evaluate(()=>introductionPhases.some(phase=>phase?.startsWith('pan-to-'))),false,'Reduced motion changes views without an animated pan');
-        assert(await page.evaluate(()=>introductionPhases.includes('destination')),'Reduced motion still visits destination');
+        assert((await state(page)).complete,'The complete direct-link tour still works');
+        await page.setViewportSize({width:900,height:850});
+        await page.goto(base+'/index.html');
+        await page.locator('#openFreePlayButton').click();
+        const player=page.locator('#homeWorkspaceMount iframe');
+        let frame=await frameFor(player);
+        await frame.waitForFunction(()=>window.integratedCheck?.state().building);
+        await checkLayout(frame,true);
+        for(const [action,value]of [['digit','7'],['pendingOperation','prod'],['digit','8']])await frame.locator(`[data-builder-action="${action}"][data-value="${value}"]`).click();
+        await tapEntry(frame);
+        assert.equal((await state(frame)).text,'((7)*(8))','Tapping also finishes an inline entry');
+        assert.equal(page.url(),base+'/index.html','Home-page Free Play opens in place');
+        await page.locator('#customLevelFileInput').setInputFiles(path.join(root,'exercises/intro-expand-and-combine.json'));
+        await page.waitForFunction(()=>document.querySelector('#homeWorkspaceMount iframe')?.getAttribute('src')?.includes('source=custom'));
+        frame=await frameFor(player);
+        await frame.locator('#exerciseModeDialog[open]').waitFor();
+        assert((await player.boundingBox()).height>=420,'The inline mode chooser has enough room');
+        await frame.locator('#exerciseModeSelect').selectOption('tour-mode-b');
+        await frame.locator('#exerciseModeForm [type="submit"]').click();
+        await frame.waitForFunction(()=>window.integratedCheck?.state().next);
+        await checkLayout(frame);
+        assert.equal((await state(frame)).text,'(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))');
+        assert.equal(page.url(),base+'/index.html');assert.equal(page.context().pages().length,1);
+        const existing=await player.getAttribute('src');
+        await page.locator('#customLevelFileInput').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
+        await page.locator('#customLevelFileStatus:not([hidden])').waitFor();
+        assert.equal(await player.getAttribute('src'),existing,'Invalid imports preserve the current workspace');
+        await page.locator('#openMatchingPracticeButton').click();
+        await page.waitForFunction(()=>document.querySelector('#homeWorkspaceMount iframe')?.getAttribute('src')?.includes('Matching.html'));
+        frame=await frameFor(player);
+        await frame.frameLocator('iframe').locator('.rewrite-matching-card').first().waitFor();
+        assert.equal(page.url(),base+'/index.html');assert.equal(page.context().pages().length,1);
         assert.deepEqual(errors,[]);
-        console.log('Skip, endpoint-only JSON, given rewrites, canceled introductions, Free Play and reduced motion passed.');
-    } finally { await browser?.close(); await new Promise(resolve=>server.close(resolve)); }
+        console.log('Default integrated links, top Menu/Undo, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
+    }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -30,39 +30,41 @@ class Element {
     setPointerCapture() {}
     querySelector() { return null; }
 }
-const viewport=new Element(), toolbar=new Element(), svg=new Element();
+const viewport=new Element(), toolbar=new Element(), svg=new Element(), header=new Element();
 viewport.clientWidth=600;
 let rows=3, changes=0;
 const messages=[];
 const dom=vm.createContext({
     document:{body:{classList:{add(){}},style:{setProperty(){}}},documentElement:{style:{}},createElement:()=>new Element(),addEventListener(){}},
     window:{parent:{postMessage:(message,origin)=>messages.push([message,origin]),addEventListener(){}},addEventListener(){}},location:{origin:'https://example.test'},
-    getComputedStyle:()=>({getPropertyValue:name=>name==='--palette-rows'?rows:7})
+    getComputedStyle:()=>({getPropertyValue:name=>name==='--palette-rows'?rows:6})
 });
 vm.runInContext(fs.readFileSync(path.join(root,'compact-workspace.js'),'utf8'),dom);
-const layout=dom.window.ExplodedAlgebraCompact.create({svg,viewport,toolbar,change:()=>changes++});
+const layout=dom.window.ExplodedAlgebraCompact.create({svg,viewport,toolbar,header,change:()=>changes++});
 layout.prepare({width:300,height:160});
 const box={left:20,top:20,right:180,bottom:140};
 layout.position(box);
 const top=toolbar.style.top, originalHeight=layout.height;
 layout.setToolbarScale(1.5);
-assert.equal(toolbar.style.width,'420px');
-assert.equal(toolbar.style.left,'90px');
+assert.equal(toolbar.style.width,'360px');
+assert.equal(toolbar.style.left,'120px');
 let view=layout.position(box);
 close(view.left+view.width/2,300);
 assert.equal(view.scale,1,'Resizing the toolbar preserves expression size');
 assert.equal(toolbar.style.top,top,'Toolbar resizing keeps its upper edge fixed');
-rows=4;
+rows=3;
 layout.layoutToolbar();
 assert.equal(toolbar.style.top,top,'Entering the builder expands the toolbar below the expression');
 assert(layout.height>originalHeight);
+assert.equal(header.style.top,'0px');
+assert.equal(header.style.width,toolbar.style.width);
 assert.equal(viewport.children.length,0,'The expression has no move or resize handles');
 assert.equal(toolbar.children.length,0,'The toolbar has no move or resize handles');
 layout.setScale(.75);
 view=layout.position(box);
 assert.equal(view.scale,.75,'The expression size menu determines its scale');
 close(view.left+view.width/2,300);
-assert.equal(toolbar.style.width,'420px','Expression resizing preserves toolbar size');
+assert.equal(toolbar.style.width,'360px','Expression resizing preserves toolbar size');
 assert(changes>=2 && messages.every(([,origin])=>origin==='https://example.test'));
 const heightWithoutCard=layout.height, seamWithCard=layout.seam;
 layout.setRewriteHeight(95);
@@ -77,11 +79,11 @@ for(const zoom of [.5,.75,1,2]){
     for(const height of [20,300,80,10]){
         const current={left:20,top:20,right:180,bottom:20+height};
         view=layout.position(current);
-        close(view.top,12);
+        close(view.top,56);
         close(view.scale,zoom);
-        close(parseFloat(toolbar.style.top),height*zoom+12+16);
+        close(parseFloat(toolbar.style.top),height*zoom+56+16);
         close(view.left+view.width/2,300);
-        assert.equal(layout.height,Math.ceil(height*zoom+12+16+420*4/7+8),
+        assert.equal(layout.height,Math.ceil(height*zoom+56+16+360*3/6+8),
             'The embed tracks the displayed expression without reserving headroom for other steps');
     }
 }
@@ -98,11 +100,11 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
             const current={left:20,top:20,right:20+expressionWidth,bottom:20+expressionHeight};
             view=layout.position(current);
             assert(view.width<=width+1e-8);
-            assert(expressionHeight*view.scale<=height-24+1e-8);
+            assert(expressionHeight*view.scale<=height-24-layout.headerHeight+1e-8);
             close(view.left+view.width/2,width/2);
             close(layout.toolbarLeft+layout.toolbarWidth/2,width/2);
             assert(layout.toolbarWidth<=width+1e-8);
-            assert(layout.toolbarWidth*rows/7<=height-24+1e-8);
+            assert(layout.toolbarWidth*rows/6<=height-24+1e-8);
         }
     }
 }
@@ -169,7 +171,7 @@ const noop=()=>{};
 Object.assign(scope,{
     compilingMoves:false,initialWorkspaceBoxWidth:1,workspaceViewManuallyPanned:false,workspaceRewriteFlight:null,
     workspacePanX:0,workspacePanY:0,selection:{node:null},uiState:{stage:'idle'},
-    workspaceSvg:{setAttribute:(name,value)=>{attributes[name]=value;}},
+    workspaceSvg:{setAttribute:(name,value)=>{attributes[name]=value;},removeAttribute(name){delete attributes[name];}},
     svgContainer:{clientWidth:300,clientHeight:200},
     ctx:{clearRect:noop,fillRect(){assert.fail('Current expressions must not paint a background');},
         strokeRect(){assert.fail('Current expressions must not paint a box');}},

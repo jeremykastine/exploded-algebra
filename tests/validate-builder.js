@@ -31,19 +31,19 @@ assert(/function undoExpressionBuilderStep[\s\S]*?expressionBuilderIsEmpty\(buil
 assert(!playerJs.includes('data-builder-review') && !playerHtml.includes('builderPeekDismissLayer'), "The Builder keypad must omit Peek");
 assert(!/exercise[ -]guidance|showExerciseGuidance/i.test([builderHtml, playerHtml, playerJs].join("\n")),
   "The player and editor must omit the retired help interface");
-assert(/\.builder-keypad-panel \.builder-variable-rail \{[^}]*grid-column: 5;\s*grid-row: 4;/.test(playerHtml), "XYZ must occupy the cell below 3");
-assert(playerHtml.includes('.builder-keypad-panel .builder-prod-button { grid-column: 6; grid-row: 1 / span 2; }') && playerHtml.includes('.builder-keypad-panel .builder-sum-button { grid-column: 6; grid-row: 3 / span 2; }'), "Times and Plus must each occupy two rows in column six");
-assert(playerHtml.includes('.builder-keypad-panel .builder-inv-button { grid-column: 2; grid-row: 1 / span 2; }') && playerHtml.includes('.builder-keypad-panel .builder-negative-one-button { grid-column: 2; grid-row: 3 / span 2; }'), "Inverse and negative one must each occupy two rows in column two");
-assert(playerHtml.includes('[data-builder-action="digit"][data-value="0"] { grid-column: 3 / span 2; grid-row: 4; }'), "Zero must span the cells below 1 and 2");
-assert(playerHtml.includes('[data-builder-action="digit"][data-value="7"] { grid-column: 3; grid-row: 1; }') && playerHtml.includes('[data-builder-action="digit"][data-value="9"] { grid-column: 5; grid-row: 1; }'), "The number pad must occupy columns three through five");
-assert(playerHtml.includes('M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500'), "The Builder grid overlay must leave the tall controls and the wide zero key undivided");
-assert(/button\.builder-submit-button,\s*\.builder-keypad-panel \.builder-action-row button\.builder-next-submit-button \{\s*grid-column: 1;\s*grid-row: 1 \/ span 4;/.test(playerHtml), "Enter must occupy all four Builder rows on the left");
+const workspaceCss = fs.readFileSync(path.join(__dirname, '../compact-workspace.css'), 'utf8');
+assert(!playerJs.includes('class="builder-submit-button"') && !playerJs.includes('class="builder-next-submit-button"'), "Expression entry has no on-screen Enter key");
+assert(workspaceCss.includes('.builder-variable-rail { grid-column: 5; grid-row: 3; }'), "XYZ remains reachable in the third row");
+assert(workspaceCss.includes('.builder-prod-button { grid-column: 5 / span 2; grid-row: 1; }') && workspaceCss.includes('.builder-sum-button { grid-column: 5 / span 2; grid-row: 2; }'), "Times and Plus fill the two right columns");
+assert(workspaceCss.includes('[data-builder-action="digit"][data-value="0"] { grid-column: 6; grid-row: 3; }'), "Zero remains reachable in the third row");
+assert(workspaceCss.includes('.builder-inv-button { grid-column: 1; grid-row: 1 / span 2; }') && workspaceCss.includes('.builder-negative-one-button { grid-column: 1; grid-row: 3; }'), "Inverse and negative one remain available");
+assert(playerHtml.includes('M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 200 V300 M100 100 H600 M0 200 H600'), "Grid lines respect the merged inverse and operation keys");
 assert(!playerJs.includes('data-builder-view-action') && playerHtml.includes('id="workspaceZoomMenuToggle"'), "The Builder must use the permanent workspace Zoom menu");
-assert(playerHtml.includes('grid-template-rows: repeat(4, var(--main-key-size));'), "The Builder keypad must contain exactly four button rows without empty rows above");
+assert(workspaceCss.includes('--palette-rows: 3;'), "The Builder keypad has exactly three rows");
 assert(/\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml), "The Builder keypad must inherit the floating palette's entire six-by-four grid");
 assert(!playerHtml.includes('left-handed') && !playerHtml.includes('handedness'), "Expression Builder must not retain an obsolete left-handed variant");
-assert(/function handleWorkspaceTap[\s\S]*?if \(builder\) \{[\s\S]*?isIntegratedExpressionBuilder\(builder\)[\s\S]*?return;/.test(playerJs),
-  "An integrated Expression Builder tap must leave the current entry in place");
+assert(/function handleWorkspaceTap[\s\S]*?if \(builder\) \{[\s\S]*?performBuilderAction\(action\)/.test(playerJs),
+  "Tapping the entered expression finishes the builder through its normal validation path");
 assert(/\.builder-keypad-panel\s*\{[\s\S]*?pointer-events:\s*none;[\s\S]*?\}/.test(playerHtml), "The transparent Expression Builder keypad grid must not block workspace whitespace");
 assert(/\.builder-keypad-panel button,[\s\S]*?\.builder-keypad-panel \.builder-action-row button\s*\{[\s\S]*?pointer-events:\s*auto;[\s\S]*?\}/.test(playerHtml), "Expression Builder buttons must remain interactive inside the click-through keypad grid");
 assert(playerJs.includes('builder ? "Backspace Delete" : "Control+Z Meta+Z"'), "Undo must support the Backspace and Delete shortcuts during Builder entry");

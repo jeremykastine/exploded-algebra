@@ -21,7 +21,7 @@ const lastUpdatedValues = htmlFileNames.map(fileName => {
 });
 assert(new Set(lastUpdatedValues).size === 1, "Every HTML page must carry the same current Last updated timestamp");
 assert(/\.page-last-updated \{[\s\S]*?position: fixed;[\s\S]*?top: max\(3px,[\s\S]*?right: max\(5px,[\s\S]*?font-size: 9px;[\s\S]*?pointer-events: none;/.test(lastUpdatedCss), "The shared Last updated marker must remain tiny, fixed in the top-right, and noninteractive");
-const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice" href="([^"]+)">([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
+const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
 assert.deepEqual(indexChoices, [
     { href: "What-is-exploded-algebra.html", label: "What Is Exploded Algebra?" },
     { href: "exploded-algebra.html", label: "Use Exploded Algebra" },
@@ -43,7 +43,7 @@ assert(!playerJs.includes("ASSISTANCE_MODES.unguided"), "The player must offer o
 assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MODES.low"), "The removed low/final-only behavior must not remain");
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
-const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<svg class="controls-grid-overlay workspace-toolbar-grid-overlay"/)[1];
+const workspaceMenu = playerHtml.match(/id="workspaceUtilityMenuItems"[^>]*>([\s\S]*?)<div id="leftPanel"/)[1];
 for (const label of ["Resize expression", "Resize toolbar", "Reset", "Download JSON"]) {
     assert(workspaceMenu.includes(">" + label + "</button>"), "Workspace menu must provide " + label);
 }
@@ -75,14 +75,6 @@ assert(
     "All control modes must fill the floating palette's shared footprint"
 );
 assert(
-    playerHtml.indexOf('id="bottomControlsPanel"') < playerHtml.indexOf('id="mainActionPanel"') &&
-        playerHtml.indexOf('id="mainActionPanel"') < playerHtml.indexOf('id="builderKeypadPanel"') &&
-        playerHtml.indexOf('id="builderKeypadPanel"') < playerHtml.indexOf('class="quadrant-tools"') &&
-        playerHtml.indexOf('class="quadrant-tools"') < playerHtml.indexOf('id="workspaceToolbar"') &&
-        playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('id="mainArea"'),
-    "The permanent workspace row and action modes must be inside the integrated palette"
-);
-assert(
     /\.palette-content \{[^}]*aspect-ratio: var\(--palette-columns\) \/ var\(--palette-rows\);[^}]*grid-template-columns: repeat\(var\(--palette-columns\), minmax\(0, 1fr\)\);[^}]*grid-template-rows: repeat\(var\(--palette-rows\), minmax\(0, 1fr\)\);/.test(playerHtml) &&
         /\.palette-content > \.quadrant-tools,[\s\S]*?\.palette-content > \.main-action-panel,[\s\S]*?\.palette-content > \.builder-keypad-panel \{[\s\S]*?grid-template-columns: subgrid;[\s\S]*?grid-template-rows: subgrid;/.test(playerHtml),
     "The action and Builder grids must inherit square cells from the palette"
@@ -110,9 +102,6 @@ assert(!playerJs.includes('CHILD_ALIGNMENT_STORAGE_KEY'));
 assert(!/data-workspace-setting="bar-(shape|shading)"/.test(playerHtml), "Bar appearance must use the renderer defaults");
 assert(!/left-handed|handedness-toggle|handedness-choice/i.test(playerHtml) && !playerJs.includes("setLeftHandedLayout"), "The obsolete left-handed layout must be fully removed");
 assert(!playerJs.includes("function openSettingsPanel()"), "The removed Settings screen must not have an opener");
-assert(playerHtml.includes('.bottom-controls-panel .workspace-toolbar [data-workspace-action="undoExpression"] { grid-column: 1; grid-row: 1 / 3 !important; }'));
-assert(/\.palette-content > \.quadrant-tools \{\s*grid-column: 7 \/ -1 !important;/.test(playerHtml), "The menu and Undo occupy the right column");
-assert(/\.workspace-utility-menu \{[^}]*grid-row: 3;/.test(playerHtml));
 assert(
     /if \(builderActive\) \{\s*renderLevelInfo\(currentLevelIndex\);/.test(playerJs),
     "Every Expression Builder refresh must update the live conventional workspace line"
@@ -133,9 +122,6 @@ for (const [pair, column, row] of expectedContextualButtonPositions) {
     assert(playerHtml.includes(`.main-action-panel [data-contextual-rule-pair="${pair}"] { grid-column: ${column}; grid-row: ${row}; }`),
         `Contextual control ${pair} must occupy column ${column}, row ${row}`);
 }
-assert(/\.quadrant-tools \.workspace-toolbar,[\s\S]*?grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);[\s\S]*?grid-template-rows: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*?width: 100%;[\s\S]*?height: 100%;/.test(playerHtml));
-assert(/\.bottom-controls-panel \{\s*--palette-columns: 7;\s*--palette-rows: 3;/.test(playerHtml));
-assert(/body\.expression-builder-active \.bottom-controls-panel \{\s*--palette-rows: 4;/.test(playerHtml));
 
 assert(playerJs.includes("function isPointInsideCurrentSelection(x, y)"), "Selection presses must use the highlighted selection bounds");
 assert(playerJs.includes("function isPointInsideExpression(x, y)"), "Selection presses must distinguish the expression from surrounding workspace");
@@ -218,10 +204,7 @@ assert(playerJs.includes('M200 0 V300') && playerJs.includes('M0 200 H600'));
 assert(/\.main-action-panel \.post-selection-grid-overlay \{[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 1 \/ -1;[\s\S]*?pointer-events: none;/.test(playerHtml));
 assert(/body\.selection-active:not\(\.expression-builder-active\) \.bottom-controls-panel,[\s\S]*?gap: 0;/.test(playerHtml));
 assert(!playerHtml.includes('button.intent-category-button::before'));
-assert(playerHtml.includes('class="controls-grid-overlay workspace-toolbar-grid-overlay"'), "The permanent workspace row must draw the same continuous grid treatment as the action rows");
 assert(playerHtml.includes('class="controls-grid-overlay builder-grid-overlay"'), "Expression Builder must draw the same continuous grid treatment as post-selection");
-assert(playerHtml.includes('class="controls-grid-lines action-toolbar-divider" d="M0 200 H100"'));
-assert(playerHtml.includes('class="controls-grid-lines builder-toolbar-divider" d="M0 150 H100"'));
 assert(!/body\.authoring-session\s+\.quadrant-tools\s*\{[^}]*margin/.test(playerHtml), "The workspace controls share the lower palette");
 assert(/\.bottom-controls-panel \.workspace-toolbar button,[\s\S]*?\.builder-keypad-panel button,[\s\S]*?\.main-action-panel button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml), "All bottom-panel buttons must share the post-selection square-cell appearance");
 assert(/button\.contextual-rule-button,[\s\S]*?button\.contextual-commute-button \{[\s\S]*?border: 0;[\s\S]*?border-radius: 0;[\s\S]*?background: transparent;/.test(playerHtml));
@@ -359,3 +342,8 @@ paletteContext.setFloatingPaletteRect({width:360},viewport,paletteContext.getFlo
 close(paletteRect().top+360*3/7+80,viewport.bottom);
 assertSquarePalette({...viewport,bottom:viewport.bottom-80});
 console.log("Centered toolbar layout, resize menus and viewport caps passed.");
+
+assert(playerHtml.indexOf('id="workspaceToolbar"') < playerHtml.indexOf('id="bottomControlsPanel"'), "Menu and Undo precede the expression tools");
+assert(playerJs.includes('if (!matchingPracticeRequested && window.ExplodedAlgebraCompact)'), "Every expression entry point uses the integrated workspace");
+assert(!playerJs.includes('window.open(') && !indexHtml.includes('window.open('), "Opening and downloading JSON never launches a tab");
+assert(indexHtml.includes('ExplodedAlgebraEmbeds.mount('), "The homepage hosts the same integrated player");

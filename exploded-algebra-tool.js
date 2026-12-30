@@ -2102,8 +2102,7 @@ Promise.resolve().then(() => {
             const rewriteFooter = Number(bottomControlsPanel?.dataset?.rewriteFooterHeight) || 0;
             const heightAvailable = Math.max(1, bounds.bottom - bounds.top - rewriteFooter - rootFontSize * 0.75);
             const maximumWidth = Math.max(1, Math.min(bounds.right - bounds.left, heightAvailable * gridRatio));
-            // Both control modes share the same default cell size, even in a
-            // short viewport where the four-row builder is the limiting case.
+            // Keep the default cell size comfortable within the available height.
             const maximumDefaultWidth = Math.max(1, Math.min(bounds.right - bounds.left,
                 heightAvailable * columns / Math.max(rows, 4)));
             const matchingWidth = parseFontSize(SETTINGS.textFont) / PALETTE_DIGIT_CELL_RATIO * columns;
@@ -3451,12 +3450,6 @@ Promise.resolve().then(() => {
             const blob = new Blob([text], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const fileName = "exploded-algebra-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-            // Open during the menu click, before triggering the download, to retain
-            // the browser's user activation. The recording stays out of the URL.
-            let player = null;
-            if (!window.ExplodedAlgebraCompact?.workspace) {
-                try { player = window.open("about:blank", "_blank"); } catch {} // The JSON can still download if tabs are blocked.
-            }
             const link = document.createElement("a");
             link.href = url;
             link.download = fileName;
@@ -3464,19 +3457,7 @@ Promise.resolve().then(() => {
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            if (window.ExplodedAlgebraCompact?.workspace) return;
-            if (!player) {
-                showWorkspaceError("JSON downloaded. Allow pop-ups to open its playback in a new tab.");
-                return;
-            }
-            try {
-                ExplodedAlgebraTransfer.open("exploded-algebra.html", {
-                    source: "custom", file: fileName, mode: "figure-it-out-yourself-mode"
-                }, { fileName, text }, player);
-            } catch (error) {
-                player.close();
-                showWorkspaceError("JSON downloaded, but its playback tab could not be opened: " + error.message);
-            }
+
         }
 
         function installRecordingText(text, sourceName) {
@@ -3521,6 +3502,7 @@ Promise.resolve().then(() => {
             exerciseModeSelect.value = switching ? exerciseMode : "figure-it-out-yourself-mode";
             document.getElementById("exerciseModeRestartNote").hidden = !switching;
             updateExerciseModeDescription();
+            window.ExplodedAlgebraCompact?.workspace?.setOverlayHeight(420);
             exerciseModeDialog.showModal();
         }
 
@@ -3676,7 +3658,7 @@ Promise.resolve().then(() => {
                         const payload = ExplodedAlgebraTransfer.read(transferKey);
                         if (payload.fileName && payload.fileName !== requestedLevelFile) {
                             if (navigationSource === "custom") {
-                                throw new Error("The saved custom level does not match the level named in this URL. Use Open Exercise in the workspace menu to choose the file again.");
+                                throw new Error("The saved custom level does not match the level named in this URL. Use Open JSON Exercise on the home page to choose the file again.");
                             }
                         } else {
                             return installRecordingText(payload.text, payload.fileName || requestedLevelFile);
@@ -3686,7 +3668,7 @@ Promise.resolve().then(() => {
                             console.error("The selected custom level could not be loaded.", error);
                             showNoLevelSelectedState(error && error.message
                                 ? error.message
-                                : "The selected custom level could not be loaded. Use Open Exercise in the workspace menu to choose it again.");
+                                : "The selected custom level could not be loaded. Use Open JSON Exercise on the home page to choose it again.");
                             return false;
                         }
                         // A direct hosted built-in link may have no transfer payload.
@@ -3711,7 +3693,7 @@ Promise.resolve().then(() => {
                     console.error("The selected level could not be loaded.", error);
                     showNoLevelSelectedState(error && error.message
                         ? error.message
-                        : "The selected level could not be loaded. Use Open Exercise in the workspace menu to choose it again.");
+                        : "The selected level could not be loaded. Use Open JSON Exercise on the home page to choose it again.");
                     return false;
                 }
             }
@@ -4211,6 +4193,11 @@ Promise.resolve().then(() => {
                 uiState.previewTimerId !== null || uiState.postviewTimerId !== null) return;
             const step = getCurrentDemoStep();
             if (!step) return;
+            if (step.type === "builder" && ["submit", "next"].includes(step.action) && uiState.expressionBuilder) {
+                const entry = uiState.expressionBuilder.root;
+                drawYellowDemoSelectionOutline({node: entry, firstPart: 0, lastPart: Math.max(0, entry.args.length - 1)});
+                return;
+            }
             if (step.type === "commuteChoice" && uiState.stage === "preview") {
                 const index = getDemoCommuteChoiceAbsoluteIndex(step);
                 const animation = uiState.commuteAnimation;
@@ -4847,9 +4834,9 @@ Promise.resolve().then(() => {
         }
 
         function initializeExplodedAlgebra() {
-            if (playerQuery.get("embed") === "1" && window.ExplodedAlgebraCompact) {
+            if (!matchingPracticeRequested && window.ExplodedAlgebraCompact) {
                 window.ExplodedAlgebraCompact.workspace = window.ExplodedAlgebraCompact.create({
-                    svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel,
+                    svg: workspaceSvg, viewport: svgContainer, toolbar: bottomControlsPanel, header: workspaceToolbar,
                     change: () => {
                         applyResponsiveMainButtonSize(); drawExpression();
                         if (workspaceUtilityMenuToggle.getAttribute("aria-expanded") === "true") positionWorkspaceUtilityMenu();
@@ -4887,6 +4874,7 @@ Promise.resolve().then(() => {
             document.getElementById("matchingResetRun").addEventListener("click", resetCurrentRun);
             document.getElementById("matchingPracticeNewSet").addEventListener("click", startMatchingPractice);
             exerciseModeDialog.addEventListener("close", () => {
+                window.ExplodedAlgebraCompact?.workspace?.setOverlayHeight(0);
                 if (pendingExercise) {
                     pendingExercise = null;
                     pendingModeSwitch = false;
@@ -7305,6 +7293,17 @@ ctx.font = SETTINGS.textFont;
                 right: explodedDisplayRoot.right() + outline, bottom: explodedDisplayRoot.bottom() + outline
             };
             const boxWidth = box.right - box.left;
+            if (builder && uiState.stage === "builder") {
+                const entry = builder.root;
+                workspaceSvg.setAttribute("data-builder-entry-bounds", [entry.left(), entry.top(), entry.right(), entry.bottom()].join(" "));
+                workspaceSvg.setAttribute("role", "button");
+                workspaceSvg.setAttribute("tabindex", "0");
+                workspaceSvg.setAttribute("aria-description", "Tap the entered expression to finish. Enter or Space also finishes when focused.");
+            } else {
+                workspaceSvg.removeAttribute("data-builder-entry-bounds");
+                workspaceSvg.removeAttribute("aria-description");
+                workspaceSvg.setAttribute("tabindex", "-1");
+            }
             workspaceSvg.setAttribute("data-current-expression-bounds", [box.left, box.top, box.right, box.bottom].join(" "));
             if (initialWorkspaceBoxWidth === null) {
                 initialWorkspaceBoxWidth = boxWidth;
@@ -11490,7 +11489,7 @@ ctx.font = SETTINGS.textFont;
                 else resetDemoStateForCurrentLevel();
                 finishOperation();
                 if (initialBuilderUndo) {
-                    // Enter is an undoable transition even when its value is 0.
+                    // Finishing entry is an undoable transition even when its value is 0.
                     // This is UI history only; no Undo action enters a recording.
                     expressionUndoHistory.push(initialBuilderUndo);
                     updateWorkspaceToolbar();
@@ -12334,7 +12333,6 @@ ctx.font = SETTINGS.textFont;
                         ${buildOperationButton("prod")}
                         ${buildOperationButton("sum")}
                         ${hidesNegativeOneAndInverses() ? "" : `<button class="builder-operator-button builder-inv-button" data-builder-action="enterInverse" aria-label="Insert inverse" title="Keyboard shortcut: /">${getBuilderSymbolIcon("inv")}</button>`}
-                        <button class="builder-submit-button" data-builder-action="submit" title="Keyboard shortcut: Enter">Enter</button>
                         ${negativeOneButton}
                     </div></div>
                 </div>`;
@@ -12353,16 +12351,9 @@ ctx.font = SETTINGS.textFont;
                 return `<button class="builder-operator-button builder-${type}-button${keyClass}" aria-label="${operationNames[type]}"${actionAttrs}${title}>${content}</button>`;
             };
             const negativeOneButton = hidesNegativeOneAndInverses() ? "" : `<button class="builder-negative-one-button" data-builder-action="negativeOne" aria-label="Insert negative one" title="Keyboard shortcut: -">${getBuilderSymbolIcon("value", "−1")}</button>`;
-            const hasNextPlaceholder = !!(builder && findNextPlaceholderPath(builder.root, builder.currentPath));
-            const nextOrSubmitAction = hasNextPlaceholder ? "next" : "submit";
-            const nextOrSubmitTitle = hasNextPlaceholder
-                ? "Move to the next blank. Keyboard shortcut: Right Arrow or Tab"
-                : "Submit the completed expression. Keyboard shortcut: Enter";
-            const nextOrSubmitButton = `<button class="builder-next-submit-button" data-builder-action="${nextOrSubmitAction}" title="${nextOrSubmitTitle}">Next / Enter</button>`;
             return `<div class="expression-builder-panel">
                 <div class="builder-controls">
                     <div class="builder-action-row" aria-label="Expression builder actions">
-                        ${nextOrSubmitButton}
                         ${negativeOneButton}
                         ${buildOperationButton("sum")}
                         ${buildOperationButton("prod")}
@@ -13002,6 +12993,11 @@ ctx.font = SETTINGS.textFont;
             const selector = value
                 ? `[data-builder-action="${action}"][data-value="${value}"]`
                 : `[data-builder-action="${action}"]`;
+            if (action === "submit" || action === "next") {
+                event.preventDefault();
+                performBuilderAction(action);
+                return true;
+            }
             if (action === "cancel") {
                 event.preventDefault();
                 performBuilderAction("cancel");
@@ -14034,8 +14030,15 @@ ctx.font = SETTINGS.textFont;
             }
             const builder = uiState.stage === "builder" ? uiState.expressionBuilder : null;
             if (builder) {
-                if (!isIntegratedExpressionBuilder(builder)) {
-                    performBuilderAction("cancel");
+                const point = workspaceClientPointToSvg(event.clientX, event.clientY);
+                const entered = builder.root;
+                if (point.x >= entered.left() - 4 && point.x <= entered.right() + 4 &&
+                    point.y >= entered.top() - 4 && point.y <= entered.bottom() + 4 &&
+                    !expressionBuilderIsEmpty(builder)) {
+                    if (isIntegratedExpressionBuilder(builder) && !getIntegratedBuilderCompletedRoot(builder)) return;
+                    const action = !isIntegratedExpressionBuilder(builder) && findNextPlaceholderPath(builder.root, builder.currentPath)
+                        ? "next" : "submit";
+                    performBuilderAction(action);
                 }
                 return;
             }
@@ -14231,6 +14234,10 @@ ctx.font = SETTINGS.textFont;
             pointer.clientY = event.clientY;
             if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun) {
                 const start = workspacePointerStart;
+                if (start && start.pointerId === event.pointerId && uiState.stage === "builder") {
+                    if (!isWorkspaceTap(event, start)) start.tapBlocked = true;
+                    return;
+                }
                 if (!start || start.pointerId !== event.pointerId || start.tapBlocked ||
                     uiState.stage !== "idle" || uiState.simpleToolAnimation ||
                     (!start.dragging && isWorkspaceTap(event, start))) return;
@@ -14388,6 +14395,12 @@ ctx.font = SETTINGS.textFont;
         }
 
         workspaceSvg.addEventListener("keydown", event => {
+            if (event.target === workspaceSvg && uiState.stage === "builder" && ["Enter", " "].includes(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+                performBuilderAction("submit");
+                return;
+            }
             if (!event.target.matches(".workspace-rewrite-next") ||
                 !["Enter", " "].includes(event.key)) return;
             event.preventDefault();

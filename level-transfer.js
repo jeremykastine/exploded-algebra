@@ -3,7 +3,7 @@ const ExplodedAlgebraTransfer = (() => {
   const namePrefix = "__EXPLODED_ALGEBRA_LEVEL__:";
   const fileStorageKey = key => `${storageKey}.${key}`;
 
-  function open(page, params, payload, target = window.open("about:blank", "_blank") || window) {
+  function open(page, params, payload, target = window) {
     const key = params.fileKey ? fileStorageKey(params.fileKey) : storageKey;
     const text = JSON.stringify(params.fileKey ? { ...payload, transferKey: key } : payload);
     try {
@@ -15,6 +15,16 @@ const ExplodedAlgebraTransfer = (() => {
     const url = new URL(page, window.location.href);
     url.search = new URLSearchParams(params);
     target.location.assign(url.href);
+  }
+
+  function prepare(page, params, payload) {
+    const fileKey = params.fileKey || (window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const key = fileStorageKey(fileKey);
+    const text = JSON.stringify({...payload, transferKey: key});
+    try { window.sessionStorage.setItem(key, text); } catch { /* The frame name carries the same payload. */ }
+    const url = new URL(page, window.location.href);
+    url.search = new URLSearchParams({...params, fileKey});
+    return {url: url.href, name: namePrefix + text};
   }
 
   function read(key = storageKey, useLocalStorage = false) {
@@ -36,5 +46,5 @@ const ExplodedAlgebraTransfer = (() => {
     return payload;
   }
 
-  return { open, read, fileStorageKey };
+  return { open, prepare, read, fileStorageKey };
 })();

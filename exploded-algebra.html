@@ -4066,7 +4066,7 @@
         }
 
         .bottom-controls-panel {
-            --palette-columns: 7;
+            --palette-columns: 6;
             --palette-rows: 3;
             --palette-content-scale: 1;
             position: fixed;
@@ -4087,7 +4087,7 @@
             pointer-events: auto;
             isolation: isolate;
         }
-        body.expression-builder-active .bottom-controls-panel { --palette-rows: 4; }
+        body.expression-builder-active .bottom-controls-panel { --palette-rows: 3; }
         .palette-content {
             position: relative;
             z-index: 1;
@@ -4397,11 +4397,44 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261229-centered-resize">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261230-unified-tap">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T09:40:14-05:00">12/30/26, 9:40 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T11:52:12-05:00">12/30/26, 11:52 AM EST</time></p>
     <div class="app-container">
+        <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
+            <div id="workspaceUtilityMenu" class="workspace-utility-menu">
+                <button id="workspaceUtilityMenuToggle" class="workspace-utility-menu-toggle" type="button" aria-label="Open workspace menu" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceUtilityMenuItems">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+                <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
+                    <button type="button" id="workspaceZoomMenuToggle" data-workspace-action="toggleZoomPresets" role="menuitem" aria-label="Resize expression" aria-expanded="false" aria-controls="workspaceZoomMenuOptions">Resize expression</button>
+                    <div id="workspaceZoomMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Expression size presets" hidden>
+                        <p class="workspace-size-status" id="workspaceExpressionSizeStatus"></p>
+                        <button type="button" data-workspace-action="zoomPreset" data-zoom="0.5" role="menuitem">50%</button>
+                        <button type="button" data-workspace-action="zoomPreset" data-zoom="0.75" role="menuitem">75%</button>
+                        <button type="button" data-workspace-action="zoomPreset" data-zoom="1" role="menuitem">100%</button>
+                        <button type="button" data-workspace-action="zoomPreset" data-zoom="1.5" role="menuitem">150%</button>
+                        <button type="button" data-workspace-action="zoomPreset" data-zoom="2" role="menuitem">200%</button>
+                    </div>
+                    <button type="button" id="workspaceToolbarSizeMenuToggle" data-workspace-action="toggleToolbarSizePresets" role="menuitem" aria-label="Resize toolbar" aria-expanded="false" aria-controls="workspaceToolbarSizeMenuOptions">Resize toolbar</button>
+                    <div id="workspaceToolbarSizeMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Toolbar size presets" hidden>
+                        <p class="workspace-size-status" id="workspaceToolbarSizeStatus"></p>
+                        <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.5" role="menuitem">50%</button>
+                        <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.75" role="menuitem">75%</button>
+                        <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1" role="menuitem">100%</button>
+                        <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1.5" role="menuitem">150%</button>
+                        <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="2" role="menuitem">200%</button>
+                    </div>
+                    <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
+                    <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
+                    <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
+                </div>
+            </div>
+            <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
+                <span class="workspace-toolbar-label" aria-hidden="true">Undo</span>
+            </button>
+        </div>
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
         </div>
@@ -4428,50 +4461,11 @@
                     </div>
                 </div>
                 <div id="builderCommandPanel" class="builder-command-panel"></div>
-                <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <path class="controls-grid-lines" d="M100 0 V400 M200 0 V400 M300 0 V300 M400 0 V400 M500 0 V400 M200 100 H500 M100 200 H600 M200 300 H500"/>
+                <svg class="controls-grid-overlay builder-grid-overlay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="controls-grid-lines" d="M100 0 V300 M200 0 V300 M300 0 V300 M400 0 V300 M500 200 V300 M100 100 H600 M0 200 H600"/>
                 </svg>
             </div>
-                <div class="quadrant-tools">
-                    <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Expression workspace tools">
-                        <div id="workspaceUtilityMenu" class="workspace-utility-menu">
-                            <button id="workspaceUtilityMenuToggle" class="workspace-utility-menu-toggle" type="button" aria-label="Open workspace menu" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceUtilityMenuItems">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                            </button>
-                            <div id="workspaceUtilityMenuItems" class="workspace-utility-menu-items hidden" role="menu" aria-label="Workspace menu">
-                                <button type="button" id="workspaceZoomMenuToggle" data-workspace-action="toggleZoomPresets" role="menuitem" aria-label="Resize expression" aria-expanded="false" aria-controls="workspaceZoomMenuOptions">Resize expression</button>
-                                <div id="workspaceZoomMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Expression size presets" hidden>
-                                    <p class="workspace-size-status" id="workspaceExpressionSizeStatus"></p>
-                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="0.5" role="menuitem">50%</button>
-                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="0.75" role="menuitem">75%</button>
-                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="1" role="menuitem">100%</button>
-                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="1.5" role="menuitem">150%</button>
-                                    <button type="button" data-workspace-action="zoomPreset" data-zoom="2" role="menuitem">200%</button>
-                                </div>
-                                <button type="button" id="workspaceToolbarSizeMenuToggle" data-workspace-action="toggleToolbarSizePresets" role="menuitem" aria-label="Resize toolbar" aria-expanded="false" aria-controls="workspaceToolbarSizeMenuOptions">Resize toolbar</button>
-                                <div id="workspaceToolbarSizeMenuOptions" class="workspace-size-menu-options" role="group" aria-label="Toolbar size presets" hidden>
-                                    <p class="workspace-size-status" id="workspaceToolbarSizeStatus"></p>
-                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.5" role="menuitem">50%</button>
-                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="0.75" role="menuitem">75%</button>
-                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1" role="menuitem">100%</button>
-                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="1.5" role="menuitem">150%</button>
-                                    <button type="button" data-workspace-action="toolbarSizePreset" data-zoom="2" role="menuitem">200%</button>
-                                </div>
-                                <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
-                                <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
-                                <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
-                            </div>
-                        </div>
-                        <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
-                            <span class="workspace-toolbar-label" aria-hidden="true">Undo</span>
-                        </button>
-                        <svg class="controls-grid-overlay workspace-toolbar-grid-overlay" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <path class="controls-grid-lines" d="M0 0 V300"/>
-                            <path class="controls-grid-lines action-toolbar-divider" d="M0 200 H100"/>
-                            <path class="controls-grid-lines builder-toolbar-divider" d="M0 150 H100"/>
-                        </svg>
-                    </div>
-                </div>
+
             </div>
         </div>
         <div class="main" id="mainArea">
@@ -4537,10 +4531,10 @@
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
-    <script src="level-transfer.js?v=20261116-player-menu"></script>
+    <script src="level-transfer.js?v=20261230-unified-tap"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261229-gap-simplification"></script>
-    <script src="exploded-algebra-tool.js?v=20261229-centered-resize"></script>
+    <script src="compact-workspace.js?v=20261230-unified-tap"></script>
+    <script src="exploded-algebra-tool.js?v=20261230-unified-tap"></script>
 
 </body>
 </html>

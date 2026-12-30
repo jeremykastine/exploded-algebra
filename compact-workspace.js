@@ -1,4 +1,4 @@
-/* Geometry and controls for exercises embedded in a reading page. */
+/* Shared integrated workspace for direct links and inline exercises. */
 const ExplodedAlgebraCompact = (() => {
     const clamp = (value, low, high) => Math.max(low, Math.min(value, Math.max(low, high)));
 
@@ -12,7 +12,6 @@ const ExplodedAlgebraCompact = (() => {
 
     function installPageScrolling({ containsExpression, cancelInteraction }) {
         const page = window.parent;
-        if (page === window) return;
         // Writing pages and their players share an origin, so scroll the reading
         // page itself rather than moving anything inside the player.
         try { void page.document; } catch { return; }
@@ -111,13 +110,19 @@ const ExplodedAlgebraCompact = (() => {
         }, { capture: true, passive: false });
         page.addEventListener('exploded-algebra:stop-scroll', stopMomentum);
         for (const type of ['pointerdown', 'wheel', 'keydown', 'blur']) page.addEventListener(type, stopMomentum, true);
+        window.addEventListener('pagehide', () => {
+            stopMomentum();
+            page.removeEventListener('exploded-algebra:stop-scroll', stopMomentum);
+            for (const type of ['pointerdown', 'wheel', 'keydown', 'blur']) page.removeEventListener(type, stopMomentum, true);
+        }, {once: true});
         window.addEventListener('blur', () => { drag = null; stopMomentum(); cancelInteraction(); });
     }
 
-    function create({ svg, viewport, toolbar, change, cancelInteraction }) {
-        const state = { seam: 12, toolbarGap: 16, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
+    function create({ svg, viewport, toolbar, header, change, cancelInteraction }) {
+        const state = { seam: 56, headerHeight: 44, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, requestedToolbarScale: 1, toolbarScale: 1,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
+        if (window.parent !== window) document.body.classList.add('workspace-embedded');
         function screenSize() {
             let host = window;
             try { if (window.parent !== window && window.parent.document) host = window.parent; } catch { /* Use the local viewport. */ }
@@ -126,21 +131,26 @@ const ExplodedAlgebraCompact = (() => {
         }
         try {
             if (window.parent !== window && window.parent.document) {
+                const parent = window.parent;
                 const resize = () => { layoutToolbar(); change(); };
-                window.parent.addEventListener('resize', resize);
-                window.parent.visualViewport?.addEventListener('resize', resize);
+                parent.addEventListener('resize', resize);
+                parent.visualViewport?.addEventListener('resize', resize);
+                window.addEventListener('pagehide', () => {
+                    parent.removeEventListener('resize', resize);
+                    parent.visualViewport?.removeEventListener('resize', resize);
+                }, {once: true});
             }
         } catch { /* The local resize listener still applies. */ }
         function expressionScaleLimit(box = state.box) {
             if (!box) return 4;
             const size = screenSize();
-            return Math.min(size.width / Math.max(1, box.right - box.left), size.height / Math.max(1, box.bottom - box.top));
+            return Math.min(size.width / Math.max(1, box.right - box.left), Math.max(1, size.height - state.headerHeight) / Math.max(1, box.bottom - box.top));
         }
         function toolbarScaleLimit() {
             const size = screenSize(), style = getComputedStyle(toolbar);
             const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
-            const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
-            return Math.min(size.width, size.height * columns / rows) / 280;
+            const columns = Number(style.getPropertyValue('--palette-columns')) || 6;
+            return Math.min(size.width, size.height * columns / rows) / 240;
         }
         installPageScrolling({
             cancelInteraction,
@@ -153,8 +163,9 @@ const ExplodedAlgebraCompact = (() => {
         });
         function layoutToolbar() {
             state.toolbarScale = Math.min(state.requestedToolbarScale, toolbarScaleLimit());
-            state.toolbarWidth = 280 * state.toolbarScale;
+            state.toolbarWidth = 240 * state.toolbarScale;
             state.toolbarLeft = (viewport.clientWidth - state.toolbarWidth) / 2;
+            if (header) Object.assign(header.style, {left: `${state.toolbarLeft}px`, top: '0px', width: `${state.toolbarWidth}px`});
             const toolbarTop = state.seam + state.toolbarGap;
             Object.assign(toolbar.style, { left: `${state.toolbarLeft}px`, top: `${toolbarTop}px`,
                 right: 'auto', bottom: 'auto', width: `${state.toolbarWidth}px` });
@@ -162,8 +173,8 @@ const ExplodedAlgebraCompact = (() => {
             document.body.style.setProperty('--compact-expression-height', `${state.seam}px`);
             const style = getComputedStyle(toolbar);
             const rows = Number(style.getPropertyValue('--palette-rows')) || 3;
-            const columns = Number(style.getPropertyValue('--palette-columns')) || 7;
-            const height = Math.ceil(toolbarTop + state.toolbarWidth * rows / columns + state.rewriteHeight + 8);
+            const columns = Number(style.getPropertyValue('--palette-columns')) || 6;
+            const height = Math.ceil(Math.max(state.overlayHeight, toolbarTop + state.toolbarWidth * rows / columns + state.rewriteHeight + 8));
             document.body.style.height = `${height}px`;
             document.documentElement.style.height = `${height}px`;
             if (height !== state.height) {
@@ -176,12 +187,16 @@ const ExplodedAlgebraCompact = (() => {
             prepare() {
                 state.requestedScale = 1;
                 state.box = null;
-                state.seam = 12;
+                state.seam = state.headerHeight + 12;
                 layoutToolbar();
             },
             layoutToolbar,
             expressionScaleLimit,
             toolbarScaleLimit,
+            setOverlayHeight(height) {
+                state.overlayHeight = Math.max(0, height);
+                layoutToolbar();
+            },
             setRewriteHeight(height) {
                 if (Math.abs(state.rewriteHeight - height) < .01) return;
                 state.rewriteHeight = Math.max(0, height);
@@ -199,7 +214,7 @@ const ExplodedAlgebraCompact = (() => {
             position(box) {
                 state.box = box;
                 const scale = Math.min(state.requestedScale, expressionScaleLimit(box));
-                state.seam = Math.max(0, box.bottom - box.top) * scale + 12;
+                state.seam = Math.max(0, box.bottom - box.top) * scale + state.headerHeight + 12;
                 layoutToolbar();
                 const center = state.toolbarLeft + state.toolbarWidth / 2;
                 state.view = fit(box, state.seam, scale, center);
