@@ -52,7 +52,7 @@ assert.equal(toolbar.style.left,'120px');
 let view=layout.position(box);
 close(view.left+view.width/2,300);
 assert.equal(view.scale,1.5,'One size changes expression and toolbar together');
-close(parseFloat(toolbar.style.top),parseFloat(top)+(box.bottom-box.top)*.5);
+close(parseFloat(toolbar.style.top),parseFloat(top)+(box.bottom-box.top+44)*.5);
 const scaledTop=toolbar.style.top;
 rows=3;
 layout.layoutToolbar();
@@ -81,11 +81,11 @@ for(const zoom of [.5,.75,1,2]){
     for(const height of [20,300,80,10]){
         const current={left:20,top:20,right:180,bottom:20+height};
         view=layout.position(current);
-        close(view.top,56);
+        close(view.top,44*zoom+12);
         close(view.scale,zoom);
-        close(parseFloat(toolbar.style.top),height*zoom+56+16);
+        close(parseFloat(toolbar.style.top),height*zoom+44*zoom+12+16);
         close(view.left+view.width/2,300);
-        assert.equal(layout.height,Math.ceil(height*zoom+56+16+240*zoom*3/6+8),
+        assert.equal(layout.height,Math.ceil(height*zoom+44*zoom+12+16+240*zoom*3/6+8),
             'The embed tracks the displayed expression without reserving headroom for other steps');
     }
 }
@@ -101,12 +101,13 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
             const current={left:20,top:20,right:20+expressionWidth,bottom:20+expressionHeight};
             view=layout.position(current);
             assert(view.width<=width+1e-8);
-            assert(expressionHeight*view.scale<=height-24-layout.headerHeight+1e-8);
+            close(view.scale,Math.min(scale,width/expressionWidth));
+            close(layout.requestedScale,scale);
             close(view.left+view.width/2,width/2);
             close(layout.toolbarLeft+layout.toolbarWidth/2,width/2);
-            close(layout.toolbarWidth,240*view.scale);
+            close(layout.toolbarWidth,240*Math.min(scale,width/240));
             assert(layout.toolbarWidth<=width+1e-8);
-            assert(layout.toolbarWidth*rows/6<=height-24+1e-8);
+            close(layout.toolbarWidth/layout.toolbarScale,240);
         }
     }
 }
@@ -114,8 +115,8 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
 // Card coordinates cancel pan and keep the card below, and centered on, the pencil.
 const cardPositions={};
 let layoutCalls=0, compactReserve=0, pencilWidth=80;
-const before={x:98,y:0,width:70,height:40,element:{}},after={x:0,y:48,width:90,height:90,element:{}};
-const card={width:168,height:138,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
+const before={x:20,y:0,width:70,height:40,element:{setAttribute(){}}},after={x:0,y:52,width:90,height:90,element:{setAttribute(){}}};
+const card={width:90,height:142,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
     element:{lastChild:before.element,setAttribute(name,value){cardPositions[name]=value;},
         replaceChildren(...children){this.lastChild=children.at(-1);}}};
 const panel={dataset:{}};
@@ -127,9 +128,9 @@ const positioning=vm.createContext({window:{},workspaceRewriteLists:{cards:[card
     numericalRewriteIndex:0,workspaceRewritePreview:null,workspaceIntroduction:null,
     mainActionPanel:{querySelector:()=>pencil},bottomControlsPanel:panel,
     svgContainer:{getBoundingClientRect:()=>({left:7,top:11})},
-    workspaceZoom:1,workspacePanX:42,workspacePanY:-99,REWRITE_EXPRESSION_GAP:20,
+    workspaceZoom:1,workspacePanX:42,workspacePanY:-99,REWRITE_EXPRESSION_GAP:20,REWRITE_CARD_GAP:12,
     layoutFloatingPalette(){layoutCalls++;}});
-for(const name of ['reserveWorkspaceRewriteSpace','positionNextWorkspaceRewrite']){
+for(const name of ['layoutWorkspaceRewriteCard','reserveWorkspaceRewriteSpace','positionNextWorkspaceRewrite']){
     const match=source.match(new RegExp(`        function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n        \\}`));
     assert(match,name);vm.runInContext(match[0],positioning);
 }
@@ -139,9 +140,9 @@ for(const embedded of [false,true]){
         positioning.workspaceZoom=zoom;
         positioning.positionNextWorkspaceRewrite();
         const button=pencil.getBoundingClientRect();
-        close((card.x+before.x)*zoom+42+7+before.width*zoom/2,button.left+button.width/2);
-        close(card.y*zoom-99+11,button.bottom+20);
-        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+20+(embedded?0:8));
+        close((card.x+card.width)*zoom+42+7,button.left+button.width);
+        close(card.y*zoom-99+11,button.bottom+12*zoom);
+        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),(card.height+card.gap)*zoom+(embedded?0:8));
         if(!embedded)close(card.y*zoom-99+11+card.height*zoom,792);
     }
     pencilWidth=0;positioning.positionNextWorkspaceRewrite();

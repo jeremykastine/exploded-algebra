@@ -3892,8 +3892,15 @@
         body.workspace-introduction-active #bottomControlsPanel { visibility: hidden; }
         .workspace-rewrite-card-face {
             fill: none;
-            stroke: none;
+            stroke: #77746c;
+            stroke-width: 1.5;
+            stroke-dasharray: 1 4;
+            stroke-linecap: round;
+            vector-effect: non-scaling-stroke;
         }
+        .workspace-rewrite-flight-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; z-index: 160; pointer-events: none; }
+        .workspace-rewrite-flight-overlay[hidden] { display: none; }
+        .workspace-rewrite-flying .workspace-rewrite-card-face { fill: #fff; stroke: #555; stroke-dasharray: none; }
         .workspace-playback-endpoint-face {
             fill: none;
             stroke: #7d8389;
@@ -3915,7 +3922,8 @@
         }
         .workspace-rewrite-next[aria-disabled="false"] .workspace-rewrite-card-face {
             fill: none;
-            stroke: none;
+            stroke: #555;
+            stroke-dasharray: none;
         }
         .workspace-rewrite-next:focus-visible .workspace-rewrite-card-face {
             stroke-width: 2;
@@ -4265,7 +4273,6 @@
         }
         body.demo-mode-active .workspace-rewrite-card.demo-target-button .workspace-rewrite-card-face {
             fill: none;
-            stroke: none;
         }
         .workspace-dialog::backdrop { background: rgba(25, 35, 50, 0.45); }
         .workspace-dialog h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
@@ -4313,34 +4320,39 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261230-top-bar-shared-size">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261230-stacked-cards-toolbar-anchor">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T14:03-05:00">December 30, 2026 at 2:03 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T15:33-05:00">December 30, 2026 at 3:33 PM EST</time></p>
     <div class="app-container">
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
+            <button id="workspaceMenuToggle" type="button" data-workspace-action="toggleMenu" aria-label="Open workspace menu" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceMenuOptions">
+                <svg class="workspace-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span class="workspace-control-label">Menu</span>
+            </button>
+            <button id="workspaceSizeToggle" type="button" data-workspace-action="toggleSize" aria-label="Choose size" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceSizeOptions">
+                <span id="workspaceSizeValue" class="workspace-control-icon" aria-hidden="true">100%</span><span class="workspace-control-label">Size</span>
+            </button>
             <button type="button" data-workspace-action="undoExpression" aria-label="Undo previous expression step" aria-keyshortcuts="Control+Z Meta+Z" disabled>
                 <svg class="workspace-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12" transform="translate(0 -2)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="workspace-control-label">Undo</span>
             </button>
-            <button type="button" data-workspace-action="sizeDown" aria-label="Decrease size" title="Make the expression and tools smaller">
-                <span class="workspace-control-icon" aria-hidden="true">−</span><span class="workspace-control-label">Size</span>
-            </button>
-            <button type="button" data-workspace-action="sizeUp" aria-label="Increase size" title="Make the expression and tools larger">
-                <span class="workspace-control-icon" aria-hidden="true">+</span><span class="workspace-control-label">Size</span>
-            </button>
-            <button type="button" data-workspace-action="resetRun" aria-label="Reset" title="Reset" disabled>
-                <svg class="workspace-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span class="workspace-control-label">Reset</span>
-            </button>
-            <button type="button" data-workspace-action="toggleRewritePolicy" aria-label="Allow All Equivalent Rewrites" aria-pressed="false" title="Allow All Equivalent Rewrites">
-                <span class="workspace-control-icon workspace-policy-icon" aria-hidden="true">123</span><span class="workspace-control-label">Rewrites</span>
-            </button>
-            <button type="button" data-workspace-action="downloadJson" aria-label="Download JSON" title="Download JSON" disabled>
-                <svg class="workspace-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span class="workspace-control-label">JSON</span>
-            </button>
+            <div id="workspaceMenuOptions" class="workspace-toolbar-popover" role="menu" aria-label="Workspace menu" hidden>
+                <button type="button" data-workspace-action="resetRun" role="menuitem" disabled>Reset</button>
+                <button type="button" data-workspace-action="toggleRewritePolicy" role="menuitem" aria-pressed="false">Allow All Equivalent Rewrites</button>
+                <button type="button" data-workspace-action="downloadJson" role="menuitem" disabled>Download JSON</button>
+            </div>
+            <div id="workspaceSizeOptions" class="workspace-toolbar-popover" role="menu" aria-label="Size choices" hidden>
+                <button type="button" data-workspace-action="sizePreset" data-size="0.5" role="menuitemradio" aria-checked="false">50%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="0.75" role="menuitemradio" aria-checked="false">75%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="1" role="menuitemradio" aria-checked="true">100%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="1.25" role="menuitemradio" aria-checked="false">125%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="1.5" role="menuitemradio" aria-checked="false">150%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="1.75" role="menuitemradio" aria-checked="false">175%</button>
+                <button type="button" data-workspace-action="sizePreset" data-size="2" role="menuitemradio" aria-checked="false">200%</button>
+            </div>
         </div>
+        <svg id="workspaceRewriteOverlay" class="workspace-rewrite-flight-overlay" aria-hidden="true" hidden><g id="workspaceRewriteOverlayContent"></g></svg>
         <div id="leftPanel" class="left-panel" hidden aria-hidden="true">
             <div id="levelContent"></div>
         </div>
@@ -4437,10 +4449,10 @@
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
-    <script src="level-transfer.js?v=20261230-top-bar-shared-size"></script>
+    <script src="level-transfer.js?v=20261230-stacked-cards-toolbar-anchor"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261230-top-bar-shared-size"></script>
-    <script src="exploded-algebra-tool.js?v=20261230-top-bar-shared-size"></script>
+    <script src="compact-workspace.js?v=20261230-stacked-cards-toolbar-anchor"></script>
+    <script src="exploded-algebra-tool.js?v=20261230-stacked-cards-toolbar-anchor"></script>
 
 </body>
 </html>

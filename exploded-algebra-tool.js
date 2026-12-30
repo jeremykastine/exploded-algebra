@@ -1257,6 +1257,8 @@ Promise.resolve().then(() => {
         }
 
         const workspaceSvg = document.getElementById("expressionWorkspaceSvg");
+        const workspaceRewriteOverlay = document.getElementById("workspaceRewriteOverlay");
+        const workspaceRewriteOverlayContent = document.getElementById("workspaceRewriteOverlayContent");
         const ctx = createSvgContext(workspaceSvg);
         const floatingToolMenu = document.getElementById("floatingToolMenu");
         const builderRewritePreview = document.getElementById("builderRewritePreview");
@@ -1269,6 +1271,11 @@ Promise.resolve().then(() => {
         const builderDigitRail = document.getElementById("builderDigitRail");
         const workspaceError = document.getElementById("workspaceError");
         const workspaceToolbar = document.getElementById("workspaceToolbar");
+        const workspaceMenuToggle = document.getElementById("workspaceMenuToggle");
+        const workspaceMenuOptions = document.getElementById("workspaceMenuOptions");
+        const workspaceSizeToggle = document.getElementById("workspaceSizeToggle");
+        const workspaceSizeOptions = document.getElementById("workspaceSizeOptions");
+        const workspaceSizeValue = document.getElementById("workspaceSizeValue");
         const resetRunButton = document.querySelector('[data-workspace-action="resetRun"]');
         const exerciseLoadStatus = document.getElementById("exerciseLoadStatus");
         const rewriteMatchingStage = document.getElementById("rewriteMatchingStage");
@@ -2252,42 +2259,44 @@ Promise.resolve().then(() => {
                 Math.max(1, getViewportHeight() - 24) / Math.max(1, box.bottom - box.top));
         }
 
-        const WORKSPACE_SIZE_PRESETS = [.5, .75, 1, 1.5, 2];
-
-        function getWorkspaceSizeLimit() {
-            const compact = window.ExplodedAlgebraCompact?.workspace;
-            if (compact) return compact.scaleLimit();
-            return getWorkspaceExpressionScaleLimit();
-        }
+        const WORKSPACE_SIZE_PRESETS = [.5, .75, 1, 1.25, 1.5, 1.75, 2];
 
         function updateWorkspaceSizeControls() {
             const compact = window.ExplodedAlgebraCompact?.workspace;
-            const scale = compact ? compact.scale : workspaceZoom;
-            const screenLimit = getWorkspaceSizeLimit();
-            const limit = Math.min(2, screenLimit);
-            const percent = Math.round(scale * 100);
-            const atLimit = scale >= limit - .001;
-            const screenCapped = scale >= screenLimit - .001;
-            for (const direction of ["Down", "Up"]) {
-                const button = workspaceToolbar.querySelector(`[data-workspace-action="size${direction}"]`);
-                if (!button) continue;
-                const smaller = direction === "Down";
-                button.disabled = smaller ? scale <= .501 : atLimit;
-                const action = smaller ? "Decrease" : "Increase";
-                button.setAttribute("aria-label", `${action} size`);
-                button.querySelector(".workspace-control-label").textContent = smaller ? "Size" : `${percent}%`;
-                button.title = `${action} expression and tool size. Current: ${percent}%${screenCapped ? " (screen limit)" : ""}`;
-            }
+            const nominal = compact ? compact.requestedScale : workspaceZoom;
+            const percent = Math.round(nominal * 100);
+            workspaceSizeValue.textContent = `${percent}%`;
+            workspaceSizeToggle.setAttribute("aria-label", `Choose size, currently ${percent}%`);
+            workspaceSizeToggle.title = `Size ${percent}%. Oversized parts fit independently.`;
+            workspaceSizeOptions.querySelectorAll("[data-size]").forEach(button => {
+                button.setAttribute("aria-checked", String(Math.abs(Number(button.dataset.size) - nominal) < .001));
+            });
             workspaceToolbar.dataset.sizePercent = String(percent);
-            workspaceToolbar.setAttribute("aria-label", `Workspace controls. Size ${percent}%${screenCapped ? ", screen limit" : ""}`);
         }
 
-        function changeWorkspaceSize(direction) {
+        function positionWorkspacePopover() {
+            const panel = !workspaceMenuOptions.hidden ? workspaceMenuOptions : !workspaceSizeOptions.hidden ? workspaceSizeOptions : null;
+            if (!panel) return;
+            const toggle = panel === workspaceMenuOptions ? workspaceMenuToggle : workspaceSizeToggle;
+            let host = window;
+            try { if (window.parent.document) host = window.parent; } catch { /* Use this viewport. */ }
+            panel.style.setProperty("--workspace-popover-max-height", `${Math.max(100, Math.min(360, (host.visualViewport?.height || host.innerHeight) - 100))}px`);
+            const bounds = workspaceToolbar.getBoundingClientRect(), button = toggle.getBoundingClientRect();
+            const width = panel.getBoundingClientRect().width;
+            const left = Math.max(8, Math.min(button.left + button.width / 2 - width / 2, window.innerWidth - width - 8));
+            panel.style.left = `${left - bounds.left}px`;
             const compact = window.ExplodedAlgebraCompact?.workspace;
-            const scale = compact ? compact.scale : workspaceZoom;
-            const presets = direction > 0 ? WORKSPACE_SIZE_PRESETS : [...WORKSPACE_SIZE_PRESETS].reverse();
-            const next = presets.find(value => direction > 0 ? value > scale + .001 : value < scale - .001);
-            if (next !== undefined) setWorkspaceZoomPreset(next);
+            compact?.setOverlayHeight(compact.headerHeight + panel.getBoundingClientRect().height + 16);
+        }
+
+        function setWorkspacePopover(kind) {
+            for (const [name, toggle, panel] of [["menu", workspaceMenuToggle, workspaceMenuOptions], ["size", workspaceSizeToggle, workspaceSizeOptions]]) {
+                const open = name === kind;
+                panel.hidden = !open;
+                toggle.setAttribute("aria-expanded", String(open));
+            }
+            if (kind) { updateWorkspaceSizeControls(); positionWorkspacePopover(); }
+            else window.ExplodedAlgebraCompact?.workspace?.setOverlayHeight(0);
         }
 
         function renderProbeMath(probe) {
@@ -4407,13 +4416,12 @@ Promise.resolve().then(() => {
             const policyButton = document.querySelector('[data-workspace-action="toggleRewritePolicy"]');
             policyButton.hidden = false;
             policyButton.disabled = !level?.creative;
-            const policy = level?.creative ? freeRewritePolicy : ExplodedAlgebraSession.modes[exerciseMode]?.rewrites;
             const label = level?.creative
                 ? freeRewritePolicy === "constant" ? "Allow All Equivalent Rewrites" : "Allow Constant Rewrites Only"
                 : "Rewrite policy is fixed for this exercise";
             policyButton.setAttribute("aria-label", label);
             policyButton.title = label;
-            policyButton.querySelector(".workspace-policy-icon").textContent = policy === "constant" ? "123" : policy === "all" ? "≈" : "≡";
+            policyButton.textContent = level?.creative ? label : "Rewrites (set by exercise)";
             policyButton.setAttribute("aria-pressed", String(!!level?.creative && freeRewritePolicy === "all"));
         }
 
@@ -4790,7 +4798,9 @@ Promise.resolve().then(() => {
                     change: () => {
                         applyResponsiveMainButtonSize(); drawExpression();
                     },
-                    cancelInteraction: clearWorkspaceGesture
+                    cancelInteraction: clearWorkspaceGesture,
+                    isBusy: () => !!(workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.distributionAnimation ||
+                        uiState.commuteAnimation?.frameId != null || uiState.previewTimerId !== null || uiState.postviewTimerId !== null)
                 });
             }
             SETTINGS.sumGap = 14;
@@ -4842,13 +4852,22 @@ Promise.resolve().then(() => {
                     const button = event.target.closest("button[data-workspace-action]");
                     if (!button || button.disabled) return;
                     const action = button.dataset.workspaceAction;
+                    if (action === "toggleMenu" || action === "toggleSize") {
+                        const panel = action === "toggleMenu" ? workspaceMenuOptions : workspaceSizeOptions;
+                        setWorkspacePopover(panel.hidden ? action === "toggleMenu" ? "menu" : "size" : null);
+                        event.stopPropagation();
+                        return;
+                    }
+                    setWorkspacePopover(null);
                     if (action === "undoExpression") {
                         const builder = uiState.expressionBuilder;
                         if (uiState.stage === "builder" && builder) {
                             performBuilderAction(isIntegratedExpressionBuilder(builder) ? "undo" : "undoBackspace");
                         } else undoExpressionStep();
-                    } else if (action === "sizeDown" || action === "sizeUp") {
-                        changeWorkspaceSize(action === "sizeUp" ? 1 : -1);
+                    } else if (action === "sizePreset") {
+                        const size = Number(button.dataset.size);
+                        if (WORKSPACE_SIZE_PRESETS.includes(size)) setWorkspaceZoomPreset(size);
+                        workspaceSizeToggle.focus({preventScroll:true});
                     } else if (action === "resetRun") {
                         resetCurrentRun();
                     } else if (action === "toggleRewritePolicy") {
@@ -4863,6 +4882,23 @@ Promise.resolve().then(() => {
                     event.stopPropagation();
                 });
             }
+            document.addEventListener("click", event => {
+                if (!workspaceToolbar.contains(event.target)) setWorkspacePopover(null);
+            });
+            document.addEventListener("keydown", event => {
+                const panel = !workspaceMenuOptions.hidden ? workspaceMenuOptions : !workspaceSizeOptions.hidden ? workspaceSizeOptions : null;
+                if (!panel) return;
+                if (event.key === "Escape") {
+                    const toggle = panel === workspaceMenuOptions ? workspaceMenuToggle : workspaceSizeToggle;
+                    setWorkspacePopover(null); toggle.focus({preventScroll:true}); event.preventDefault();
+                } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && workspaceToolbar.contains(event.target)) {
+                    const buttons = [...panel.querySelectorAll("button:not(:disabled)")];
+                    const index = buttons.indexOf(document.activeElement);
+                    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+                        : (index + (event.key === "ArrowUp" ? -1 : 1) + buttons.length) % buttons.length;
+                    buttons[next]?.focus({preventScroll:true}); event.preventDefault();
+                }
+            });
             installTopPanelResizing();
             if (toolOptionMenu) {
                 toolOptionMenu.addEventListener("click", event => {
@@ -5145,11 +5181,13 @@ ctx.font = SETTINGS.textFont;
             workspaceSvg.style.marginTop = "0px";
             applyWorkspaceContentTransform();
             updateWorkspaceSizeControls();
+            positionWorkspacePopover();
         }
 
         function applyWorkspaceContentTransform() {
             workspaceSvg.style.transform = `translate3d(${workspacePanX}px, ${workspacePanY}px, 0)`;
             positionNextWorkspaceRewrite();
+            if (workspaceRewriteFlight) syncWorkspaceRewriteOverlay();
         }
 
         function updateWorkspaceToolbar() {
@@ -6507,6 +6545,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         const REWRITE_CARD_PADDING = 10;
+        const REWRITE_CARD_GAP = 12;
 
         function measureWorkspaceRewriteSide(name, text, x) {
             const root = textToExpression(text);
@@ -6523,7 +6562,7 @@ ctx.font = SETTINGS.textFont;
         function drawWorkspaceRewriteSide(side) {
             const group = document.createElementNS(SVG_NS, "g");
             group.dataset.rewriteSide = side.name;
-            group.setAttribute("transform", `translate(${side.x} ${side.y})`);
+            group.setAttribute("transform", `translate(${side.x} ${side.y}) scale(${side.scale ?? 1})`);
             const face = document.createElementNS(SVG_NS, "rect");
             face.setAttribute("class", "workspace-rewrite-card-face");
             face.setAttribute("width", side.width);
@@ -6538,10 +6577,11 @@ ctx.font = SETTINGS.textFont;
         function createWorkspaceRewriteCard(from, to, index, offsetX) {
             const beforeSide = measureWorkspaceRewriteSide("before", from, 0);
             const afterSide = measureWorkspaceRewriteSide("after", to, 0);
-            beforeSide.x = afterSide.width + REWRITE_LIST_GAP;
+            const width = Math.max(beforeSide.width, afterSide.width);
+            beforeSide.x = width - beforeSide.width;
+            afterSide.x = width - afterSide.width;
             beforeSide.y = 0;
-            afterSide.y = beforeSide.height + REWRITE_LIST_GAP;
-            const width = beforeSide.x + beforeSide.width;
+            afterSide.y = beforeSide.height + REWRITE_CARD_GAP;
             const height = afterSide.y + afterSide.height;
             for (const side of [beforeSide, afterSide]) side.element = drawWorkspaceRewriteSide(side);
 
@@ -6883,6 +6923,26 @@ ctx.font = SETTINGS.textFont;
             layoutFloatingPalette();
         }
 
+        function layoutWorkspaceRewriteCard(card, maxWidth, nominal) {
+            const gap = REWRITE_CARD_GAP * nominal / workspaceZoom;
+            for (const side of [card.beforeSide, card.afterSide]) {
+                side.scale = Math.min(nominal, maxWidth / side.width) / workspaceZoom;
+                side.renderWidth = side.width * side.scale;
+                side.renderHeight = side.height * side.scale;
+            }
+            card.width = Math.max(card.beforeSide.renderWidth, card.afterSide.renderWidth);
+            card.gap = gap;
+            card.beforeSide.y = 0;
+            card.afterSide.y = card.beforeSide.renderHeight + gap;
+            card.height = card.afterSide.y + card.afterSide.renderHeight;
+            for (const side of [card.beforeSide, card.afterSide]) {
+                side.x = card.width - side.renderWidth;
+                side.element.setAttribute("transform", `translate(${side.x} ${side.y}) scale(${side.scale})`);
+            }
+            card.hitArea.setAttribute("width", card.width);
+            card.hitArea.setAttribute("height", card.height);
+        }
+
         function positionNextWorkspaceRewrite() {
             const lists = workspaceRewriteLists;
             const card = lists?.cards[numericalRewriteIndex];
@@ -6892,13 +6952,16 @@ ctx.font = SETTINGS.textFont;
             const visible = !workspaceIntroduction && button && button.width > 0 && button.height > 0;
             lists.remaining.style.display = visible ? "" : "none";
             if (!visible) { reserveWorkspaceRewriteSpace(0); return; }
-            reserveWorkspaceRewriteSpace(card.height * workspaceZoom + REWRITE_EXPRESSION_GAP);
+            const nominal = window.ExplodedAlgebraCompact?.workspace?.requestedScale ?? workspaceZoom;
+            const availableWidth = Math.max(1, button.left + button.width - svgContainer.getBoundingClientRect().left - 2);
+            layoutWorkspaceRewriteCard(card, availableWidth, nominal);
+            reserveWorkspaceRewriteSpace((card.height + card.gap) * workspaceZoom);
             button = pencil.getBoundingClientRect();
             const container = svgContainer.getBoundingClientRect();
             // Cancel the workspace translation while retaining its zoom. The
             // card follows the pencil when the toolbar changes size.
-            card.x = (button.left + button.width / 2 - container.left - workspacePanX) / workspaceZoom - card.beforeSide.x - card.beforeSide.width / 2;
-            card.y = (button.bottom + REWRITE_EXPRESSION_GAP - container.top - workspacePanY) / workspaceZoom;
+            card.x = (button.left + button.width - container.left - workspacePanX) / workspaceZoom - card.width;
+            card.y = (button.bottom - container.top - workspacePanY) / workspaceZoom + card.gap;
             card.element.setAttribute("transform", `translate(${card.x} ${card.y})`);
         }
 
@@ -7002,7 +7065,19 @@ ctx.font = SETTINGS.textFont;
                 workspaceSvg.appendChild(workspaceRewriteLists.remaining);
             }
             if (workspaceRewriteFlight) {
-                workspaceSvg.append(workspaceRewriteFlight.before, workspaceRewriteFlight.after);
+                workspaceRewriteOverlayContent.replaceChildren(workspaceRewriteFlight.before, workspaceRewriteFlight.after);
+                syncWorkspaceRewriteOverlay();
+            }
+        }
+
+        function syncWorkspaceRewriteOverlay() {
+            if (!workspaceRewriteFlight) return;
+            workspaceRewriteOverlay.removeAttribute("hidden");
+            const target = workspaceRewriteOverlay.getScreenCTM();
+            const source = workspaceSvg.getScreenCTM();
+            if (target && source) {
+                const matrix = target.inverse().multiply(source);
+                workspaceRewriteOverlayContent.setAttribute("transform", `matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
             }
         }
 
@@ -7013,6 +7088,8 @@ ctx.font = SETTINGS.textFont;
             workspaceRewriteFlight.after.remove();
             workspaceRewriteLists?.cards[workspaceRewriteFlight.index]?.element.classList.remove("workspace-rewrite-in-flight");
             workspaceRewriteFlight = null;
+            workspaceRewriteOverlay.setAttribute("hidden", "");
+            workspaceRewriteOverlayContent.replaceChildren();
             delete workspaceSvg.dataset.rewritePhase;
             shiftWorkspaceRewriteLists();
         }
@@ -7073,15 +7150,16 @@ ctx.font = SETTINGS.textFont;
 
             const sideAtSlot = side => ({
                 x: slot.left() + (slot.layout.width - side.width) / 2,
-                y: slot.top() + (slot.layout.height - side.height) / 2
+                y: slot.top() + (slot.layout.height - side.height) / 2,
+                scale: 1
             });
             const beforeTarget = sideAtSlot(card.beforeSide);
-            const sideAtCard = (side, position) => ({ x: position.x + side.x, y: position.y + side.y });
+            const sideAtCard = (side, position) => ({ x: position.x + side.x, y: position.y + side.y, scale: side.scale ?? 1 });
             const beforeStart = sideAtCard(card.beforeSide, card);
             const afterStart = sideAtCard(card.afterSide, card);
-            const placeSide = (element, { x, y }) => element.setAttribute("transform", `translate(${x} ${y})`);
+            const placeSide = (element, { x, y, scale = 1 }) => element.setAttribute("transform", `translate(${x} ${y}) scale(${scale})`);
             const lerp = (a, b, t) => a + (b - a) * t;
-            const moveSide = (element, from, to, t) => placeSide(element, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) });
+            const moveSide = (element, from, to, t) => placeSide(element, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t), scale: lerp(from.scale, to.scale, t) });
             placeSide(before, beforeStart);
             placeSide(after, afterStart);
             workspaceRewriteFlight = flight;

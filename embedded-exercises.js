@@ -34,7 +34,7 @@
         const hint = document.createElement('p');
         hint.className = 'inline-exercise-hint';
         hint.textContent = matching ? 'Choose a matching diagram from each column.'
-            : 'Tap an expression you are entering to finish. Click or drag within a finished expression to select. Drag elsewhere, including on the tools, to scroll the page. Use the menu above the expression to resize the expression or tools independently.';
+            : 'Tap an expression you are entering to finish. Click or drag within a finished expression to select. Drag elsewhere, including on the tools, to scroll the page. Use Size above the expression to choose a percentage; oversized parts shrink independently to fit. The toolbar you use stays steady while the expression changes.';
         player.append(title, frame, hint);
         frames.add(frame);
         if (eager || !observer) load(frame);

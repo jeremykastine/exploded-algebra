@@ -6,7 +6,7 @@ from disk (file://) or when hosted, for example on GitHub Pages.
 FREE PLAY
 
 Free Play is separate from the five JSON exercise modes. Build an origin,
-transform it, and use Download JSON on the top bar. The current
+transform it, and choose Download JSON from Menu above the expression. The current
 completed expression becomes the destination. Finish the current entry or
 transformation before downloading. The session continues after downloading.
 
@@ -159,9 +159,9 @@ WORKSPACE AND EXPRESSION ENTRY
 
 Free Play, JSON exercises and embedded examples share one integrated workspace.
 Direct exercise URLs load that same layout, with no opening pan or separate
-origin/destination cards. A six-column bar above the expression contains Undo,
-Size −, Size +, Reset, Rewrites and Download JSON. It aligns with the six columns
-of tools below; no workspace menu needs to be opened.
+origin/destination cards. Three double-width controls above the expression align
+with the six tool columns: Menu on the left, Size in the middle, Undo on the
+right. Menu contains Reset, rewrite policy and Download JSON.
 Free Play starts directly in the expression builder. The home-page Free Play,
 JSON import and Matching Practice controls open their activity in place.
 
@@ -174,22 +174,34 @@ automatically without another press. This applies to three or more pieces,
 including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
-The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. The next supplied rewrite displays the pre card directly beneath the Manual
-Rewrite pencil and the post card below and to the left of pre, with no
-connecting lines. Each card keeps its own size. With a matching selection,
-tap the pencil or either card: pre flies into the selection and disappears,
-leaving a blank that resizes; post then flies in and disappears, leaving its
-expression. Post waits at its source while pre moves. Neither card flies away
-after arrival. Completed pairs disappear; Undo restores both cards and the
-previous expression. Reduced motion applies the rewrite immediately.
+The current expression floats on a transparent background without an enclosing
+box. The next given rewrite shows pre directly beneath the pencil and post
+directly beneath pre. All three share their right edge, with a small gap between
+them. Each card keeps its own dimensions. Unavailable cards have dotted rounded
+outlines; matching, actionable cards have solid rounded outlines. Stationary
+cards remain transparent. During a rewrite, the cards have opaque white faces
+and pass above the tools on a separate foreground layer. Pre arrives and
+disappears, the blank resizes, and post arrives and disappears while leaving
+its expression. Neither card flies away after arrival. Undo restores the pair;
+reduced motion applies the replacement immediately.
 
-The expression and tools stay horizontally centered and share one size.
-The top bar's − and + buttons step through 50%, 75%, 100%, 150% and 200%.
-The + button shows the actual percentage. If either the expression or the tools
-reaches the available screen width or height, both stop at the same scale and
-further enlargement is disabled. Rewrites switches between constants only and
-all equivalent rewrites in Free Play. In an exercise that control stays in its
-column but is disabled because the mode determines the rewrite policy.
+Size offers 50%, 75%, 100%, 125%, 150%, 175% and 200%. This is the nominal size,
+which remains selected even when a part needs to fit. An oversized expression,
+toolbar or given card shrinks independently and uniformly to fit its available
+width; other parts retain the chosen size. Vertical and horizontal scale always
+change by the same factor. The workspace remains horizontally centered.
+Rewrites switches between constants only and all equivalent rewrites in Free
+Play; an exercise fixes its rewrite policy.
+
+The toolbar used for an action stays at the same vertical screen position
+throughout the action and every animation frame. The lower toolbar anchors
+expression-entry and tool actions; the top toolbar anchors Undo, sizing and
+menu actions. Layout updates and page-scroll compensation happen before paint.
+Embedded height is updated synchronously with scrolling the reading page.
+At scroll boundaries, a workspace offset or trailing scroll buffer supplies the
+necessary room. Manual scrolling releases the hold. Offset space is included
+in the embedded player's height, and ordinary page scrolling remains available.
+
 Both the action tools and expression builder use a six-column, three-row grid.
 The builder's middle three columns contain square 1–9 keys. Inverse and −1
 share the left column; stacked X/Y/Z and 0 share column two; multiplication
@@ -249,18 +261,18 @@ ExplodedAlgebraEmbeds.mount also hosts Free Play, imports and matching on the ho
 
 The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered
-over the centered toolbar. The top − and + size buttons resize both together,
-capped at the reading viewport dimensions. Every
+over the centered toolbar. Size chooses the nominal percentage; oversized
+parts fit independently within the reading viewport width. Every
 animation frame keeps a fixed 16-pixel gap between the expression's lower edge
 and the toolbar.
 The compact height follows the displayed expression, with a 12-pixel buffer below
-the 44-pixel top control row;
+the top control row (44 pixels tall at 100%);
 it does not reserve empty space for expressions in future steps.
 
 Clicking extends a selection; a drag beginning within the expression selects a
 rectangular region. Drags beginning elsewhere, including on tool buttons and
 given cards, scroll the reading page. Taps still activate tools and given cards;
-the menu resizes each element independently. Touch scrolling coasts
+Size selects one nominal percentage, with independent fitting for oversized parts. Touch scrolling coasts
 on release, and the mouse wheel scrolls the page without changing expression zoom.
 Neither gesture pans the embedded workspace. Reset and mode changes stay in the player,
 and downloading JSON never opens a playback tab. The read-aloud
@@ -276,11 +288,16 @@ The three-row action toolbar places addition/multiplication/inverse controls in
 the first two rows, with distribute/factor and the pencil in the bottom row.
 The three-row builder keeps every digit, XYZ, inverse, negative one,
 multiplication and addition. It has no Enter key. Tap the entered expression to finish; the keyboard Enter key
-is also supported. The six top controls stay above the expression. Pre stays
-centered below the pencil, with post below and to its left. Integrated players
+is also supported. Menu, Size and Undo stay above the expression. Pencil, pre
+and post share their right edge in a vertical stack. Integrated players
 reserve room for the cards below the toolbar.
 
 The What is Exploded Algebra page also shows a complete worked simplification of
 2(x+3)+4(5x+1) to 22x+10. Its ten exploded diagrams include the starting expression
 and all nine moves from the first guided tour. Previous/Next, keyboard controls
 and an optional Play button show the route without requiring exercise input.
+
+node tests/validate-toolbar-anchors-browser.js checks every painted animation
+frame against the initiating toolbar position, standalone scroll boundaries,
+synchronous embedded heights, manual-scroll release, independent fitting,
+card availability outlines and opaque flights above the tools.

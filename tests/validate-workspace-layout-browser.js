@@ -49,10 +49,10 @@ async function checkLayout(frame,builder=false){
     const controls=await frame.locator('#workspaceToolbar > button').evaluateAll(buttons=>buttons.map(button=>{
         const r=button.getBoundingClientRect();return {action:button.dataset.workspaceAction,left:r.left,width:r.width,top:r.top};
     }));
-    assert.deepEqual(controls.map(c=>c.action),['undoExpression','sizeDown','sizeUp','resetRun','toggleRewritePolicy','downloadJson']);
-    for(let i=0;i<6;i++){
-        close(controls[i].left,g.toolbar.left+i*g.toolbar.width/6,'Top controls line up with the six columns');
-        close(controls[i].width,g.toolbar.width/6,'Each top control fills one column');
+    assert.deepEqual(controls.map(c=>c.action),['toggleMenu','toggleSize','undoExpression']);
+    for(let i=0;i<3;i++){
+        close(controls[i].left,g.toolbar.left+i*g.toolbar.width/3,'Top controls line up with the six columns');
+        close(controls[i].width,g.toolbar.width/3,'Each top control fills one column');
         close(controls[i].top,g.header.top,'Top controls share one row');
     }
     assert.equal(await frame.locator('#workspaceUtilityMenuToggle').count(),0);
@@ -109,10 +109,10 @@ async function checkLayout(frame,builder=false){
             await page.setViewportSize(size);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
             await checkLayout(page,true);
         }
-        await page.locator('[data-workspace-action="sizeUp"]').focus();await page.keyboard.press('Space');
-        assert((await state(page)).building,'Space on a top control keeps entry active');
-        await page.locator('[data-workspace-action="sizeDown"]').focus();await page.keyboard.press('Enter');
-        assert((await state(page)).building,'Enter on a top control keeps entry active');
+        await page.locator('#workspaceSizeToggle').focus();await page.keyboard.press('Space');
+        assert((await state(page)).building,'Opening size choices keeps entry active');
+        await page.locator('[data-workspace-action="sizePreset"][data-size="1"]').focus();await page.keyboard.press('Enter');
+        assert((await state(page)).building,'Choosing a size keeps entry active');
         await checkLayout(page,true);
         await page.locator('[data-builder-action="digit"][data-value="9"]').click();
         await page.locator('#workspaceToolbar [data-workspace-action="undoExpression"]').click();
@@ -131,6 +131,7 @@ async function checkLayout(frame,builder=false){
         assert((await state(page)).building,'A drag across the entry does not finish');
         await tapEntry(page);
         assert.equal((await state(page)).text,'((2)+(3))');await checkLayout(page);
+        await page.locator('#workspaceMenuToggle').click();
         const downloadPromise=page.waitForEvent('download');
         await page.locator('[data-workspace-action="downloadJson"]').click();
         const download=await downloadPromise;
@@ -185,6 +186,6 @@ async function checkLayout(frame,builder=false){
         await frame.frameLocator('iframe').locator('.rewrite-matching-card').first().waitFor();
         assert.equal(page.url(),base+'/index.html');assert.equal(page.context().pages().length,1);
         assert.deepEqual(errors,[]);
-        console.log('Default integrated links, six top controls, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
+        console.log('Default integrated links, three double-width top controls, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -77,8 +77,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const build = (action, value = '') => page.evaluate(([a, v]) => testSession.performBuilderAction(a, v), [action, value]);
         const select = (p, f = 0, l = f) => page.evaluate(([p, f, l]) => testSession.select(p, f, l), [p, f, l]);
         // View timing is covered by validate-workspace-layout-browser.js.
-        const launch = mode => page.evaluate(([data, mode]) => { testSession.launch(data, mode); testSession.skipIntroduction(); }, [fixture, mode]);
+        const launch = mode => page.evaluate(([data, mode]) => { ExplodedAlgebraCompact.workspace.releaseAnchor(); testSession.launch(data, mode); testSession.skipIntroduction(); window.scrollTo(0,0); }, [fixture, mode]);
         const settle = () => page.waitForFunction(() => !testSession.busy());
+        const openMenu=async(frame=page)=>{if(await frame.locator('#workspaceMenuToggle').getAttribute('aria-expanded')!=='true')await frame.locator('#workspaceMenuToggle').click();};
         const follow = async () => {
             await page.evaluate(() => testSession.skipIntroduction());
             for (let i = 0; i < 300 && !(await state()).complete; i++) {
@@ -165,7 +166,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.setViewportSize({width:1100,height:800});await nextFrame();
         const initialToolbar=await toolbarRect(),initialExpression=await box();
         assert.equal(await page.locator('[data-palette-handle]').count(),0);
-        await page.locator('[data-workspace-action="sizeDown"]').click();
+        await page.locator('#workspaceSizeToggle').click();
+        await page.locator('[data-workspace-action="sizePreset"][data-size="0.75"]').click();
         const resizedToolbar=await toolbarRect(),resizedExpression=await box();
         closeTo(resizedToolbar.width,initialToolbar.width*.75,'Size buttons resize the tools');
         closeTo(resizedExpression.width,initialExpression.width*.75,'The same size resizes the expression');
@@ -195,7 +197,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert(fixture.interactions.some(e => e.type === 'click'));
         assert.deepEqual(fixture.rewrites, [['((2)+(3))', '(5)']]);
         // Download is JSON, not a URL, and does not navigate.
-        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download JSON', exact: true }).click()]);
+        await openMenu(page);
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Download JSON', exact: true }).click()]);
         assert(download.suggestedFilename().endsWith('.json'));
         const stream = await download.createReadStream(); let downloaded = '';
         for await (const chunk of stream) downloaded += chunk;
@@ -215,10 +218,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(await playback.evaluate(() => testSession.state().text), fixture.origin);
         assert.equal((await state()).mode, null, 'The author remains in Free Play');
         // The same Reset menu item creates a fresh Free Play expression without a mode prompt.
-        assert.equal(await page.getByRole('button',{name:'Reset',exact:true}).count(),1);
+        await openMenu(page);
+        assert.equal(await page.getByRole('menuitem',{name:'Reset',exact:true}).count(),1);
         assert.equal(await page.getByRole('button',{name:'Free Play / New Expression',exact:true}).count(),0);
         assert.equal(await page.getByRole('button',{name:'Change Playback Mode…',exact:true}).count(),0);
-        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        await openMenu(page);
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
         assert((await state()).building);
         assert.equal(await page.locator('#exerciseModeDialog').isVisible(),false);
         await build('digit','9'); await build('submit');
@@ -226,9 +231,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         assert.equal(fresh.origin,'(9)'); assert.equal(fresh.destination,'(9)');
         assert.equal(fresh.solution.length,0,'Reset clears the previous solution recording');
         // Reset also clears an unfinished initial entry.
-        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        await openMenu(page);
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
         await build('digit','7');
-        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        await openMenu(page);
+        await page.getByRole('menuitem',{name:'Reset',exact:true}).click();
         await build('digit','8'); await build('submit');
         assert.equal((await state()).text,'(8)');
 
@@ -239,7 +246,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         });
         const openReset = async () => {
             const currentMode = await playback.evaluate(() => testSession.state().mode);
-            await playback.getByRole('button', {name: 'Reset', exact:true}).click();
+            await openMenu(playback);
+            await playback.getByRole('menuitem', {name: 'Reset', exact:true}).click();
             assert(await playback.locator('#exerciseModeRestartNote').isVisible());
             assert.equal(await playback.locator('#exerciseModeSelect').inputValue(),currentMode,'Reset keeps the current mode selected');
         };
@@ -316,10 +324,13 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         const checkPair=async()=>{
             assert.equal(await pre().count(),1);assert.equal(await post().count(),1);
             const button=await pencil().boundingBox(),before=await pre().boundingBox(),after=await post().boundingBox();
-            closeTo(before.x+before.width/2,button.x+button.width/2,'Pre is centered below pencil');
-            closeTo(before.y,button.y+button.height+20,'Pre has a small buffer below the pencil');
-            assert(after.x+after.width<before.x,'Post is entirely to the left of pre');
-            assert(after.y>before.y+before.height,'Post is below pre');
+            closeTo(before.x+before.width,button.x+button.width,'Pre shares the pencil right edge');
+            closeTo(after.x+after.width,button.x+button.width,'Post shares the pencil right edge');
+            closeTo(before.y,button.y+button.height+12,'Pre has a small buffer below the pencil');
+            closeTo(after.y,before.y+before.height+12-1.5,'Post has a buffered gap below the pre outline');
+            const available=await page.locator('.workspace-rewrite-card').getAttribute('aria-disabled')==='false';
+            const outlines=await page.locator('.workspace-rewrite-card-face').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).strokeDasharray));
+            assert(outlines.every(d=>available?d==='none':d!=='none'),'Outlines show whether the pair is usable');
             assert.equal(await page.locator('.workspace-rewrite-connector').count(),0,'Given cards have no connecting lines');
         };
         await checkPair();
@@ -347,7 +358,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         assert.equal((await state()).index,1,'A touch tap on post applies the pair');
         await page.evaluate(()=>testSession.undo());await checkPair();
-        console.log('Pre below pencil, post below and left, no connecting lines, mouse/touch/keyboard activation and Undo passed.');
+        console.log('Pre below pencil, right-aligned stacked cards, dotted/solid outlines, mouse/touch/keyboard activation and Undo passed.');
         await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
@@ -486,7 +497,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(styles.faces.length,2);
             for(const face of styles.faces) {
                 assert.equal(face.fill,'none','The given card has a transparent background');
-                assert.equal(face.stroke,'none','The given card has no surrounding box');
+                assert.notEqual(face.stroke,'none','Available cards have a solid rounded outline');
             }
             await card.locator('.workspace-rewrite-card-hit-area').click();
             await settle();
@@ -513,7 +524,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await launch('tour-mode-b'); await follow();
         const bar = await page.locator('#workspaceToolbar').boundingBox();
         assert(bar.x>=0 && bar.x+bar.width<=360,'Top controls fit a phone');
-        assert.equal(await page.locator('#workspaceToolbar > button').count(),6);
+        assert.equal(await page.locator('#workspaceToolbar > button').count(),3);
         await page.setViewportSize({width: 1100, height: 800});
         // Each selection activity targets the final region, with free attempts and resets.
         const selectStep=(expression,path,firstPart=0,lastPart=firstPart,clicks=[{path,firstPart,lastPart}])=>({type:'select',expression,path,firstPart,lastPart,clicks});
@@ -690,9 +701,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         }
         // Free Play can switch pencil policy; it remains separate from the JSON modes.
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
-        await page.getByRole('button', { name: 'Allow All Equivalent Rewrites', exact: true }).click();
+        await openMenu(page);
+        await page.getByRole('menuitem', { name: 'Allow All Equivalent Rewrites', exact: true }).click();
         assert.equal((await state()).policy, "all");
-        await page.getByRole('button', { name: 'Allow Constant Rewrites Only', exact: true }).click();
+        await openMenu(page);
+        await page.getByRole('menuitem', { name: 'Allow Constant Rewrites Only', exact: true }).click();
         assert.equal((await state()).policy, "constant");
         // Given cards disappear at their targets, leaving a blank and then the replacement.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -774,8 +787,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','2'); await build('submit');
         await page.evaluate(() => { window.savedOpenForTest = window.open; window.open = () => null; });
+        await openMenu(page);
         const [blockedDownload] = await Promise.all([
-            page.waitForEvent('download'), page.getByRole('button', {name:'Download JSON', exact:true}).click()
+            page.waitForEvent('download'), page.getByRole('menuitem', {name:'Download JSON', exact:true}).click()
         ]);
         assert(blockedDownload.suggestedFilename().endsWith('.json'));
         assert.equal(page.url(), base);

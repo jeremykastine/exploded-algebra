@@ -43,11 +43,13 @@ assert(!playerJs.includes("ASSISTANCE_MODES.unguided"), "The player must offer o
 assert(!playerJs.includes("finalOnlyMode") && !playerJs.includes("ASSISTANCE_MODES.low"), "The removed low/final-only behavior must not remain");
 assert(playerHtml.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'));
 assert(playerHtml.includes('grid-template-rows: repeat(4, minmax(0, 1fr));'));
-const workspaceControls = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)<div id="leftPanel"/)[1];
+const workspaceControls = playerHtml.match(/id="workspaceToolbar"[^>]*>([\s\S]*?)<div id="workspaceMenuOptions"/)[1];
 assert.deepEqual(Array.from(workspaceControls.matchAll(/data-workspace-action="([^"]+)"/g), match=>match[1]),
-    ['undoExpression','sizeDown','sizeUp','resetRun','toggleRewritePolicy','downloadJson']);
-assert(!workspaceControls.includes('role="menu"') && !workspaceControls.includes('role="menuitem"'), 'Top controls have no workspace menu');
-assert(playerJs.includes('const WORKSPACE_SIZE_PRESETS = [.5, .75, 1, 1.5, 2];'));
+    ['toggleMenu','toggleSize','undoExpression']);
+const menu = playerHtml.match(/id="workspaceMenuOptions"[^>]*>([\s\S]*?)<\/div>/)[1];
+assert.deepEqual(Array.from(menu.matchAll(/data-workspace-action="([^"]+)"/g),match=>match[1]),['resetRun','toggleRewritePolicy','downloadJson']);
+assert(playerJs.includes('const WORKSPACE_SIZE_PRESETS = [.5, .75, 1, 1.25, 1.5, 1.75, 2];'));
+assert(playerJs.includes('function setWorkspacePopover(kind)'));
 assert(!playerHtml.includes('data-workspace-action="newExpression"') && !playerHtml.includes('data-workspace-action="changePlaybackMode"'));
 assert(!playerHtml.includes('id="restartProblemDialog"') && !playerHtml.includes('id="settingsPanel"'));
 assert(!playerHtml.includes('id="exerciseCompletionPanel"') && !playerHtml.includes('id="modeChoiceBackdrop"'));
@@ -91,7 +93,7 @@ assert(!introductionHtml.includes("intro-levels/") && introductionHtml.includes(
     "The introduction must link to the default player");
 assert(introductionHtml.includes('const inverse = argument => ({ type: "inv"'), "The expanded Introduction must render inverse expressions");
 assert(introductionHtml.includes('const negativeSection = addSection("Negatives and the negative unit"') && introductionHtml.includes('const exponentSection = addSection("Exponents as repeated multiplication"') && introductionHtml.includes('const inverseSection = addSection("Division and the inverse operator"'), "The three former outlines must be full narrative sections");
-assert(!playerHtml.includes('id="workspaceUtilityMenuToggle"') && !playerHtml.includes('id="settingsButton"'), "The top bar has no hamburger or settings button");
+assert(!playerHtml.includes('id="workspaceUtilityMenuToggle"') && !playerHtml.includes('id="settingsButton"'), "The retired hamburger and settings controls are absent");
 assert(!playerHtml.includes('data-workspace-setting='), "All settings controls must be removed");
 assert(!playerHtml.includes('data-workspace-setting="steps-text-size"'), "The removed conventional history panel must not retain a text-size setting");
 assert(!playerHtml.includes('data-workspace-setting="child-alignment"'));
@@ -228,7 +230,7 @@ assert(playerJs.includes("const effectiveSize = Math.max(10, content.clientWidth
 assert(!playerJs.includes("mainButtonSize"));
 assert(!playerHtml.includes("Button size"));
 assert(!playerJs.includes("function installFloatingPaletteInteractions()"));
-assert(playerJs.includes("function changeWorkspaceSize(direction)"));
+assert(playerJs.includes("function updateWorkspaceSizeControls()"));
 assert(playerJs.includes("function getFloatingPaletteViewportBounds()"));
 assert(playerJs.includes("function updateWorkspaceSizeControls()"));
 assert(!playerHtml.includes("data-palette-handle="));

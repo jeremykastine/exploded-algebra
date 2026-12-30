@@ -95,6 +95,8 @@ const bounds = { left: 250, top: 150, right: 400, bottom: 240 };
 const group = name => ({ setAttribute(key, value) { positions[name] = value; } });
 scope.window.matchMedia = () => ({ matches: reducedMotion });
 Object.assign(scope, {
+  workspaceRewriteOverlay: {setAttribute(){}},
+  workspaceRewriteOverlayContent: {replaceChildren(){}},
   workspaceRewriteFlight: null,
   workspaceRewriteLists: {
     cards, bounds,
