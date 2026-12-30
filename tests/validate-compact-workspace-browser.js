@@ -94,7 +94,7 @@ const anchored=view=>{
         }
         assert((await page.evaluate(()=>compactCheck.state())).complete,'The entire embedded tour reaches its destination');
         await page.goto(base+'/What-is-exploded-algebra.html');
-        assert.equal(await page.locator('.inline-exercise iframe').count(),3);
+        assert.equal(await page.locator('.inline-exercise iframe').count(),4);
         assert.equal(await page.locator('a[href*="exploded-algebra.html?file="]').count(),0,'Tour references are replaced inline');
         await page.locator('.inline-exercise iframe').first().scrollIntoViewIfNeeded();
         await page.waitForFunction(()=>document.querySelector('.inline-exercise iframe')?.contentWindow?.compactCheck?.state().next);
