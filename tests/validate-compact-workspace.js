@@ -112,8 +112,8 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
 // Card coordinates cancel pan and keep the card below, and centered on, the pencil.
 const cardPositions={};
 let layoutCalls=0, compactReserve=0, pencilWidth=80;
-const before={width:70,height:40,element:{}},after={width:90,height:90,element:{}};
-const card={width:90,height:154,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
+const before={x:98,y:0,width:70,height:40,element:{}},after={x:0,y:48,width:90,height:90,element:{}};
+const card={width:168,height:138,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
     element:{lastChild:before.element,setAttribute(name,value){cardPositions[name]=value;},
         replaceChildren(...children){this.lastChild=children.at(-1);}}};
 const panel={dataset:{}};
@@ -137,9 +137,9 @@ for(const embedded of [false,true]){
         positioning.workspaceZoom=zoom;
         positioning.positionNextWorkspaceRewrite();
         const button=pencil.getBoundingClientRect();
-        close(card.x*zoom+42+7+card.width*zoom/2,button.left+button.width/2);
-        close(card.y*zoom-99+11,button.bottom);
-        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+(embedded?0:8));
+        close((card.x+before.x)*zoom+42+7+before.width*zoom/2,button.left+button.width/2);
+        close(card.y*zoom-99+11,button.bottom+20);
+        assert.equal(embedded?compactReserve:Number(panel.dataset.rewriteFooterHeight),card.height*zoom+20+(embedded?0:8));
         if(!embedded)close(card.y*zoom-99+11+card.height*zoom,792);
     }
     pencilWidth=0;positioning.positionNextWorkspaceRewrite();

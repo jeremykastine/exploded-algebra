@@ -10,7 +10,7 @@ const instrumented=source.replace('        let expressionRoot = null;',`
         window.integratedCheck={
             state:()=>({text:expressionRoot&&expressionToFullyParenthesizedText(expressionRoot),building:buildingStartingExpression,
                 next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
-                busy:!!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
+                busy:!!workspaceRewriteFlight || !!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
                     !!uiState.commuteAnimation&&uiState.commuteAnimation.frameId!==null}),
             replay:replayGuidedActionForUndo
         };

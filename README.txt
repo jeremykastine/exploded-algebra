@@ -172,12 +172,14 @@ automatically without another press. This applies to three or more pieces,
 including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
-The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. The next supplied rewrite displays both pre and post cards stacked beneath the
-Manual Rewrite pencil. Short vertical lines connect pencil to pre and pre to
-post. Each card keeps its own size, centered under the pencil. With a matching
-selection, tap the pencil or either card to replace the selected expression
-instantly. No cards fly into the expression and no blank slot is animated.
-Completed pairs disappear; Undo restores the pair and the previous expression.
+The workspace background is transparent, with no enclosing box around the current expression. Given pre and post cards also have transparent backgrounds and no borders. The next supplied rewrite displays the pre card directly beneath the Manual
+Rewrite pencil and the post card below and to the left of pre, with no
+connecting lines. Each card keeps its own size. With a matching selection,
+tap the pencil or either card: pre flies into the selection and disappears,
+leaving a blank that resizes; post then flies in and disappears, leaving its
+expression. Post waits at its source while pre moves. Neither card flies away
+after arrival. Completed pairs disappear; Undo restores both cards and the
+previous expression. Reduced motion applies the rewrite immediately.
 
 The expression and tools stay horizontally centered. Resize expression and
 Resize toolbar in the top menu independently choose 50%, 75%, 100%, 150% or

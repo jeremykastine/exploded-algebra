@@ -65,7 +65,7 @@ for (const [from, to] of [
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 
 for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceEndpointPositions', 'shiftWorkspaceRewriteLists',
-  'playNextWorkspaceRewrite',
+  'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite', 'makeWorkspaceRewriteDisplayRoot',
   'findPathToNode', 'getNodeAtPath']) load(name);
 vm.runInContext(source.match(/const REWRITE_(?:LIST|COLUMN|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
 const frames = new Map();
@@ -137,7 +137,7 @@ Object.assign(scope, {
   cancelAnimationFrame(id) { frames.delete(id); },
   commitRestrictedNumericalRewrite(selected, options) {
     assert(scope.getMatchingPlaybackRewrite(selected));
-    assert.equal(options,undefined,'Given rewrites have no animation options');
+    assert.equal(options?.preserveWorkspaceRewrite, reducedMotion ? undefined : true);
     scope.numericalRewriteIndex++;
     scope.workspaceRewriteLists.bounds = { ...bounds, right: 380, bottom: 220 };
     scope.workspaceRewriteLists.endpoints = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, scope.numericalRewriteIndex);
@@ -162,25 +162,55 @@ assert.equal(scope.playNextWorkspaceRewrite(scope.textToExpression('(2)')), fals
 scope.expressionRoot = scope.textToExpression(data.s);
 scope.selection.node = scope.expressionRoot.args[0];
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
-assert.equal(commits,1,'A rewrite commits synchronously');
-assert.equal(frames.size,0,'Given rewrites schedule no animation frames');
-assert.deepEqual(phases,[],'Given rewrites have no animation phases');
-assert.equal(scope.numericalRewriteIndex,1,'The supplied rewrite is consumed immediately');
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), false, 'The same card cannot start twice');
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-before');
+tick(0); tick(450);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
+assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
+assert.equal(visibility.before, 'hidden', 'The pre card disappears at the slot');
+assert.equal(visibility.after, undefined, 'The post card stays visible at its source while the blank resizes');
+const landedBefore = positions.before;
+const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
+assert.equal(blank.animationWidth, 20);
+tick(0); tick(160);
+assert.equal(blank.animationWidth, 26);
+assert.equal(blank.animationHeight, 12);
+tick(160);
+assert.equal(blank.animationWidth, 32);
+assert.equal(blank.animationHeight, 4);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-after');
+assert.equal(visibility.after, undefined, 'The post card becomes visible for its approach');
+assert.equal(positions.before, landedBefore, 'The pre card never departs from the slot');
+assert.equal(commits, 0);
+tick(0); tick(450);
+assert.equal(commits, 1);
+assert.equal(visibility.after, 'hidden', 'The post card disappears as its expression is deposited');
+assert.equal(scope.workspaceRewriteFlight, null);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
+assert.equal(spritesRemoved, 2);
+assert.deepEqual(phases, ['approach-before', 'resize-blank', 'approach-after', null], 'Neither card has a departure phase');
 assert.equal(positions.original, 'translate(250 -1050)');
 assert.equal(positions.destination, 'translate(250 -450)');
 const end = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, cards.length);
 assert.equal(end.destination.y, bounds.top - 600, 'Destination stays one screen above current');
-scope.uiState.stage='builder';
-assert.equal(scope.playNextWorkspaceRewrite(selectedSix),false,'Rewrites cannot interrupt expression entry');
-scope.uiState.stage='idle';
-scope.uiState.simpleToolAnimation={};
-assert.equal(scope.playNextWorkspaceRewrite(selectedSix),false,'Rewrites cannot interrupt another tool animation');
-scope.uiState.simpleToolAnimation=null;
-scope.numericalRewriteIndex=0;
-reducedMotion=true;
-assert.equal(scope.playNextWorkspaceRewrite(selectedSix),true);
-assert.equal(commits,2,'Reduced motion uses the same instant replacement');
-assert.equal(frames.size,0);
+scope.numericalRewriteIndex = 0;
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+scope.clearWorkspaceRewriteFlight();
+tick(2000);
+assert.equal(commits, 1, 'Cancelling during approach leaves the rewrite unused');
+for (const phase of ['resize-blank', 'approach-after']) {
+  assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+  tick(0); tick(450);
+  if (phase === 'approach-after') { tick(0); tick(320); }
+  assert.equal(scope.workspaceSvg.dataset.rewritePhase, phase);
+  scope.clearWorkspaceRewriteFlight();
+  tick(2000);
+  assert.equal(commits, 1, `Cancelling during ${phase} leaves the rewrite unused`);
+}
+reducedMotion = true;
+assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
+assert.equal(scope.workspaceRewriteFlight, null);
+assert.equal(commits, 2, 'Reduced motion applies immediately');
 
 reducedMotion = false;
 scope.hideFloatingMenu = () => {};
@@ -360,4 +390,4 @@ assert.equal(scope.captureSimpleToolTransition(), null, 'Tour compilation and Un
 scope.compilingMoves = false;
 reducedMotion = true;
 assert.equal(scope.captureSimpleToolTransition(), null);
-console.log('Playback layout, instant given rewrites, distribution, commute, and inverse transitions in both tours passed.');
+console.log('Playback layout, card arrival/disappearance/cancellation, distribution, commute, and inverse transitions in both tours passed.');

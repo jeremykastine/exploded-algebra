@@ -47,7 +47,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const start = screen(box.left,box.top), end = screen(box.right,box.bottom);
                 return {x:start.x,y:start.y,width:end.x-start.x,height:end.y-start.y};
             },
-            busy: () => !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
+            busy: () => !!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation || uiState.previewTimerId !== null || uiState.postviewTimerId !== null || (uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null),
             commute: recordCommutePermutationChoice, restart: resetCurrentRun
         };
         let expressionRoot = null;`);
@@ -315,7 +315,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Every supplied rewrite can be chosen in any order; Undo restores card ordering.
         fixture = { ...fixture, origin: '((1+2)*(3+4))', destination: '(3*7)', rewrites: [['(1+2)', '(3)'], ['(3+4)', '(7)']] };
         await launch('have-some-rewrites-mode');
-        // Both cards are always visible in a connected vertical stack.
+        // Pre is beneath the pencil; post sits to its lower left without lines.
         const pencil=()=>page.locator('[data-contextual-manual-rewrite]');
         const pre=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="before"]');
         const post=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]');
@@ -323,17 +323,10 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             assert.equal(await pre().count(),1);assert.equal(await post().count(),1);
             const button=await pencil().boundingBox(),before=await pre().boundingBox(),after=await post().boundingBox();
             closeTo(before.x+before.width/2,button.x+button.width/2,'Pre is centered below pencil');
-            closeTo(after.x+after.width/2,button.x+button.width/2,'Post is centered below pencil');
-            assert(before.y>button.y+button.height&&after.y>before.y+before.height,'Pre and post are vertically separated');
-            const lines=await page.locator('.workspace-rewrite-connector').evaluateAll(lines=>lines.map(line=>{
-                const r=line.getBoundingClientRect();return {x:r.x,top:r.top,bottom:r.bottom,height:r.height};
-            }));
-            assert.equal(lines.length,2);
-            closeTo(lines[0].top,button.y+button.height,'First connector begins at pencil');
-            closeTo(lines[0].bottom,before.y,'First connector ends at pre');
-            closeTo(lines[1].top,before.y+before.height,'Second connector begins at pre');
-            closeTo(lines[1].bottom,after.y,'Second connector ends at post');
-            assert(lines.every(line=>line.height>0&&line.height<=24.1),'Connectors are short');
+            closeTo(before.y,button.y+button.height+20,'Pre has a small buffer below the pencil');
+            assert(after.x+after.width<before.x,'Post is entirely to the left of pre');
+            assert(after.y>before.y+before.height,'Post is below pre');
+            assert.equal(await page.locator('.workspace-rewrite-connector').count(),0,'Given cards have no connecting lines');
         };
         await checkPair();
         assert.equal(await pencil().isDisabled(),true,'No selection keeps actions inactive while both cards remain visible');
@@ -360,7 +353,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         assert.equal((await state()).index,1,'A touch tap on post applies the pair');
         await page.evaluate(()=>testSession.undo());await checkPair();
-        console.log('Connected pre/post cards, viewport changes, instant mouse/touch/keyboard activation and Undo passed.');
+        console.log('Pre below pencil, post below and left, no connecting lines, mouse/touch/keyboard activation and Undo passed.');
         await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
@@ -711,7 +704,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.locator('#workspaceUtilityMenuToggle').click();
         await page.getByRole('menuitem', { name: 'Allow Constant Rewrites Only', exact: true }).click();
         assert.equal((await state()).policy, "constant");
-        // Given rewrites commit in the same turn even when animations are enabled.
+        // Given cards disappear at their targets, leaving a blank and then the replacement.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const workspace = page.locator('#expressionWorkspaceSvg');
         for (const mode of ['have-some-rewrites-mode', 'tour-mode-b']) {
@@ -721,17 +714,32 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                         selectStep(origin, [], 0, lastPart), {type:'tool', tool:'numericalRewrite'},
                         {type:'builder', action:'submit', flowVersion:5, numericalRewrite:{from:origin, to:destination}}
                     ] };
-                await launch(mode);await select([],0,lastPart);
-                const result=await page.evaluate(()=>({applied:testSession.rewrite(),state:testSession.state(),busy:testSession.busy()}));
-                assert(result.applied&&result.state.complete,'Replacement and completion happen synchronously');
-                assert.equal(!!result.busy,false,'Given replacements never enter an animation');
-                assert.equal(await workspace.getAttribute('data-rewrite-phase'),null);
-                assert.equal(await page.locator('.workspace-rewrite-flying, .workspace-rewrite-slot').count(),0);
-                assert.equal(await page.locator('.workspace-rewrite-card').count(),0,'Completed pair disappears immediately');
-                await page.evaluate(()=>testSession.undo());
-                assert.equal((await state()).complete,false);assert.equal(await pre().count(),1);assert.equal(await post().count(),1);
+                await launch(mode);
+                await select([], 0, lastPart);
+                await page.evaluate(() => {
+                    window.rewriteObserver?.disconnect();
+                    window.rewritePhases = [];
+                    window.rewriteObserver = new MutationObserver(() => {
+                        rewritePhases.push(document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase ?? null);
+                    });
+                    rewriteObserver.observe(document.getElementById('expressionWorkspaceSvg'),
+                        {attributes:true, attributeFilter:['data-rewrite-phase']});
+                });
                 await page.locator('.workspace-rewrite-card-hit-area').click();
-                assert((await state()).complete,'A restored pair applies by click');
+                assert.equal(await workspace.getAttribute('data-rewrite-phase'), 'approach-before');
+                assert.equal((await state()).complete, false);
+                await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'resize-blank');
+                assert.equal(await page.locator('.workspace-rewrite-slot').count(), 1, 'The pre card leaves an empty slot');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="before"]').getAttribute('visibility'), 'hidden');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), null, 'Post waits visibly at its source');
+                await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'approach-after');
+                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), null);
+                assert.equal((await state()).complete, false, 'The expression changes when the post card arrives');
+                await settle();
+                assert((await state()).complete);
+                assert.equal(await page.locator('.workspace-rewrite-flying, .workspace-rewrite-slot').count(), 0, 'The cards and blank disappear, leaving the expression');
+                assert.deepEqual(await page.evaluate(() => rewritePhases), ['approach-before', 'resize-blank', 'approach-after', null],
+                    'Cards have no departure flight');
             }
         }
         // Combining and separating inverses animate in both tours, including after Undo.
@@ -772,7 +780,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 await page.emulateMedia({reducedMotion:'no-preference'});
             }
         }
-        console.log('Given rewrites replace instantly; inverse animations run in both tours with Undo and reduced motion.');
+        console.log('Given rewrites animate on arrival; inverse animations run in both tours with Undo and reduced motion.');
         await page.goto(base); await page.waitForFunction(() => window.testSession?.state().building);
         await build('digit','2'); await build('submit');
         await page.evaluate(() => { window.savedOpenForTest = window.open; window.open = () => null; });

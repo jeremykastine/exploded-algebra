@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(root,'exploded-algebra-tool.js'),'utf8'
 const instrumented = source.replace('        let expressionRoot = null;', `
         window.compactCheck = {
             state: () => ({building:buildingStartingExpression,text:getExpressionTextForTrace(),next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),introduction:workspaceIntroduction,
-                busy:!!uiState.simpleToolAnimation || !!uiState.distributionAnimation ||
+                busy:!!workspaceRewriteFlight || !!uiState.simpleToolAnimation || !!uiState.distributionAnimation ||
                     !!uiState.commuteAnimation && uiState.commuteAnimation.frameId !== null}),
             replay:replayGuidedActionForUndo,
             geometry: () => {
@@ -18,7 +18,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const first=screen(box.left,box.top),last=screen(box.right,box.bottom);
                 const toolbar=bottomControlsPanel.getBoundingClientRect();
                 const pencil=mainActionPanel.querySelector('[data-contextual-manual-rewrite]')?.getBoundingClientRect();
-                const card=workspaceRewriteLists?.cards[numericalRewriteIndex]?.hitArea.getBoundingClientRect();
+                const card=workspaceRewriteLists?.cards[numericalRewriteIndex]?.beforeSide.element.getBoundingClientRect();
                 return {left:first.x,top:first.y,right:last.x,bottom:last.y,zoom:workspaceZoom,
                     pencil:pencil&&{left:pencil.left,width:pencil.width,bottom:pencil.bottom},
                     card:card&&{left:card.left,width:card.width,top:card.top},
@@ -33,7 +33,7 @@ const anchored=view=>{
     close(view.top,56,'Only a small buffer remains above the visible expression');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){
-        close(view.card.top,view.pencil.bottom,'The given connectors start below the pencil');
+        close(view.card.top,view.pencil.bottom+20,'The pre card stays below the pencil');
         close(view.card.left+view.card.width/2,view.pencil.left+view.pencil.width/2,'The card is centered on the pencil');
     }
 };

@@ -3879,6 +3879,13 @@
         }
         #expressionWorkspaceSvg:focus { outline: none; }
         #expressionWorkspaceSvg[data-playback-layout] { overflow: visible; }
+        .workspace-rewrite-slot {
+            fill: none;
+            stroke: #637d9a;
+            stroke-width: 1.5;
+            stroke-dasharray: 5 3;
+            pointer-events: none;
+        }
         #svgContainer {
             background-color: transparent;
         }
@@ -3913,12 +3920,7 @@
         .workspace-rewrite-next:focus-visible .workspace-rewrite-card-face {
             stroke-width: 2;
         }
-        .workspace-rewrite-connector {
-            stroke: #77746c;
-            stroke-width: 1;
-            vector-effect: non-scaling-stroke;
-            pointer-events: none;
-        }
+        .workspace-rewrite-in-flight { visibility: hidden; }
         .workspace-rewrite-preview {
             display: inline-grid;
             grid-template-columns: max-content;
@@ -4392,10 +4394,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261230-keypad-instant-rewrites">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261230-diagonal-rewrite-animation">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T13:00-05:00">December 30, 2026 at 1:00 PM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-30T13:11-05:00">December 30, 2026 at 1:11 PM EST</time></p>
     <div class="app-container">
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
             <div id="workspaceUtilityMenu" class="workspace-utility-menu">
@@ -4526,10 +4528,10 @@
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
     <script src="moves-codec.js?v=20261220-rewrite-sequence"></script>
-    <script src="level-transfer.js?v=20261230-keypad-instant-rewrites"></script>
+    <script src="level-transfer.js?v=20261230-diagonal-rewrite-animation"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
-    <script src="compact-workspace.js?v=20261230-keypad-instant-rewrites"></script>
-    <script src="exploded-algebra-tool.js?v=20261230-keypad-instant-rewrites"></script>
+    <script src="compact-workspace.js?v=20261230-diagonal-rewrite-animation"></script>
+    <script src="exploded-algebra-tool.js?v=20261230-diagonal-rewrite-animation"></script>
 
 </body>
 </html>
