@@ -150,6 +150,14 @@ function getInverseFrameThickness(settings) {
     return Math.max(1, getOperatorThickness(settings) * 0.25);
 }
 
+function getInverseCornerRadius(settings) {
+    return getOperatorThickness(settings) * 0.5;
+}
+
+function getInverseLabelFont(settings) {
+    return `bold ${parseFontSize(settings.textFont) * 0.75}px Verdana, Arial, Helvetica, sans-serif`;
+}
+
 function getComponentGap(settings) {
     return settings.bufferSize || settings.debugComponentBuffer || 16;
 }
@@ -1024,18 +1032,37 @@ function measureNodeWithContext(node, drawingContext, settings) {
     } else if (node.type === "inv") {
         const [arg] = node.args;
         const outerPadding = getInverseOuterPadding(settings);
-        const headerHeight = outerPadding * 1.75;
-        const width = Math.max(getOperatorThickness(settings) * 5, arg.layout.width + outerPadding * 2);
+        const frameThickness = getInverseFrameThickness(settings);
+        const labelFont = getInverseLabelFont(settings);
+        const previousFont = drawingContext.font;
+        drawingContext.font = labelFont;
+        const labelMetrics = drawingContext.measureText("INV");
+        drawingContext.font = previousFont;
+        const labelWidth = Math.max(1,
+            Math.abs(labelMetrics.actualBoundingBoxLeft || 0) +
+                Math.abs(labelMetrics.actualBoundingBoxRight || 0) || labelMetrics.width || 0);
+        const labelHeight = Math.max(parseFontSize(labelFont),
+            Math.abs(labelMetrics.actualBoundingBoxAscent || 0) +
+                Math.abs(labelMetrics.actualBoundingBoxDescent || 0));
+        const labelGap = Math.max(frameThickness, getOperatorThickness(settings) * 0.35);
+        const frameTop = labelHeight + labelGap;
+        const headerHeight = frameTop + outerPadding * 1.75;
+        const width = Math.max(getOperatorThickness(settings) * 5,
+            arg.layout.width + outerPadding * 2, labelWidth + frameThickness * 2);
         const operandLeft = (width - arg.layout.width) / 2;
 
-        node.layout.inverseFrameThickness = getInverseFrameThickness(settings);
+        node.layout.inverseFrameThickness = frameThickness;
+        node.layout.inverseCornerRadius = getInverseCornerRadius(settings);
+        node.layout.inverseLabelFont = labelFont;
+        node.layout.inverseLabelHeight = labelHeight;
+        node.layout.inverseFrameTop = frameTop;
         node.layout.inverseHeaderHeight = headerHeight;
         node.layout.inverseOperandLeft = operandLeft;
         node.layout.inverseOperandTop = headerHeight;
         node.layout.width = width;
         node.layout.height = headerHeight + arg.layout.height + outerPadding;
         node.layout.vLines = [0, operandLeft, operandLeft + arg.layout.width, width];
-        node.layout.hLines = [0, headerHeight, node.layout.height];
+        node.layout.hLines = [0, frameTop, headerHeight, node.layout.height];
     }
 }
 
@@ -1268,18 +1295,30 @@ function drawInverseToContext(node, drawingContext, settings) {
     const thickness = node.layout.inverseFrameThickness || getInverseFrameThickness(settings);
     const inset = thickness / 2;
     const left = node.left() + inset, right = node.right() - inset;
-    const top = node.top() + inset, bottom = node.bottom() - inset;
+    const top = node.top() + node.layout.inverseFrameTop + inset;
+    const bottom = node.bottom() - inset;
+    const radius = Math.min(node.layout.inverseCornerRadius || getInverseCornerRadius(settings),
+        (right - left) / 2, (bottom - top) / 2);
+    const color = settings.inverseFillColor || "#6D28D9";
 
     drawingContext.save();
-    drawingContext.strokeStyle = settings.inverseFillColor || "#6D28D9";
+    drawingContext.strokeStyle = color;
     drawingContext.lineWidth = thickness;
     drawingContext.setLineDash([]);
     drawingContext.beginPath();
     drawingContext.moveTo(left, bottom);
-    drawingContext.lineTo(left, top);
-    drawingContext.lineTo(right, top);
+    drawingContext.lineTo(left, top + radius);
+    drawingContext.quadraticCurveTo(left, top, left + radius, top);
+    drawingContext.lineTo(right - radius, top);
+    drawingContext.quadraticCurveTo(right, top, right, top + radius);
     drawingContext.lineTo(right, bottom);
     drawingContext.stroke();
+    drawingContext.fillStyle = color;
+    drawingContext.font = node.layout.inverseLabelFont || getInverseLabelFont(settings);
+    drawingContext.textAlign = "center";
+    drawingContext.textBaseline = "middle";
+    drawingContext.fillText("INV", (node.left() + node.right()) / 2,
+        node.top() + node.layout.inverseLabelHeight / 2);
     drawingContext.restore();
     drawDebugComponentBounds(drawingContext, node.left(), node.top(), node.right(), node.bottom(), settings);
 }

@@ -654,8 +654,10 @@ Promise.resolve().then(() => {
 
         function buildDoubleInverseRuleIconHtml() {
             return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="inverse-operator-frame" d="M4 40 V8 H20 V40"/>
-                <path class="inverse-operator-frame" d="M8 36 V20 H16 V36"/>
+                <text class="inverse-operator-label" x="12" y="6" text-anchor="middle" dominant-baseline="central">INV</text>
+                <path class="inverse-operator-frame" d="M4 44 V15 Q4 12 7 12 H17 Q20 12 20 15 V44"/>
+                <text class="inverse-operator-label" x="12" y="24" text-anchor="middle" dominant-baseline="central">INV</text>
+                <path class="inverse-operator-frame" d="M8 42 V32 Q8 30 10 30 H14 Q16 30 16 32 V42"/>
             </svg>`;
         }
 
@@ -698,7 +700,8 @@ Promise.resolve().then(() => {
 
         function buildInverseBranchRuleIconHtml() {
             return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path class="inverse-operator-frame" d="M7 18 V6 H17 V18"/>
+                <text class="inverse-operator-label" x="12" y="4.5" text-anchor="middle" dominant-baseline="central">INV</text>
+                <path class="inverse-operator-frame" d="M7 21 V11 Q7 9 9 9 H15 Q17 9 17 11 V21"/>
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
@@ -8070,7 +8073,7 @@ ctx.font = SETTINGS.textFont;
                     y >= node.top() &&
                     y <= getInverseHeaderBottom(node);
 
-                // The top of the purple frame targets the inverse wrapper.
+                // The INV label and the top of the purple frame target the inverse wrapper.
                 // Below it, resolve selection among the operand's descendants
                 // so values and operations inside the frame stay selectable.
                 if (clickedInverseHeader) {

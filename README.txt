@@ -213,7 +213,7 @@ remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
 
 The inverse operator is a deep-purple (#6D28D9) frame with its bottom side
-open and no lettering. The shared renderer supplies the same shape for
+open, rounded top corners, and INV centered above the unbroken top edge. The shared renderer supplies the same shape for
 expressions, builder keys, previews and examples; the inverse rule buttons
 use matching purple frames. The negative unit remains red.
 

@@ -157,7 +157,13 @@ const inverseFrame = insideInverse.svg.children.find(child => child.name === "pa
 assert(inverseFrame, "The inverse must draw its purple frame while editing its operand");
 assert.equal(inverseFrame.attributes.fill, "none", "The frame must leave the operand background transparent");
 assert.equal(inverseFrame.attributes.opacity, undefined, "An unselected inverse frame stays at full intensity");
-assert(!insideInverse.svg.children.some(child => child.name === "text" && ["1", "INV"].includes(child.textContent)), "The inverse must not add numerator or INV lettering");
+const inverseLabel = insideInverse.svg.children.find(child => child.name === "text" && child.textContent === "INV");
+assert(inverseLabel && inverseLabel.attributes.fill === "#6D28D9", "The inverse label uses the frame's purple");
+assert.equal(Number(inverseLabel.attributes.x), (insideInverse.display.args[1].left() + insideInverse.display.args[1].right()) / 2);
+assert(Number(inverseLabel.attributes.y) < insideInverse.display.args[1].top() + insideInverse.display.args[1].layout.inverseFrameTop,
+    "The label stays above the frame during an operand rewrite");
+assert(!insideInverse.svg.children.some(child => child.name === "text" && child.textContent === "1"),
+    "The inverse must not restore the old fraction numerator");
 assert(!insideInverse.svg.children.some(child => child.attributes.fill === "white"), "Symbol openings expose the underlying background");
 assert(insideInverse.preview.right() < insideInverse.display.args[1].right(), "A denominator's rewrite region must fit inside its reflowed inverse container");
 
@@ -243,8 +249,8 @@ for (const operationStyle of ["bare", "outlined", "filled"]) {
     context.settings.operationStyle = operationStyle;
     const layered = render(layeredBuilder);
     const ink = layered.svg.children.filter(child => child.name === "text" || child.attributes.mask || child.attributes.stroke === "#6D28D9");
-    assert.equal(ink.length, 4);
-    assert(ink.every(child => child.attributes.opacity === "0.28"), "The original values, negative unit and inverse frame fade together");
+    assert.equal(ink.length, 5);
+    assert(ink.every(child => child.attributes.opacity === "0.28"), "The original values, negative unit, inverse frame and INV label fade together");
     assert(layered.svg.children.filter(child => child.name === "mask").every(mask =>
         mask.children.every(child => child.attributes.opacity === undefined)), "Cutouts stay transparent while the symbol bodies fade");
     const beams = layered.svg.children.filter(child => child.name === "defs").map(defs => defs.children[0]);

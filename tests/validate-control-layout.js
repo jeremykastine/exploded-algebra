@@ -153,8 +153,8 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), i
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
 assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
 assert.deepEqual([...doubleInverse.matchAll(/<path class="inverse-operator-frame" d="([^"]+)"\/>/g)]
-    .map(match => match[1]), ["M4 40 V8 H20 V40", "M8 36 V20 H16 V36"]);
-assert(!doubleInverse.includes("<text"), "The double inverse icon uses two open frames without lettering");
+    .map(match => match[1]), ["M4 44 V15 Q4 12 7 12 H17 Q20 12 20 15 V44", "M8 42 V32 Q8 30 10 30 H14 Q16 30 16 32 V42"]);
+assert.equal((doubleInverse.match(/>INV<\/text>/g) || []).length, 2, "Both nested inverse frames have an INV label");
 assert(/\.inverse-operator-frame \{\s*stroke: #6D28D9;/.test(playerHtml), "Inverse rule icons share the expression frame's purple");
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
@@ -166,8 +166,8 @@ for (const [name, operation, destination, reverse] of [
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
 const inverseBranch = ruleIcon("data-contextual-rule-pair", "inverse");
-assert.match(inverseBranch, /<path class="inverse-operator-frame" d="M7 18 V6 H17 V18"\/>/);
-assert(!inverseBranch.includes("<text"), "The inverse branch icon uses an open frame without lettering");
+assert.match(inverseBranch, /<path class="inverse-operator-frame" d="M7 21 V11 Q7 9 9 9 H15 Q17 9 17 11 V21"\/>/);
+assert.match(inverseBranch, /class="inverse-operator-label"[^>]*>INV<\/text>/, "The inverse branch icon has an INV label above its frame");
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;

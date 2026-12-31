@@ -71,6 +71,7 @@ function recordingContext() {
         ellipse(...args) { operations.push(["ellipse", ...args]); },
         appendSvgElement(element) { this.svgElements.push(element); },
         fillRect(...args) { operations.push(["rect", this.fillStyle, ...args]); },
+        fillText(text, x, y) { operations.push(["text", text, x, y, this.fillStyle]); },
         stroke() { operations.push(["stroke", this.strokeStyle, this.lineWidth]); },
         fill() { operations.push(["fill", this.fillStyle]); }
     };
@@ -244,13 +245,23 @@ for (const scale of [0.5, 1, 2]) {
         drawing.setLineDash = () => {};
         rendererContext.drawInverseToContext(inverse, drawing, frameSettings);
         const inset = inverse.layout.inverseFrameThickness / 2;
+        const left = inverse.left() + inset, right = inverse.right() - inset;
+        const top = inverse.top() + inverse.layout.inverseFrameTop + inset;
+        const bottom = inverse.bottom() - inset;
+        const radius = Math.min(inverse.layout.inverseCornerRadius, (right - left) / 2, (bottom - top) / 2);
+        assert(inverse.layout.inverseFrameTop > inverse.layout.inverseLabelHeight,
+            "INV must sit entirely above the continuous frame top");
         assert.deepEqual(drawing.operations, [
-            ["move", inverse.left() + inset, inverse.bottom() - inset],
-            ["line", inverse.left() + inset, inverse.top() + inset],
-            ["line", inverse.right() - inset, inverse.top() + inset],
-            ["line", inverse.right() - inset, inverse.bottom() - inset],
-            ["stroke", "#6D28D9", 3 * scale]
-        ], "Inverse drawing must have exactly three purple sides, with no bottom or label");
+            ["move", left, bottom],
+            ["line", left, top + radius],
+            ["curve", left, top, left + radius, top],
+            ["line", right - radius, top],
+            ["curve", right, top, right, top + radius],
+            ["line", right, bottom],
+            ["stroke", "#6D28D9", 3 * scale],
+            ["text", "INV", (inverse.left() + inverse.right()) / 2,
+                inverse.top() + inverse.layout.inverseLabelHeight / 2, "#6D28D9"]
+        ], "Inverse drawing must have rounded top corners, an open bottom, and INV centered above it");
     }
 }
 
