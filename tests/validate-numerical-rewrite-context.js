@@ -144,26 +144,25 @@ const inverse = operation("inv", [denominator]);
 const inverseBuilder = makeBuilder(operation("prod", [value("-1"), inverse, value("z")]), denominator);
 const insideInverse = render(inverseBuilder);
 const masks = insideInverse.svg.children.filter(child => child.name === "mask");
-assert.equal(masks.length, 1, "Only the negative unit uses a cutout mask");
-for (const [mask, glyph, openings] of [[masks[0], "-1", 0]]) {
+assert.equal(masks.length, 2, "The negative unit and solid inverse each use a cutout mask");
+assert.notEqual(masks[0].attributes.id, masks[1].attributes.id);
+for (const [mask, glyph, openings, color] of [[masks[0], "-1", 0, "red"], [masks[1], "INV", 1, "#6D28D9"]]) {
     assert.equal(mask.attributes["mask-type"], "luminance");
     assert(mask.children.some(child => child.name === "text" && child.textContent === glyph && child.attributes.fill === "black"));
     assert.equal(mask.children.filter(child => child.name === "rect" && child.attributes.fill === "black").length, openings);
     const body = insideInverse.svg.children.find(child => child.attributes.mask === `url(#${mask.attributes.id})`);
-    assert.equal(body.attributes.fill, "red");
+    assert.equal(body.attributes.fill, color);
     assert.equal(body.attributes.opacity, undefined, "Unselected symbol bodies stay at full intensity");
 }
-const inverseFrame = insideInverse.svg.children.find(child => child.name === "path" && child.attributes.stroke === "#6D28D9");
-assert(inverseFrame, "The inverse must draw its purple frame while editing its operand");
-assert.equal(inverseFrame.attributes.fill, "none", "The frame must leave the operand background transparent");
-assert.equal(inverseFrame.attributes.opacity, undefined, "An unselected inverse frame stays at full intensity");
-const inverseLabel = insideInverse.svg.children.find(child => child.name === "text" && child.textContent === "INV");
-assert(inverseLabel && inverseLabel.attributes.fill === "#6D28D9", "The inverse label uses the frame's purple");
+const inverseBody = insideInverse.svg.children.find(child => child.attributes.mask && child.attributes.fill === "#6D28D9");
+assert.equal((inverseBody.attributes.d.match(/ Q /g) || []).length, 2, "Only the top corners are curved");
+const inverseLabel = masks[1].children.find(child => child.name === "text" && child.textContent === "INV");
 assert.equal(Number(inverseLabel.attributes.x), (insideInverse.display.args[1].left() + insideInverse.display.args[1].right()) / 2);
-assert(Number(inverseLabel.attributes.y) < insideInverse.display.args[1].top() + insideInverse.display.args[1].layout.inverseFrameTop,
-    "The label stays above the frame during an operand rewrite");
-assert(!insideInverse.svg.children.some(child => child.name === "text" && child.textContent === "1"),
-    "The inverse must not restore the old fraction numerator");
+assert(Number(inverseLabel.attributes.y) < insideInverse.display.args[1].top() + insideInverse.display.args[1].layout.inverseHeaderHeight,
+    "INV is cut out of the header during an operand rewrite");
+const operandOpening = masks[1].children.find(child => child.name === "rect" && child.attributes.fill === "black");
+assert(Number(operandOpening.attributes.y) + Number(operandOpening.attributes.height) > insideInverse.display.args[1].bottom(),
+    "The operand opening extends through the bottom of the solid symbol");
 assert(!insideInverse.svg.children.some(child => child.attributes.fill === "white"), "Symbol openings expose the underlying background");
 assert(insideInverse.preview.right() < insideInverse.display.args[1].right(), "A denominator's rewrite region must fit inside its reflowed inverse container");
 
@@ -249,7 +248,7 @@ for (const operationStyle of ["bare", "outlined", "filled"]) {
     context.settings.operationStyle = operationStyle;
     const layered = render(layeredBuilder);
     const ink = layered.svg.children.filter(child => child.name === "text" || child.attributes.mask || child.attributes.stroke === "#6D28D9");
-    assert.equal(ink.length, 5);
+    assert.equal(ink.length, 4);
     assert(ink.every(child => child.attributes.opacity === "0.28"), "The original values, negative unit, inverse frame and INV label fade together");
     assert(layered.svg.children.filter(child => child.name === "mask").every(mask =>
         mask.children.every(child => child.attributes.opacity === undefined)), "Cutouts stay transparent while the symbol bodies fade");
@@ -386,7 +385,7 @@ assert(blueLayer.children.some(child => child.name === "path"), "Convex hull hig
 assert(blueLayer.children.some(child => child.name === "rect"), "Rectangular highlights must share the foreground layer");
 assert(blueLayer.children.every(child => child.attributes.fill === context.settings.selectionBlue && child.attributes.opacity === undefined), "Overlapping blue regions must share alpha once rather than darkening their overlap");
 assert(diagramSvg.children.some(child => child.attributes.fill === "#FFF3BF"), "Other diagram colors must retain their existing paint behavior");
-assert(diagramSvg.children.some(child => child.attributes.stroke === "#6D28D9"), "The test must include a purple inverse frame under the tint");
+assert(diagramSvg.children.some(child => child.attributes.mask && child.attributes.fill === "#6D28D9"), "The test must include a solid purple inverse under the tint");
 assert(diagramSvg.children.filter(child => child === blueLayer).length === 1, "Reordering must move the existing layer rather than duplicate it");
 diagramContext.clearRect();
 assert.equal(diagramSvg.children.length, 0);

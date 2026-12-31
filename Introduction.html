@@ -137,7 +137,7 @@ body.player-ready>#exploded-examples{display:none;}
 <link rel="stylesheet" href="embedded-exercises.css?v=20261229-transparent">
 </head>
 <body>
-<p class="page-last-updated">Last updated: <time datetime="2026-12-31T10:25:55-05:00">December 31, 2026 at 10:25 AM EST</time></p>
+<p class="page-last-updated">Last updated: <time datetime="2026-12-31T10:54:31-05:00">December 31, 2026 at 10:54 AM EST</time></p>
 
 <main class="narrative">
     <header class="intro-header">
@@ -288,7 +288,7 @@ body.player-ready>#exploded-examples{display:none;}
 </div>
 </template>
 
-<script src="exploded-algebra-renderer.js?v=20261231-rounded-inverse-label"></script>
+<script src="exploded-algebra-renderer.js?v=20261231-solid-inverse-header"></script>
 <script>
 (() => {
     const Renderer = window.ExplodedAlgebraRenderer;
@@ -1455,25 +1455,25 @@ body.player-ready>#exploded-examples{display:none;}
     appendParagraph(exponentSection, "A first power contains one copy of the base, so A¹=A. For a nonzero base, the zero power is defined as 1, so A⁰=1 when A≠0. Negative integer powers involve the reciprocal of a repeated product; that idea becomes clearer after introducing the inverse operator in the next section.");
 
     const inverseSection = addSection("Division and the inverse operator", [
-        "The multiplicative inverse of a nonzero expression A is the quantity that multiplies A to make 1. It is written 1/A in conventional fraction notation. Exploded notation marks an inverse with a purple, three-sided frame that is open at the bottom, with rounded top corners and INV centered above it. The frame surrounds the complete operand, making the scope of the denominator explicit.",
+        "The multiplicative inverse of a nonzero expression A is the quantity that multiplies A to make 1. It is written 1/A in conventional fraction notation. Exploded notation marks an inverse with a solid purple header and sides, rounded top corners, and an open bottom. INV is cut out of the purple header. The frame surrounds the complete operand, making the scope of the denominator explicit.",
         "The restriction A≠0 matters: no number multiplied by 0 can produce 1, so zero has no multiplicative inverse. Any cancellation involving an expression and its inverse is valid only where that expression is nonzero."
     ], phrasePair(
         conventionalCard("Conventional reciprocal", "1/x", "The denominator is x, with the restriction x≠0.", "One is the numerator and x is the entire denominator."),
-        phraseCard("Take the inverse of x.", inverse(value("x")), "The inverse operator encloses its complete operand x.", "A purple frame with rounded top corners and an open bottom surrounds the single variable x. INV is centered above its top edge.")
+        phraseCard("Take the inverse of x.", inverse(value("x")), "The inverse operator encloses its complete operand x.", "A solid purple inverse symbol with rounded top corners and an open bottom surrounds the single variable x. INV is cut out of its top band.")
     ), "inverse-operator");
     appendParagraph(inverseSection, "Division by a nonzero expression is multiplication by its inverse. Thus A÷B and A·(1/B) describe the same operation when B≠0. Treating division this way lets products and quotients share one visible structure: the divisor appears as an inverse factor.");
     inverseSection.appendChild(phrasePair(
         conventionalCard("Division in conventional notation", "a / b", "Divide a by b, where b≠0.", "The division slash separates the dividend a from the divisor b."),
-        phraseCard("Multiply a by the inverse of b.", product(value("a"), inverse(value("b"))), "The inverse of b is one complete factor beside a.", "A purple frame with rounded top corners and an open bottom surrounds b, with INV centered above its top edge. The resulting group sits to the right of a on one product row.")
+        phraseCard("Multiply a by the inverse of b.", product(value("a"), inverse(value("b"))), "The inverse of b is one complete factor beside a.", "A solid purple inverse symbol with rounded top corners and an open bottom surrounds b, with INV cut out of its top band. The resulting group sits to the right of a on one product row.")
     ));
     appendParagraph(inverseSection, "The operand of the inverse may itself be a sum or product. In 1/(x+3), the entire sum x+3 is the denominator. Inverting only the 3 would create a different expression. The exploded diagram encloses the complete vertical sum inside one inverse operator, so its scope does not depend on remembering a fraction bar’s grouping role.");
     inverseSection.appendChild(phrasePair(
         conventionalCard("A complete sum in the denominator", "1 / (x + 3)", "The reciprocal is defined when x+3≠0.", "Parentheses keep the entire sum of x and three together as the denominator."),
-        phraseCard("Take the inverse of the complete sum x plus 3.", inverse(sum(value("x"), value(3))), "Both terms belong to the inverse’s operand.", "A purple frame with rounded top corners and an open bottom surrounds the entire vertical sum, including its addition bar. INV is centered above the frame’s top edge.")
+        phraseCard("Take the inverse of the complete sum x plus 3.", inverse(sum(value("x"), value(3))), "Both terms belong to the inverse’s operand.", "A solid purple inverse symbol with rounded top corners and an open bottom surrounds the entire vertical sum, including its addition bar. INV is cut out of the top band.")
     ));
     appendParagraph(inverseSection, "Finally, a nonzero expression multiplied by its own inverse equals 1. In x·(1/x), the two factors cancel when x≠0. This is the multiplicative counterpart of adding opposite quantities to obtain 0, and it is the basic simplification behind canceling common nonzero factors in rational expressions.");
     inverseSection.appendChild(phrasePair(
-        phraseCard("Multiply x by its inverse.", product(value("x"), inverse(value("x"))), "For x≠0, the product is 1.", "The same variable appears on both sides of the multiplication bar. On the right it is surrounded by a purple inverse frame with rounded top corners, an open bottom, and INV centered above its top edge."),
+        phraseCard("Multiply x by its inverse.", product(value("x"), inverse(value("x"))), "For x≠0, the product is 1.", "The same variable appears on both sides of the multiplication bar. On the right it is surrounded by a solid purple inverse symbol with rounded top corners, an open bottom, and INV cut out of its top band."),
         phraseCard("The resulting multiplicative identity.", value(1), "The factor and its inverse have canceled.", "The product row is replaced by the single value one.")
     ));
 

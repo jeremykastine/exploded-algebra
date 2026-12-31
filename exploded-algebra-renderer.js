@@ -146,16 +146,32 @@ function getInverseOuterPadding(settings) {
     return Math.max(getOperatorThickness(settings), getComponentGap(settings) * 0.75);
 }
 
-function getInverseFrameThickness(settings) {
-    return Math.max(1, getOperatorThickness(settings) * 0.25);
+function getInverseDenominatorPaddingX(settings) {
+    return Math.max(getOperatorThickness(settings) * 0.75, getComponentGap(settings) * 0.5);
+}
+
+function getInverseDenominatorPaddingY(settings) {
+    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.3);
+}
+
+function getInverseNumeratorGap(settings) {
+    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.4);
+}
+
+function getInverseBarGap(settings) {
+    return Math.max(getOperatorThickness(settings) * 0.35, getComponentGap(settings) * 0.35);
+}
+
+function getInverseBarThickness(settings) {
+    return Math.max(2, getOperatorThickness(settings) * 0.18);
 }
 
 function getInverseCornerRadius(settings) {
-    return getOperatorThickness(settings) * 0.5;
+    return Math.max(2, getOperatorThickness(settings) * 0.45);
 }
 
 function getInverseLabelFont(settings) {
-    return `bold ${parseFontSize(settings.textFont) * 0.75}px Verdana, Arial, Helvetica, sans-serif`;
+    return `bold ${parseFontSize(settings.textFont)}px Verdana, Arial, Helvetica, sans-serif`;
 }
 
 function getComponentGap(settings) {
@@ -778,17 +794,17 @@ class SvgDrawingContext {
         this.appendSvgElement(rect);
     }
 
-    fillCutoutRect(x, y, width, height, radius, drawCutouts) {
+    fillCutoutRect(x, y, width, height, radius, drawCutouts, roundBottomCorners = true) {
         const mask = document.createElementNS(SVG_NS, "mask");
         const id = `oops-symbol-mask-${nextSymbolMaskId++}`;
         mask.setAttribute("id", id);
         mask.setAttribute("maskUnits", "userSpaceOnUse");
         mask.setAttribute("mask-type", "luminance");
         mask.setAttribute("aria-hidden", "true");
-        const rect = document.createElementNS(SVG_NS, "rect");
+        const shape = document.createElementNS(SVG_NS, roundBottomCorners ? "rect" : "path");
         for (const [name, value] of Object.entries({ x, y, width, height })) {
             mask.setAttribute(name, String(value));
-            rect.setAttribute(name, String(value));
+            if (roundBottomCorners) shape.setAttribute(name, String(value));
         }
         const cutouts = createSvgContext(mask);
         cutouts.font = this.font;
@@ -801,11 +817,16 @@ class SvgDrawingContext {
         this.appendSvgElement(mask);
 
         const safeRadius = Math.max(0, Math.min(Number(radius) || 0, width / 2, height / 2));
-        rect.setAttribute("rx", String(safeRadius));
-        rect.setAttribute("ry", String(safeRadius));
-        this.applyPaintAttributes(rect, "fill");
-        rect.setAttribute("mask", `url(#${id})`);
-        this.appendSvgElement(rect);
+        if (roundBottomCorners) {
+            shape.setAttribute("rx", String(safeRadius));
+            shape.setAttribute("ry", String(safeRadius));
+        } else {
+            const right = x + width, bottom = y + height;
+            shape.setAttribute("d", `M ${x} ${bottom} V ${y + safeRadius} Q ${x} ${y} ${x + safeRadius} ${y} H ${right - safeRadius} Q ${right} ${y} ${right} ${y + safeRadius} V ${bottom} Z`);
+        }
+        this.applyPaintAttributes(shape, "fill");
+        shape.setAttribute("mask", `url(#${id})`);
+        this.appendSvgElement(shape);
     }
 
     strokeRect(x, y, width, height) {
@@ -1031,38 +1052,62 @@ function measureNodeWithContext(node, drawingContext, settings) {
         node.layout.vLines = [0, node.layout.width];
     } else if (node.type === "inv") {
         const [arg] = node.args;
-        const outerPadding = getInverseOuterPadding(settings);
-        const frameThickness = getInverseFrameThickness(settings);
+        // Restore the solid symbol's established padding and header allocation.
         const labelFont = getInverseLabelFont(settings);
         const previousFont = drawingContext.font;
         drawingContext.font = labelFont;
-        const labelMetrics = drawingContext.measureText("INV");
+        const oneMetrics = drawingContext.measureText("INV");
         drawingContext.font = previousFont;
-        const labelWidth = Math.max(1,
-            Math.abs(labelMetrics.actualBoundingBoxLeft || 0) +
-                Math.abs(labelMetrics.actualBoundingBoxRight || 0) || labelMetrics.width || 0);
-        const labelHeight = Math.max(parseFontSize(labelFont),
-            Math.abs(labelMetrics.actualBoundingBoxAscent || 0) +
-                Math.abs(labelMetrics.actualBoundingBoxDescent || 0));
-        const labelGap = Math.max(frameThickness, getOperatorThickness(settings) * 0.35);
-        const frameTop = labelHeight + labelGap;
-        const headerHeight = frameTop + outerPadding * 1.75;
-        const width = Math.max(getOperatorThickness(settings) * 5,
-            arg.layout.width + outerPadding * 2, labelWidth + frameThickness * 2);
-        const operandLeft = (width - arg.layout.width) / 2;
+        const numeratorWidth = Math.max(
+            1,
+            (Math.abs(oneMetrics.actualBoundingBoxLeft || 0) +
+                Math.abs(oneMetrics.actualBoundingBoxRight || 0)) ||
+                oneMetrics.width ||
+                0
+        );
+        const numeratorHeight = Math.max(
+            1,
+            Math.abs(oneMetrics.actualBoundingBoxAscent || 0) +
+                Math.abs(oneMetrics.actualBoundingBoxDescent || 0)
+        );
+        const outerPadding = getInverseOuterPadding(settings);
+        const denominatorPaddingX = getInverseDenominatorPaddingX(settings);
+        const denominatorPaddingY = getInverseDenominatorPaddingY(settings);
+        const numeratorGap = getInverseNumeratorGap(settings);
+        const barGap = getInverseBarGap(settings);
+        const barThickness = getInverseBarThickness(settings);
+        const denominatorBoxWidth = arg.layout.width + denominatorPaddingX * 2;
+        const denominatorBoxHeight = arg.layout.height + denominatorPaddingY * 2;
+        const barWidth = Math.max(denominatorBoxWidth, numeratorWidth + denominatorPaddingX * 2);
+        const width = barWidth + outerPadding * 2;
+        const barTop = outerPadding + numeratorHeight + numeratorGap;
+        const denominatorBoxTop = barTop + barThickness + barGap;
+        const denominatorBoxLeft = (width - denominatorBoxWidth) / 2;
 
-        node.layout.inverseFrameThickness = frameThickness;
-        node.layout.inverseCornerRadius = getInverseCornerRadius(settings);
         node.layout.inverseLabelFont = labelFont;
-        node.layout.inverseLabelHeight = labelHeight;
-        node.layout.inverseFrameTop = frameTop;
-        node.layout.inverseHeaderHeight = headerHeight;
-        node.layout.inverseOperandLeft = operandLeft;
-        node.layout.inverseOperandTop = headerHeight;
+        node.layout.inverseLabelHeight = numeratorHeight;
+        node.layout.inverseLabelCenterY = denominatorBoxTop / 2;
+        node.layout.inverseHeaderHeight = denominatorBoxTop;
+        node.layout.inverseNumeratorWidth = numeratorWidth;
+        node.layout.inverseNumeratorHeight = numeratorHeight;
+        node.layout.inverseOuterPadding = outerPadding;
+        node.layout.inverseDenominatorPaddingX = denominatorPaddingX;
+        node.layout.inverseDenominatorPaddingY = denominatorPaddingY;
+        node.layout.inverseNumeratorGap = numeratorGap;
+        node.layout.inverseBarGap = barGap;
+        node.layout.inverseBarThickness = barThickness;
+        node.layout.inverseBarLeft = outerPadding;
+        node.layout.inverseBarTop = barTop;
+        node.layout.inverseBarWidth = barWidth;
+        node.layout.inverseDenominatorBoxLeft = denominatorBoxLeft;
+        node.layout.inverseDenominatorBoxTop = denominatorBoxTop;
+        node.layout.inverseDenominatorBoxWidth = denominatorBoxWidth;
+        node.layout.inverseDenominatorBoxHeight = denominatorBoxHeight;
+        node.layout.inverseCornerRadius = getInverseCornerRadius(settings);
         node.layout.width = width;
-        node.layout.height = headerHeight + arg.layout.height + outerPadding;
-        node.layout.vLines = [0, operandLeft, operandLeft + arg.layout.width, width];
-        node.layout.hLines = [0, frameTop, headerHeight, node.layout.height];
+        node.layout.height = denominatorBoxTop + denominatorBoxHeight + outerPadding;
+        node.layout.vLines = [0, denominatorBoxLeft, denominatorBoxLeft + denominatorBoxWidth, node.layout.width];
+        node.layout.hLines = [0, barTop, denominatorBoxTop, node.layout.height];
     }
 }
 
@@ -1151,10 +1196,14 @@ function placeNodeWithSettings(node, x, y, settings) {
         }
     } else if (node.type === "inv") {
         const [arg] = node.args;
+        const denominatorBoxLeft = node.layout.inverseDenominatorBoxLeft || 0;
+        const denominatorBoxTop = node.layout.inverseDenominatorBoxTop || 0;
+        const denominatorPaddingX = node.layout.inverseDenominatorPaddingX || getInverseDenominatorPaddingX(settings);
+        const denominatorPaddingY = node.layout.inverseDenominatorPaddingY || getInverseDenominatorPaddingY(settings);
         placeNodeWithSettings(
             arg,
-            x + node.layout.inverseOperandLeft,
-            y + node.layout.inverseOperandTop,
+            x + denominatorBoxLeft + denominatorPaddingX,
+            y + denominatorBoxTop + denominatorPaddingY,
             settings
         );
         node.layout.childBoxes.push(childBox(arg));
@@ -1292,33 +1341,24 @@ function drawNodeRecursiveToContext(
 }
 
 function drawInverseToContext(node, drawingContext, settings) {
-    const thickness = node.layout.inverseFrameThickness || getInverseFrameThickness(settings);
-    const inset = thickness / 2;
-    const left = node.left() + inset, right = node.right() - inset;
-    const top = node.top() + node.layout.inverseFrameTop + inset;
-    const bottom = node.bottom() - inset;
-    const radius = Math.min(node.layout.inverseCornerRadius || getInverseCornerRadius(settings),
-        (right - left) / 2, (bottom - top) / 2);
-    const color = settings.inverseFillColor || "#6D28D9";
+    const denominatorLeft = node.left() + (node.layout.inverseDenominatorBoxLeft || 0);
+    const denominatorTop = node.top() + (node.layout.inverseDenominatorBoxTop || 0);
+    const denominatorWidth = node.layout.inverseDenominatorBoxWidth || 0;
+    const cornerRadius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
+    const labelCenterX = (node.left() + node.right()) / 2;
+    const labelCenterY = node.top() + node.layout.inverseLabelCenterY;
 
     drawingContext.save();
-    drawingContext.strokeStyle = color;
-    drawingContext.lineWidth = thickness;
-    drawingContext.setLineDash([]);
-    drawingContext.beginPath();
-    drawingContext.moveTo(left, bottom);
-    drawingContext.lineTo(left, top + radius);
-    drawingContext.quadraticCurveTo(left, top, left + radius, top);
-    drawingContext.lineTo(right - radius, top);
-    drawingContext.quadraticCurveTo(right, top, right, top + radius);
-    drawingContext.lineTo(right, bottom);
-    drawingContext.stroke();
-    drawingContext.fillStyle = color;
+    drawingContext.fillStyle = settings.inverseFillColor || "#6D28D9";
     drawingContext.font = node.layout.inverseLabelFont || getInverseLabelFont(settings);
     drawingContext.textAlign = "center";
     drawingContext.textBaseline = "middle";
-    drawingContext.fillText("INV", (node.left() + node.right()) / 2,
-        node.top() + node.layout.inverseLabelHeight / 2);
+    drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, cornerRadius, cutouts => {
+        cutouts.fillText("INV", labelCenterX, labelCenterY);
+        // Extend the operand opening through the bottom; keep the old child padding.
+        cutouts.fillRect(denominatorLeft, denominatorTop, denominatorWidth,
+            node.bottom() - denominatorTop + cornerRadius);
+    }, false);
     drawingContext.restore();
     drawDebugComponentBounds(drawingContext, node.left(), node.top(), node.right(), node.bottom(), settings);
 }

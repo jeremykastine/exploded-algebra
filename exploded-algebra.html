@@ -4312,13 +4312,18 @@
             stroke: none;
         }
         .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-frame {
-            stroke: #6D28D9;
-            stroke-width: 2;
-        }
-        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-label {
             fill: #6D28D9;
             stroke: none;
-            font-size: 6px;
+        }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) :is(.inverse-operator-label, .inverse-operator-opening) {
+            fill: black;
+            stroke: none;
+        }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-mask-background {
+            fill: white;
+            stroke: none;
+        }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-label {
             font-weight: bold;
         }
     </style>
@@ -4328,7 +4333,7 @@
     <link rel="stylesheet" href="compact-workspace.css?v=20261231-red-negative-unit">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T10:25:55-05:00">December 31, 2026 at 10:25 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T10:54:31-05:00">December 31, 2026 at 10:54 AM EST</time></p>
     <div class="app-container">
         <div class="workspace-scroll-surface" aria-hidden="true"></div>
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
@@ -4450,7 +4455,7 @@
         </form>
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
-    <script src="exploded-algebra-renderer.js?v=20261231-rounded-inverse-label"></script>
+    <script src="exploded-algebra-renderer.js?v=20261231-solid-inverse-header"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
@@ -4458,7 +4463,7 @@
     <script src="level-transfer.js?v=20261230-stacked-cards-toolbar-anchor"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
     <script src="compact-workspace.js?v=20261230-article-drag-scrolling"></script>
-    <script src="exploded-algebra-tool.js?v=20261231-rounded-inverse-label"></script>
+    <script src="exploded-algebra-tool.js?v=20261231-solid-inverse-header"></script>
 
 </body>
 </html>

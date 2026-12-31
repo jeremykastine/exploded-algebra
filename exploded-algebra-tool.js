@@ -652,12 +652,24 @@ Promise.resolve().then(() => {
             </svg>`;
         }
 
+        let nextInverseRuleSymbolId = 1;
+
+        function buildInverseRuleSymbolHtml(x, y, width, height, headerHeight, sideWidth, labelSize) {
+            const id = `inverse-rule-symbol-${nextInverseRuleSymbolId++}`;
+            const right = x + width, bottom = y + height;
+            const radius = Math.min(2.5, sideWidth, width / 2, headerHeight / 2);
+            return `<mask id="${id}" x="${x}" y="${y}" width="${width}" height="${height}" maskUnits="userSpaceOnUse" mask-type="luminance" aria-hidden="true">
+                <rect class="inverse-operator-mask-background" x="${x}" y="${y}" width="${width}" height="${height}"/>
+                <text class="inverse-operator-label" x="${x + width / 2}" y="${y + headerHeight / 2}" font-size="${labelSize}" font-family="Verdana, Arial, Helvetica, sans-serif" text-anchor="middle" dominant-baseline="central">INV</text>
+                <rect class="inverse-operator-opening" x="${x + sideWidth}" y="${y + headerHeight}" width="${width - sideWidth * 2}" height="${height}"/>
+            </mask>
+            <path class="inverse-operator-frame" mask="url(#${id})" d="M${x} ${bottom} V${y + radius} Q${x} ${y} ${x + radius} ${y} H${right - radius} Q${right} ${y} ${right} ${y + radius} V${bottom} Z"/>`;
+        }
+
         function buildDoubleInverseRuleIconHtml() {
             return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="inverse-operator-label" x="12" y="6" text-anchor="middle" dominant-baseline="central">INV</text>
-                <path class="inverse-operator-frame" d="M4 44 V15 Q4 12 7 12 H17 Q20 12 20 15 V44"/>
-                <text class="inverse-operator-label" x="12" y="24" text-anchor="middle" dominant-baseline="central">INV</text>
-                <path class="inverse-operator-frame" d="M8 42 V32 Q8 30 10 30 H14 Q16 30 16 32 V42"/>
+                ${buildInverseRuleSymbolHtml(2, 2, 20, 44, 9, 3, 6)}
+                ${buildInverseRuleSymbolHtml(7, 17, 10, 26, 8, 2, 4.5)}
             </svg>`;
         }
 
@@ -700,8 +712,7 @@ Promise.resolve().then(() => {
 
         function buildInverseBranchRuleIconHtml() {
             return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="inverse-operator-label" x="12" y="4.5" text-anchor="middle" dominant-baseline="central">INV</text>
-                <path class="inverse-operator-frame" d="M7 21 V11 Q7 9 9 9 H15 Q17 9 17 11 V21"/>
+                ${buildInverseRuleSymbolHtml(4, 2, 16, 21, 8, 3, 5.5)}
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
@@ -8073,7 +8084,7 @@ ctx.font = SETTINGS.textFont;
                     y >= node.top() &&
                     y <= getInverseHeaderBottom(node);
 
-                // The INV label and the top of the purple frame target the inverse wrapper.
+                // The solid INV header targets the inverse wrapper.
                 // Below it, resolve selection among the operand's descendants
                 // so values and operations inside the frame stay selectable.
                 if (clickedInverseHeader) {

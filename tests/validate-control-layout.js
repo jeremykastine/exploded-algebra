@@ -152,10 +152,11 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCel
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
 assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
-assert.deepEqual([...doubleInverse.matchAll(/<path class="inverse-operator-frame" d="([^"]+)"\/>/g)]
-    .map(match => match[1]), ["M4 44 V15 Q4 12 7 12 H17 Q20 12 20 15 V44", "M8 42 V32 Q8 30 10 30 H14 Q16 30 16 32 V42"]);
-assert.equal((doubleInverse.match(/>INV<\/text>/g) || []).length, 2, "Both nested inverse frames have an INV label");
-assert(/\.inverse-operator-frame \{\s*stroke: #6D28D9;/.test(playerHtml), "Inverse rule icons share the expression frame's purple");
+assert.deepEqual([...doubleInverse.matchAll(/<path class="inverse-operator-frame"[^>]* d="([^"]+)"\/>/g)]
+    .map(match => match[1]), ["M2 46 V4.5 Q2 2 4.5 2 H19.5 Q22 2 22 4.5 V46 Z", "M7 43 V19 Q7 17 9 17 H15 Q17 17 17 19 V43 Z"]);
+assert.equal((doubleInverse.match(/>INV<\/text>/g) || []).length, 2, "Both nested inverse symbols have an INV cutout");
+assert.equal((doubleInverse.match(/mask-type="luminance"/g) || []).length, 2, "Nested inverse icons use independent cutout masks");
+assert(/\.inverse-operator-frame \{\s*fill: #6D28D9;/.test(playerHtml), "Inverse rule icons share the solid expression symbol's purple");
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
     ["distribute-right", "+", "·", true]
@@ -166,8 +167,8 @@ for (const [name, operation, destination, reverse] of [
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
 const inverseBranch = ruleIcon("data-contextual-rule-pair", "inverse");
-assert.match(inverseBranch, /<path class="inverse-operator-frame" d="M7 21 V11 Q7 9 9 9 H15 Q17 9 17 11 V21"\/>/);
-assert.match(inverseBranch, /class="inverse-operator-label"[^>]*>INV<\/text>/, "The inverse branch icon has an INV label above its frame");
+assert.match(inverseBranch, /<path class="inverse-operator-frame"[^>]* d="M4 23 V4.5 Q4 2 6.5 2 H17.5 Q20 2 20 4.5 V23 Z"\/>/);
+assert.match(inverseBranch, /class="inverse-operator-label"[^>]*>INV<\/text>/, "The inverse branch icon has an INV cutout in its header");
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;

@@ -212,12 +212,14 @@ visible but inactive. Given cards
 remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
 
-The inverse operator is a deep-purple (#6D28D9) frame with its bottom side
-open, rounded top corners, and INV centered above the unbroken top edge. The shared renderer supplies the same shape for
+The inverse operator has a solid deep-purple (#6D28D9) top band and sides,
+rounded top corners, and an open bottom. INV is cut out of the top band.
+Its parent and operand spacing comes from the historical solid inverse
+renderer; the cutout continues through the bottom without changing that padding. The shared renderer supplies the same shape for
 expressions, builder keys, previews and examples; the inverse rule buttons
 use matching purple frames. The negative unit remains red.
 
-Tap a value, the top of an inverse frame or a separator to select; tap other
+Tap a value, the solid INV header or a separator to select; tap other
 parts to extend the selection. Tap inside the selection or outside the expression to clear it.
 Undo reverses selection taps and completed transformations, then reopens the
 initial builder with its surviving entry and cursor intact. Ctrl/Cmd+Z also

@@ -227,8 +227,7 @@ for (const scale of [0.75, 1, 2]) {
 
 console.log("Exploded Algebra renderer checks passed.");
 
-// Inverse frames fit their whole operand at each supported scale, including
-// nested inverses and multi-row operands. Only the top and sides are stroked.
+// The solid inverse keeps legacy operand padding and clears the full bottom.
 for (const scale of [0.5, 1, 2]) {
     const frameSettings = rendererContext.scaledSettings(layoutSettings, scale);
     const measuring = { measureText: text => ({ width: String(text).length * 10 * scale,
@@ -241,27 +240,29 @@ for (const scale of [0.5, 1, 2]) {
         rendererContext.layoutExpressionWithSettings(inverse, measuring, frameSettings, 20, 20);
         assert(operand.left() > inverse.left() && operand.right() < inverse.right());
         assert(operand.top() > inverse.top() && operand.bottom() < inverse.bottom());
-        const drawing = recordingContext();
-        drawing.setLineDash = () => {};
+        let body, lettering, opening;
+        const drawing = {
+            save() {}, restore() {},
+            fillCutoutRect(x, y, width, height, radius, drawCutouts, roundBottomCorners) {
+                body = { x, y, width, height, radius, color: this.fillStyle, roundBottomCorners };
+                drawCutouts({
+                    fillText(...args) { lettering = args; },
+                    fillRect(...args) { opening = args; }
+                });
+            }
+        };
         rendererContext.drawInverseToContext(inverse, drawing, frameSettings);
-        const inset = inverse.layout.inverseFrameThickness / 2;
-        const left = inverse.left() + inset, right = inverse.right() - inset;
-        const top = inverse.top() + inverse.layout.inverseFrameTop + inset;
-        const bottom = inverse.bottom() - inset;
-        const radius = Math.min(inverse.layout.inverseCornerRadius, (right - left) / 2, (bottom - top) / 2);
-        assert(inverse.layout.inverseFrameTop > inverse.layout.inverseLabelHeight,
-            "INV must sit entirely above the continuous frame top");
-        assert.deepEqual(drawing.operations, [
-            ["move", left, bottom],
-            ["line", left, top + radius],
-            ["curve", left, top, left + radius, top],
-            ["line", right - radius, top],
-            ["curve", right, top, right, top + radius],
-            ["line", right, bottom],
-            ["stroke", "#6D28D9", 3 * scale],
-            ["text", "INV", (inverse.left() + inverse.right()) / 2,
-                inverse.top() + inverse.layout.inverseLabelHeight / 2, "#6D28D9"]
-        ], "Inverse drawing must have rounded top corners, an open bottom, and INV centered above it");
+        assert.equal(body.color, "#6D28D9");
+        assert.equal(body.roundBottomCorners, false, "Only the top corners are rounded");
+        assert(body.radius > 0);
+        assert.deepEqual([body.x, body.y, body.width, body.height],
+            [inverse.left(), inverse.top(), inverse.layout.width, inverse.layout.height]);
+        assert.equal(lettering[0], "INV");
+        assert.equal(lettering[1], (inverse.left() + inverse.right()) / 2);
+        assert(lettering[2] > inverse.top() && lettering[2] < inverse.top() + inverse.layout.inverseHeaderHeight);
+        assert(opening[0] < operand.left() && opening[1] < operand.top());
+        assert(opening[0] + opening[2] > operand.right());
+        assert(opening[1] + opening[3] > inverse.bottom(), "The cutout removes the complete bottom edge");
     }
 }
 
