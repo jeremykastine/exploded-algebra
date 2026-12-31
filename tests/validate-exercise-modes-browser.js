@@ -119,8 +119,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                     assert(box,'A commutation choice must be highlighted');
                     await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
                 } else if (before.next.type==='builder' && ['submit','next'].includes(before.next.action)) {
-                    assert.equal(await page.locator('[data-guided-selection-outline]').count(),1,'The entered expression is highlighted when tapping it is next');
-                    await tapBuilderEntry();
+                    assert.equal(await page.locator('[data-guided-selection-outline]').count(),1,'The current expression is highlighted when clicking it is next');
+                    if(before.next.action==='submit') {
+                        assert(await page.locator('#builderFinishPrompt').isVisible());
+                        assert.match(await page.locator('#builderFinishPrompt').textContent(),/Click anywhere in the current expression/);
+                    }
+                    await tapBuilderEntry(before.next.action==='submit');
                 } else {
                     const buttons=page.locator('button.demo-target-button:visible');
                     assert.equal(await buttons.count(),1,`No unique usable next action: ${JSON.stringify(before)}`);
@@ -136,12 +140,12 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.goto(base);
         await page.waitForFunction(() => window.testSession?.state().building);
         assert.equal((await state()).policy, "constant");
-        const tapBuilderEntry=async()=>{
-            const point=await page.evaluate(()=>{
-                const svg=document.getElementById('expressionWorkspaceSvg'),box=svg.getAttribute('data-builder-entry-bounds').split(' ').map(Number);
-                const p=svg.createSVGPoint();p.x=(box[0]+box[2])/2;p.y=(box[1]+box[3])/2;
+        const tapBuilderEntry=async(anywhere=false)=>{
+            const point=await page.evaluate(anywhere=>{
+                const svg=document.getElementById('expressionWorkspaceSvg'),box=svg.getAttribute(anywhere?'data-current-expression-bounds':'data-builder-entry-bounds').split(' ').map(Number);
+                const p=svg.createSVGPoint();p.x=(box[0]+box[2])/2;p.y=anywhere?box[3]-2:(box[1]+box[3])/2;
                 const screen=p.matrixTransform(svg.getScreenCTM()),rect=svg.getBoundingClientRect();return {x:screen.x-rect.left,y:screen.y-rect.top};
-            });
+            },anywhere);
             await page.locator('#expressionWorkspaceSvg').click({position:point});
         };
         // Every direct link uses the same integrated layout at all viewport sizes.

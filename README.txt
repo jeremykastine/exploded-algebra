@@ -48,7 +48,10 @@ ready to use as soon as the level starts. Decide where and when to use them
 in any order, including repeated authored pairs.
 
 tour-mode-a: Tour-Mode-A. Get acquainted with the tools by reproducing the
-recorded tool choices and entries. No matching.
+recorded tool choices and individual entry keys. Completed-replacement choices
+from older recordings become current-builder key presses: for example, replacing
+4 times 5 with 20 highlights 2, then 0, then the current expression. Each key
+must be entered before the tour advances. No matching.
 
 tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
 shortcuts instead of manually entering each pencil replacement. No matching.
@@ -312,8 +315,12 @@ drags over embedded tools, blank space, given cards and selection regions.
 The three-row action toolbar places addition/multiplication/inverse controls in
 the first two rows, with distribute/factor and the pencil in the bottom row.
 The three-row builder keeps every digit, XYZ, inverse, negative one,
-multiplication and addition. It has no Enter key. Tap the entered expression to finish; the keyboard Enter key
-is also supported. Menu, Size and Undo stay above the expression. Pencil, pre
+multiplication and addition. It has no Enter key. Click anywhere in the current
+expression, including unchanged surrounding parts, to finish a complete entry;
+the keyboard Enter key is also supported. Guided completion outlines the whole
+current expression and shows "Click anywhere in the current expression to finish."
+in its own space above the expression. Empty and incomplete entries remain open.
+Menu, Size and Undo stay above the expression. Pencil, pre
 and post share their right edge in a vertical stack. Integrated players
 reserve room for the cards below the toolbar.
 

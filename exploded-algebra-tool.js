@@ -3595,6 +3595,53 @@ Promise.resolve().then(() => {
             }
         }
 
+        function makeTourBuilderEntrySteps(node) {
+            const steps = [];
+            const add = (action, value) => steps.push({ type: "builder", action,
+                ...(value !== undefined && { value: String(value) }), flowVersion: 5 });
+            const enter = current => {
+                if (current.type === "value") {
+                    const value = String(current.value);
+                    if (/^\d+$/.test(value)) for (const digit of value) add("digit", digit);
+                    else if (value === "-1") add("negativeOne");
+                    else add("value", value);
+                    return;
+                }
+                if (current.type === "inv") {
+                    add("enterInverse");
+                    enter(current.args[0]);
+                    return;
+                }
+                enter(current.args[0]);
+                for (let index = 1; index < current.args.length; index++) {
+                    // Operations start at the last entered value. Repeat the
+                    // same key to lift past the completed left subtree, just
+                    // as the user does in the current builder.
+                    let previous = current.args[index - 1], presses = 1, lastType = null;
+                    while (previous.type !== "value") {
+                        presses++;
+                        lastType = previous.type;
+                        previous = previous.args.at(-1);
+                    }
+                    if (lastType === current.type) presses--;
+                    for (let press = 0; press < presses; press++) add("pendingOperation", current.type);
+                    enter(current.args[index]);
+                }
+            };
+            enter(normalizeExpressionTree(cloneNode(node)));
+            add("submit");
+            return steps;
+        }
+
+        function expandTourRewriteEntries(steps) {
+            return steps.flatMap(step => {
+                if (step.type !== "action" || step.action !== "chooseNumericalRewrite") return [step];
+                const entry = makeTourBuilderEntrySteps(textToExpression(step.value || step.numericalRewrite.to));
+                if (step.numericalRewrite) entry.at(-1).numericalRewrite = clonePlainData(step.numericalRewrite);
+                return entry;
+            });
+        }
+
         function launchJsonExercise(data, mode) {
             const unavailable = ExplodedAlgebraSession.availability(data, mode);
             if (unavailable) throw new Error(unavailable);
@@ -3602,7 +3649,8 @@ Promise.resolve().then(() => {
             const solution = config.guided ? ExplodedAlgebraSession.guidedSteps(compileTourSolution(data)) : clonePlainData(data.solution);
             loadedExerciseData = clonePlainData(data);
             exerciseMode = mode;
-            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(solution) : solution;
+            const demoSteps = config.shortcuts ? ExplodedAlgebraSession.shortcutSteps(solution)
+                : config.guided ? expandTourRewriteEntries(solution) : solution;
             const rewrites = mode === "have-some-rewrites-mode" ? data.rewrites : config.shortcuts
                 ? demoSteps.filter(step => step.rewrite).map(step => step.rewrite) : [];
             const level = makeJsonExerciseLevel(data, demoSteps, rewrites);
@@ -4198,6 +4246,10 @@ Promise.resolve().then(() => {
 
         function drawYellowDemoSelectionOutline(target) {
             const rect = getSelectionRectangleForNodeRange(target.node, target.firstPart, target.lastPart);
+            drawGuidedSelectionOutline(rect);
+        }
+
+        function drawGuidedSelectionOutline(rect) {
             if (!rect) return;
             const outline = document.createElementNS("http://www.w3.org/2000/svg", "rect");
             for (const [name, value] of Object.entries({ ...rect,
@@ -4215,8 +4267,13 @@ Promise.resolve().then(() => {
             const step = getCurrentDemoStep();
             if (!step) return;
             if (step.type === "builder" && ["submit", "next"].includes(step.action) && uiState.expressionBuilder) {
-                const entry = uiState.expressionBuilder.root;
-                drawYellowDemoSelectionOutline({node: entry, firstPart: 0, lastPart: Math.max(0, entry.args.length - 1)});
+                const bounds = workspaceDisplayBounds, margin = getSelectionMargin();
+                if (bounds) drawGuidedSelectionOutline({ x: bounds.left - margin, y: bounds.top - margin,
+                    width: bounds.right - bounds.left + margin * 2, height: bounds.bottom - bounds.top + margin * 2 });
+                else {
+                    const entry = uiState.expressionBuilder.root;
+                    drawYellowDemoSelectionOutline({node: entry, firstPart: 0, lastPart: Math.max(0, entry.args.length - 1)});
+                }
                 return;
             }
             if (step.type === "commuteChoice" && uiState.stage === "preview") {
@@ -7248,6 +7305,11 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const integratedBuilder = isIntegratedExpressionBuilder(builder);
             const contextualBuilder = isInContextReplacementBuilder(builder);
+            const finishPrompt = document.getElementById("builderFinishPrompt");
+            const showFinishPrompt = !!builder && uiState.stage === "builder" && isDemoModeActive() &&
+                getCurrentDemoStep()?.type === "builder" && getCurrentDemoStep().action === "submit";
+            finishPrompt.hidden = !showFinishPrompt;
+            window.ExplodedAlgebraCompact?.workspace?.setEntryPromptHeight(showFinishPrompt ? 36 : 0);
             const animatedRoot = uiState.commuteAnimation?.displayRoot || uiState.distributionAnimation?.displayRoot ||
                 uiState.simpleToolAnimation?.displayRoot || workspaceRewriteFlight?.displayRoot;
             const explodedDisplayRoot = animatedRoot || (integratedBuilder || contextualBuilder
@@ -7271,7 +7333,7 @@ ctx.font = SETTINGS.textFont;
                 workspaceSvg.setAttribute("data-builder-entry-bounds", [entry.left(), entry.top(), entry.right(), entry.bottom()].join(" "));
                 workspaceSvg.setAttribute("role", "button");
                 workspaceSvg.setAttribute("tabindex", "0");
-                workspaceSvg.setAttribute("aria-description", "Tap the entered expression to finish. Enter or Space also finishes when focused.");
+                workspaceSvg.setAttribute("aria-description", "Click anywhere in the current expression to finish. Enter or Space also finishes when focused.");
             } else {
                 workspaceSvg.removeAttribute("data-builder-entry-bounds");
                 workspaceSvg.removeAttribute("aria-description");
@@ -13935,8 +13997,9 @@ ctx.font = SETTINGS.textFont;
             if (builder) {
                 const point = workspaceClientPointToSvg(event.clientX, event.clientY);
                 const entered = builder.root;
-                if (point.x >= entered.left() - 4 && point.x <= entered.right() + 4 &&
-                    point.y >= entered.top() - 4 && point.y <= entered.bottom() + 4 &&
+                const bounds = workspaceDisplayBounds || {left: entered.left(), top: entered.top(), right: entered.right(), bottom: entered.bottom()};
+                if (point.x >= bounds.left - 4 && point.x <= bounds.right + 4 &&
+                    point.y >= bounds.top - 4 && point.y <= bounds.bottom + 4 &&
                     !expressionBuilderIsEmpty(builder)) {
                     if (isIntegratedExpressionBuilder(builder) && !getIntegratedBuilderCompletedRoot(builder)) return;
                     const action = !isIntegratedExpressionBuilder(builder) && findNextPlaceholderPath(builder.root, builder.currentPath)

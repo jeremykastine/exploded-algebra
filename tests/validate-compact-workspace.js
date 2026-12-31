@@ -76,6 +76,14 @@ close(view.left+view.width/2,300);
 assert.equal(layout.seam,seamWithCard,'Showing a given card never moves the expression or toolbar vertically');
 layout.setRewriteHeight(0);
 assert.equal(layout.height,heightWithoutCard,'The extra space is removed when no card remains');
+const heightWithoutPrompt=layout.height, seamWithoutPrompt=layout.seam;
+layout.setEntryPromptHeight(36);
+view=layout.position(box);
+assert.equal(layout.height,heightWithoutPrompt+36,'The finish instruction has its own space in the embedded player');
+assert.equal(layout.seam,seamWithoutPrompt+36);
+close(view.top,layout.headerHeight+12+36,'The finish instruction never covers the expression');
+layout.setEntryPromptHeight(0);
+assert.equal(layout.height,heightWithoutPrompt,'The instruction space is removed after finishing');
 for(const zoom of [.5,.75,1,2]){
     layout.setScale(zoom);
     for(const height of [20,300,80,10]){
@@ -172,6 +180,7 @@ const attributes={};
 const noop=()=>{};
 Object.assign(scope,{
     compilingMoves:false,initialWorkspaceBoxWidth:1,workspaceViewManuallyPanned:false,workspaceRewriteFlight:null,
+    document:{getElementById:()=>({hidden:true})},
     workspacePanX:0,workspacePanY:0,selection:{node:null},uiState:{stage:'idle'},
     workspaceSvg:{setAttribute:(name,value)=>{attributes[name]=value;},removeAttribute(name){delete attributes[name];}},
     svgContainer:{clientWidth:300,clientHeight:200},

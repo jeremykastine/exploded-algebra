@@ -282,7 +282,7 @@ const ExplodedAlgebraCompact = (() => {
 
     function create({ svg, viewport, toolbar, header, change, cancelInteraction, isBusy,
         canSelectExpression = () => true }) {
-        const state = { seam: 56, headerHeight: 44, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, scale: 1, toolbarScale: 1, offset: 0, baseHeight: 0,
+        const state = { seam: 56, headerHeight: 44, entryPromptHeight: 0, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, scale: 1, toolbarScale: 1, offset: 0, baseHeight: 0,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
         document.documentElement.classList?.add('compact-workspace-page');
@@ -334,7 +334,7 @@ const ExplodedAlgebraCompact = (() => {
             state.toolbarScale = Math.min(state.requestedScale, toolbarScaleLimit());
             state.headerHeight = 44 * state.toolbarScale;
             document.body.style.setProperty('--compact-header-height', `${state.headerHeight}px`);
-            state.seam = (state.box ? Math.max(0, state.box.bottom - state.box.top) * state.scale : 0) + state.headerHeight + 12;
+            state.seam = (state.box ? Math.max(0, state.box.bottom - state.box.top) * state.scale : 0) + state.headerHeight + 12 + state.entryPromptHeight;
             state.toolbarWidth = 240 * state.toolbarScale;
             state.toolbarLeft = (viewport.clientWidth - state.toolbarWidth) / 2;
             if (header) {
@@ -383,6 +383,11 @@ const ExplodedAlgebraCompact = (() => {
             layoutToolbar,
             expressionScaleLimit,
             toolbarScaleLimit,
+            setEntryPromptHeight(height) {
+                if (state.entryPromptHeight === height) return;
+                state.entryPromptHeight = Math.max(0, height);
+                layoutToolbar();
+            },
             setOverlayHeight(height) {
                 if (Math.abs(state.overlayHeight - height) < .01) return;
                 state.overlayHeight = Math.max(0, height);

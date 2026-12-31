@@ -400,4 +400,32 @@ if (process.env.REWRITE_PREVIEW_PATH) {
     fs.writeFileSync(process.env.REWRITE_PREVIEW_PATH.replace(/\.svg$/, "-empty.svg"), empty.svg.outerHTML);
     fs.writeFileSync(process.env.REWRITE_PREVIEW_PATH.replace(/\.svg$/, "-inverse.svg"), insideInverse.svg.outerHTML);
 }
-console.log("Numerical and pair rewrite context, layout, ink and foreground overlay checks passed.");
+for (const name of ['isDirectNotationExpressionBuilder', 'isBuilderPlaceholder', 'expressionBuilderIsEmpty',
+    'collapseCompletedIntegratedBuilderNode', 'getIntegratedBuilderCompletedRoot', 'handleWorkspaceTap']) loadFunction(name);
+const finishMain = operation('sum', [operation('prod', [value('4'),value('5')]), value('7')]);
+const finishBuilder = makeBuilder(finishMain, finishMain.args[0], 0, 1);
+finishBuilder.root = value('20');
+const finishDisplay = render(finishBuilder).display;
+context.workspaceDisplayBounds = {left:finishDisplay.left(), top:finishDisplay.top(), right:finishDisplay.right(), bottom:finishDisplay.bottom()};
+Object.assign(context, {
+    workspaceIntroduction:null, workspaceRewriteFlight:null,
+    workspaceClientPointToSvg:(x,y)=>({x,y})
+});
+context.uiState = {mode:'edit', stage:'builder', expressionBuilder:finishBuilder};
+let finishedEntries=0;
+context.performBuilderAction = action => {assert.equal(action,'submit'); finishedEntries++;};
+const tap = (x,y) => context.handleWorkspaceTap({clientX:x,clientY:y}, {pointerType:'mouse',clientX:x,clientY:y});
+const unchanged = finishDisplay.args[1];
+const x = (unchanged.left()+unchanged.right())/2, y = (unchanged.top()+unchanged.bottom())/2;
+assert(y>finishBuilder.root.bottom(),'The unchanged term is outside the replacement-entry bounds');
+tap(x,y);
+assert.equal(finishedEntries,1,'Clicking an unchanged part of the current expression finalizes the entry');
+tap(finishDisplay.left()-20,y);
+assert.equal(finishedEntries,1,'Clicking outside the current expression does not finalize the entry');
+finishBuilder.root = value('?'); finishBuilder.root.isBuilderPlaceholder = true;
+tap(x,y);
+assert.equal(finishedEntries,1,'An empty entry cannot be finalized from the surrounding expression');
+finishBuilder.root = operation('prod',[value('2'),finishBuilder.root]);
+tap(x,y);
+assert.equal(finishedEntries,1,'An incomplete entry cannot be finalized from the surrounding expression');
+console.log("Numerical and pair rewrite context, layout, foreground overlays, and whole-expression completion clicks passed.");

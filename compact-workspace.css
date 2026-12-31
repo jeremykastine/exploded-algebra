@@ -50,6 +50,8 @@ body.compact-workspace #builderKeypadPanel [data-builder-action="digit"][data-va
 body.compact-workspace #builderKeypadPanel [data-builder-action="digit"][data-value="2"] { grid-column: 4; grid-row: 5 / span 2; }
 body.compact-workspace #builderKeypadPanel [data-builder-action="digit"][data-value="3"] { grid-column: 5; grid-row: 5 / span 2; }
 body.compact-workspace.expression-builder-active #expressionWorkspaceSvg { cursor: pointer; }
+body.compact-workspace .builder-finish-prompt { position: absolute; z-index: 130; top: calc(var(--compact-header-height, 44px) + 4px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: min(420px, calc(100% - 24px)); height: 36px; margin: 0; padding: 3px 8px; border-radius: 6px; color: #135c31; background: #def7e5; font: 12px/15px Verdana, Arial, sans-serif; text-align: center; pointer-events: none; }
+body.compact-workspace .builder-finish-prompt[hidden] { display: none; }
 
 body.compact-workspace .workspace-toolbar-popover { position: absolute; top: calc(var(--compact-header-height, 44px) + 8px); z-index: 2; display: grid; width: min(240px, calc(100dvw - 16px)); max-height: var(--workspace-popover-max-height, 360px); overflow: auto; overscroll-behavior: contain; border: 1px solid #77746c; border-radius: 8px; background: #fff; box-shadow: 0 4px 12px #0003; box-sizing: border-box; }
 body.compact-workspace .workspace-toolbar-popover[hidden] { display: none; }

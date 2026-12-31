@@ -51,7 +51,10 @@ const functionNames = [
     "enterIntegratedBuilderValue",
     "insertIntegratedBuilderOperation",
     "enterIntegratedBuilderInverse",
-    "performBuilderAction"
+    "performBuilderAction",
+    "isDemoBuilderActionAllowed",
+    "makeTourBuilderEntrySteps",
+    "expandTourRewriteEntries"
 ];
 
 const context = {
@@ -323,3 +326,66 @@ assert.equal(context.api.performBuilderAction("enterInverse"), false);
 assert.equal(context.uiState.expressionBuilder.root.value, "8");
 assert.equal(recorded, 1);
 console.log("Explicit builder operations, silent invalid entries, enabled buttons, level navigation, and old recording imports passed.");
+
+// Replacements recorded as one choice must teach actual current-builder keys.
+const parser = require('./validate-what-is-tours').createEngine().scope;
+context.textToExpression = text => parser.textToExpression(text);
+context.cloneNode = parser.cloneNode;
+context.normalizeExpressionTree = parser.normalizeExpressionTree;
+context.clonePlainData = value => JSON.parse(JSON.stringify(value));
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../exercises/intro-expand-and-combine.json'), 'utf8'));
+const originalSolution = JSON.stringify(fixture.solution);
+const expanded = context.api.expandTourRewriteEntries(fixture.solution);
+assert.equal(JSON.stringify(fixture.solution), originalSolution, 'Tour entry expansion preserves the original recording');
+const twenty = expanded.findIndex(step => step.numericalRewrite?.to === '(20)');
+assertJsonEqual(expanded.slice(twenty - 2, twenty + 1).map(({action, value}) => [action, value]),
+    [['digit', '2'], ['digit', '0'], ['submit', undefined]], 'The 4 times 5 rewrite requires 2, then 0, then expression completion');
+assert(!expanded.some(step => step.action === 'chooseNumericalRewrite'), 'Tour A has no completed-replacement choice to skip entry');
+const recordedEntry = [{type:'builder', action:'digit', value:'7', flowVersion:5}, {type:'builder', action:'submit', flowVersion:5}];
+assertJsonEqual(context.api.expandTourRewriteEntries(recordedEntry), recordedEntry, 'Existing recorded key presses remain intact');
+
+context.isDemoModeActive = () => true;
+context.isNumericalRewriteTool = tool => tool === 'numericalRewrite';
+context.isDemoBuilderActionAllowed = context.api.isDemoBuilderActionAllowed;
+context.restoringGuidedUndo = false;
+context.guidedUndoHistory = [];
+context.stableExpressionState = null;
+context.solutionRecorder = null;
+context.buildingStartingExpression = false;
+context.advanceDemoStep = () => { context.demoStepIndex++; };
+context.submitExpressionBuilder = () => { context.uiState.expressionBuilder = null; return true; };
+function replayEntry(text) {
+    const target = parser.normalizeExpressionTree(parser.textToExpression(text));
+    const steps = context.api.makeTourBuilderEntrySteps(target);
+    const builder = {...makeBuilder(context.api.makePlaceholderNode()), tool:'numericalRewrite'};
+    context.uiState = {stage:'builder', expressionBuilder:builder, message:''};
+    context.expressionRoot = builder.root;
+    context.demoSteps = steps;
+    context.demoStepIndex = 0;
+    assert.equal(context.api.performBuilderAction('submit'), false, 'Completion cannot skip the guided entry');
+    for (const step of steps.slice(0, -1)) {
+        if (step.action === 'digit') {
+            const wrong = step.value === '9' ? '8' : '9';
+            assert.equal(context.api.performBuilderAction('digit', wrong), false, 'Only the highlighted digit is accepted');
+        }
+        assert.equal(context.api.performBuilderAction(step.action, step.value), true, text + ': ' + JSON.stringify(step));
+    }
+    assert.equal(parser.expressionToFullyParenthesizedText(builder.root), parser.expressionToFullyParenthesizedText(target),
+        'Actual builder key presses must produce the requested expression: ' + text);
+    assert.equal(context.api.performBuilderAction('submit'), true);
+    assert.equal(context.demoStepIndex, steps.length, 'The final expression click completes the guided entry');
+}
+for (const text of ['(20)', '(100)', '((2)*(2))', '((2)+((3)*(4)))', '(((2)+(3))*(4))',
+    '((1)/((2)*(3)))', '(((1)/((2)*(3)))*(4))', '(((1)/(2))+(3))',
+    '((((2)*(3))+((4)*(5)))*(6))', '((2)*(((3)+(4))*(5)))',
+    '(((-1)*(x))+((1)/((2)+(y))))', '(((1)/((1)/((2)*(3))))*(4))']) replayEntry(text);
+let nextTree = 0;
+const tree = depth => {
+    nextTree = (nextTree * 1664525 + 1013904223) >>> 0;
+    if (!depth || nextTree % 4 === 0) return ['(2)', '(0)', '(20)', '(x)', '(-1)'][nextTree % 5];
+    if (nextTree % 4 === 1) return '((1)/' + tree(depth - 1) + ')';
+    const op = nextTree % 4 === 2 ? '+' : '*';
+    return '(' + tree(depth - 1) + op + tree(depth - 1) + ')';
+};
+for (let sample = 0; sample < 100; sample++) replayEntry(tree(4));
+console.log('Tour A expands replacement choices into gated digit, operation, inverse and completion clicks that reproduce the target tree.');
