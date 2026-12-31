@@ -218,8 +218,10 @@ the sides are 3px thick, and the child's full blue selection has a 2px
 buffer to the inner top and sides and to the bottom ends of the frame.
 These dimensions scale with the size control. The renderer and selection
 drawing share the same selection padding so the frame fits the highlight. The shared renderer supplies the same shape for
-expressions, builder keys, previews and examples; the inverse rule buttons
-use matching purple frames. The negative unit remains red.
+expressions, builder keys, previews and examples. Inverse icons use actual
+blank expression trees: one inverse for the entry and separate/combine icons,
+and two nested inverses for the double-inverse icon. SVG viewports scale
+these default workspace drawings uniformly to fit the buttons. The negative unit remains red.
 
 Tap a value, the solid inverse header or a separator to select; tap other
 parts to extend the selection. Tap inside the selection or outside the expression to clear it.

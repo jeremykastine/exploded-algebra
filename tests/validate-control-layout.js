@@ -141,7 +141,15 @@ for (const removed of ["additive-inverse", "multiplicative-inverse", "zero-produ
 assert(playerJs.includes('buildContextualCommuteButtonHtml("commuteTerms")') && playerJs.includes('buildContextualCommuteButtonHtml("commuteFactors")'));
 const paletteMarkup = vm.runInNewContext(playerJs.slice(playerJs.indexOf("const COMMUTE_RULE_ICON_PATH"),
     playerJs.indexOf("function getIntentCategoryExplodedChoiceEntry")) + "\nbuildIntentCategoryMenuHtml();", {
-    escapeHtml: String, hidesNegativeOneAndInverses: () => false
+    escapeHtml: String, hidesNegativeOneAndInverses: () => false,
+    ExprNode: class { constructor(type, args = [], value = null) { Object.assign(this, { type, args, value }); } },
+    makePlaceholderNode: () => ({ type: "value", args: [], value: "?", isBuilderPlaceholder: true }),
+    renderExpressionSvgMarkup(node, options) {
+        let depth = 0;
+        while (node.type === "inv") { depth++; node = node.args[0]; }
+        assert(node.isBuilderPlaceholder, "Inverse icons end in the real blank input");
+        return `<svg class="${options.className}" data-inverse-depth="${depth}" preserveAspectRatio="xMidYMid meet"></svg>`;
+    }
 });
 function ruleIcon(attribute, name) {
     return paletteMarkup.match(new RegExp(`${attribute}="${name}"[^>]*>([\\s\\S]*?)</button>`))[1]
@@ -151,12 +159,8 @@ const iconCell = '<span class="direct-rule-icon rule-icon-cell" aria-hidden="tru
 assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCell + '+</span>' + iconCell + '0</span>');
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
-assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
-assert.deepEqual([...doubleInverse.matchAll(/<path class="inverse-operator-frame"[^>]* d="([^"]+)"\/>/g)]
-    .map(match => match[1]), ["M2 46 V4.5 Q2 2 4.5 2 H19.5 Q22 2 22 4.5 V46 Z", "M7 43 V19.5 Q7 17 9.5 17 H14.5 Q17 17 17 19.5 V43 Z"]);
-assert(!doubleInverse.includes("<text"), "Nested inverse headers have no lettering");
-assert.equal((doubleInverse.match(/mask-type="luminance"/g) || []).length, 2, "Nested inverse icons use independent cutout masks");
-assert(/\.inverse-operator-frame \{\s*fill: #6D28D9;/.test(playerHtml), "Inverse rule icons share the solid expression symbol's purple");
+assert.match(doubleInverse, /class="double-inverse-icon" data-inverse-depth="2"/);
+assert(!doubleInverse.includes('preserveAspectRatio="none"'), "Double inverse icons scale uniformly");
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
     ["distribute-right", "+", "·", true]
@@ -167,8 +171,9 @@ for (const [name, operation, destination, reverse] of [
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
 const inverseBranch = ruleIcon("data-contextual-rule-pair", "inverse");
-assert.match(inverseBranch, /<path class="inverse-operator-frame"[^>]* d="M4 23 V4.5 Q4 2 6.5 2 H17.5 Q20 2 20 4.5 V23 Z"\/>/);
-assert(!inverseBranch.includes("<text"), "The inverse branch header has no lettering");
+assert.match(inverseBranch, /class="inverse-branch-symbol" data-inverse-depth="1"/);
+assert(!inverseBranch.includes('preserveAspectRatio="none"'), "The single inverse glyph scales uniformly");
+assert.match(inverseBranch, /M12 24 V27 C12 31 5 31 5 36 V42/);
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;

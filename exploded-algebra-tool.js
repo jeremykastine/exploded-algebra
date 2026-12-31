@@ -652,24 +652,27 @@ Promise.resolve().then(() => {
             </svg>`;
         }
 
-        let nextInverseRuleSymbolId = 1;
-
-        function buildInverseRuleSymbolHtml(x, y, width, height, headerHeight, sideWidth) {
-            const id = `inverse-rule-symbol-${nextInverseRuleSymbolId++}`;
-            const right = x + width, bottom = y + height;
-            const radius = Math.min(2.5, sideWidth, width / 2, headerHeight / 2);
-            return `<mask id="${id}" x="${x}" y="${y}" width="${width}" height="${height}" maskUnits="userSpaceOnUse" mask-type="luminance" aria-hidden="true">
-                <rect class="inverse-operator-mask-background" x="${x}" y="${y}" width="${width}" height="${height}"/>
-                <rect class="inverse-operator-opening" x="${x + sideWidth}" y="${y + headerHeight}" width="${width - sideWidth * 2}" height="${height}"/>
-            </mask>
-            <path class="inverse-operator-frame" mask="url(#${id})" d="M${x} ${bottom} V${y + radius} Q${x} ${y} ${x + radius} ${y} H${right - radius} Q${right} ${y} ${right} ${y + radius} V${bottom} Z"/>`;
+        function buildInverseExpressionIconHtml(depth, className, viewport = { width: "100%", height: "100%" }) {
+            let node = makePlaceholderNode();
+            for (let index = 0; index < depth; index++) {
+                node = new ExprNode("inv", [node], null);
+                node.isBuilderInverseOpen = true;
+            }
+            return renderExpressionSvgMarkup(node, {
+                className,
+                ariaHidden: true,
+                focusable: false,
+                viewport,
+                settings: {
+                    expressionOutline: false,
+                    marginX: 2,
+                    marginY: 2
+                }
+            });
         }
 
         function buildDoubleInverseRuleIconHtml() {
-            return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                ${buildInverseRuleSymbolHtml(2, 2, 20, 44, 9, 3)}
-                ${buildInverseRuleSymbolHtml(7, 17, 10, 26, 8, 3)}
-            </svg>`;
+            return buildInverseExpressionIconHtml(2, "double-inverse-icon");
         }
 
         function buildContextualCommuteButtonHtml(toolName) {
@@ -710,8 +713,8 @@ Promise.resolve().then(() => {
         }
 
         function buildInverseBranchRuleIconHtml() {
-            return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                ${buildInverseRuleSymbolHtml(4, 2, 16, 21, 8, 3)}
+            return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+                ${buildInverseExpressionIconHtml(1, "inverse-branch-symbol", { x: 0, y: 1, width: 24, height: 22 })}
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
@@ -12200,14 +12203,13 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getBuilderSymbolIcon(type, value = "") {
+            if (type === "inv") return buildInverseExpressionIconHtml(1, "builder-symbol-icon");
             const blank = () => makeBuilderIconPlaceholder();
             let node;
             if (type === "sum") {
                 node = new ExprNode("sum", [blank(), blank()], null);
             } else if (type === "prod") {
                 node = new ExprNode("prod", [blank(), blank()], null);
-            } else if (type === "inv") {
-                node = new ExprNode("inv", [blank()], null);
             } else {
                 node = valueNode(value === "−1" ? "-1" : value || "-1");
             }

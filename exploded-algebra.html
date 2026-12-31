@@ -4299,28 +4299,17 @@
             width: 100%;
             height: 100%;
             pointer-events: none;
+        }
+        .main-action-panel .branch-rule-connector {
             fill: none;
             stroke: currentColor;
             stroke-width: 1.3;
             stroke-linecap: round;
             stroke-linejoin: round;
         }
-        .main-action-panel :is(.branch-rule-connector, .double-inverse-icon) path { vector-effect: non-scaling-stroke; }
-        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) text,
-        .main-action-panel .inverse-branch-icon circle {
+        .main-action-panel .branch-rule-connector > path { vector-effect: non-scaling-stroke; }
+        .main-action-panel .inverse-branch-icon > circle {
             fill: currentColor;
-            stroke: none;
-        }
-        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-frame {
-            fill: #6D28D9;
-            stroke: none;
-        }
-        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-opening {
-            fill: black;
-            stroke: none;
-        }
-        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-mask-background {
-            fill: white;
             stroke: none;
         }
 
@@ -4328,10 +4317,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
-    <link rel="stylesheet" href="compact-workspace.css?v=20261231-red-negative-unit">
+    <link rel="stylesheet" href="compact-workspace.css?v=20261231-shared-inverse-icons">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T11:21:08-05:00">December 31, 2026 at 11:21 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T11:36:22-05:00">December 31, 2026 at 11:36 AM EST</time></p>
     <div class="app-container">
         <div class="workspace-scroll-surface" aria-hidden="true"></div>
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
@@ -4453,7 +4442,7 @@
         </form>
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
-    <script src="exploded-algebra-renderer.js?v=20261231-inverse-selection-fit"></script>
+    <script src="exploded-algebra-renderer.js?v=20261231-shared-inverse-icons"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
@@ -4461,7 +4450,7 @@
     <script src="level-transfer.js?v=20261230-stacked-cards-toolbar-anchor"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
     <script src="compact-workspace.js?v=20261230-article-drag-scrolling"></script>
-    <script src="exploded-algebra-tool.js?v=20261231-inverse-selection-fit"></script>
+    <script src="exploded-algebra-tool.js?v=20261231-shared-inverse-icons"></script>
 
 </body>
 </html>

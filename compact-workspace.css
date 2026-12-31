@@ -38,7 +38,6 @@ body.compact-workspace #builderKeypadPanel :is(.builder-operator-button, .builde
 body.compact-workspace #builderVariableButton { flex-direction: column; gap: 0; }
 body.compact-workspace #builderVariableButton > span { font-size: calc(var(--palette-digit-size) * .7); line-height: 1.05; }
 body.compact-workspace #builderKeypadPanel .builder-negative-one-symbol { font-size: var(--palette-digit-size); font-weight: 800; line-height: 1.2; color: #fff; background: red; padding: 0 .1em; }
-body.compact-workspace #builderKeypadPanel .builder-inv-button .builder-symbol-icon { transform: scale(1.15); }
 body.compact-workspace [data-drag-selection] { fill: #77aaff33; stroke: #285a90; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 body.compact-workspace .workspace-error { position: fixed; top: 8px; bottom: auto; z-index: 150; max-width: calc(100% - 32px); }
 body.compact-workspace #builderKeypadPanel [data-builder-action="digit"][data-value="7"] { grid-column: 3; grid-row: 1 / span 2; }

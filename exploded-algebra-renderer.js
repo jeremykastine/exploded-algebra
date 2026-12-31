@@ -1959,6 +1959,17 @@ function renderExpressionSvgMarkup(root, options = {}) {
     );
     drawOutlinesToContext(compiledOutlines, drawingContext);
     drawExpressionOutlineToContext(root, drawingContext, settings);
+    if (options.viewport) {
+        // Fit the unchanged expression drawing uniformly into an icon viewport.
+        const viewport = options.viewport;
+        svg.style.width = "";
+        svg.style.height = "";
+        svg.setAttribute("width", String(viewport.width ?? "100%"));
+        svg.setAttribute("height", String(viewport.height ?? "100%"));
+        if (viewport.x !== undefined) svg.setAttribute("x", String(viewport.x));
+        if (viewport.y !== undefined) svg.setAttribute("y", String(viewport.y));
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    }
     return svg.outerHTML;
 }
 
