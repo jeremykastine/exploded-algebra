@@ -10,7 +10,8 @@ const ExplodedAlgebraCompact = (() => {
             left: middle - half, top: seam - (box.bottom - box.top) * scale, width: half * 2 };
     }
 
-    function installPageScrolling({ containsExpression, cancelInteraction }) {
+    function installPageScrolling({ containsExpression = () => false, cancelInteraction = () => {},
+        nativeTouch = false, routeWheel = true } = {}) {
         const page = window.parent;
         // Writing pages and their players share an origin, so scroll the reading
         // page itself rather than moving anything inside the player.
@@ -88,10 +89,22 @@ const ExplodedAlgebraCompact = (() => {
         document.addEventListener('pointerdown', event => {
             stopPageMomentum();
             suppressClick = false;
+            // The article keeps the browser's native touch scrolling and pinch
+            // zoom. Embedded players need our forwarding because their own
+            // document cannot scroll the containing article natively.
+            if (nativeTouch && event.pointerType !== 'mouse') return;
             if (drag || event.isPrimary === false || event.button !== 0 || independentControl(event.target) || containsExpression(event)) return;
             drag = { id: event.pointerId, type: event.pointerType, x: event.screenX, y: event.screenY,
                 scrollX: page.scrollX, scrollY: page.scrollY,
                 dragging: false, samples: [{ x: page.scrollX, y: page.scrollY, time: event.timeStamp }] };
+            if (nativeTouch) {
+                // Keep a mouse drag that begins beside an iframe in this
+                // document, while preserving the original target for taps.
+                try { event.target.setPointerCapture(event.pointerId); } catch { /* Capture on movement below. */ }
+            }
+        }, true);
+        for (const type of ['selectstart', 'dragstart']) document.addEventListener(type, event => {
+            if (drag) event.preventDefault();
         }, true);
         document.addEventListener('pointermove', move, { capture: true, passive: false });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(type, finish, true);
@@ -101,7 +114,7 @@ const ExplodedAlgebraCompact = (() => {
             event.preventDefault();
             event.stopImmediatePropagation();
         }, true);
-        document.addEventListener('wheel', event => {
+        if (routeWheel) document.addEventListener('wheel', event => {
             if (event.ctrlKey || independentControl(event.target)) return;
             stopPageMomentum();
             const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.innerHeight : 1;
