@@ -51,7 +51,7 @@ const SETTINGS = {
     postviewDurationMs: 500,
     inverseFillColor: "black",
     inverseDenominatorColor: "black",
-    negativeUnitFillColor: "black",
+    negativeUnitFillColor: "red",
     bufferSize: 16,
     sumGap: null,
     productGap: null,
@@ -1925,7 +1925,7 @@ function drawValueNodeToContext(node, drawingContext, settings, foregroundColor 
 
     if (isNegativeUnit(node)) {
         drawingContext.save();
-        drawingContext.fillStyle = settings.negativeUnitFillColor || "black";
+        drawingContext.fillStyle = settings.negativeUnitFillColor || "red";
         drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, 0,
             cutouts => cutouts.fillText(node.value, cx, cy));
         drawingContext.restore();

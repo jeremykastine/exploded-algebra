@@ -151,7 +151,7 @@ for (const [mask, glyph, openings] of [[masks[0], "-1", 0], [masks[1], "1", 2]])
     assert(mask.children.some(child => child.name === "text" && child.textContent === glyph && child.attributes.fill === "black"));
     assert.equal(mask.children.filter(child => child.name === "rect" && child.attributes.fill === "black").length, openings);
     const body = insideInverse.svg.children.find(child => child.attributes.mask === `url(#${mask.attributes.id})`);
-    assert.equal(body.attributes.fill, "black");
+    assert.equal(body.attributes.fill, glyph === "-1" ? "red" : "black");
     assert.equal(body.attributes.opacity, undefined, "Unselected symbol bodies stay at full intensity");
 }
 assert(!insideInverse.svg.children.some(child => child.attributes.fill === "white"), "Symbol openings expose the underlying background");
