@@ -170,6 +170,10 @@ function getInverseCornerRadius(settings) {
     return Math.max(2, getOperatorThickness(settings) * 0.45);
 }
 
+function getInverseSideThickness(settings) {
+    return getOperatorThickness(settings) * 0.25; // 3px at normal size.
+}
+
 function getInverseLabelFont(settings) {
     return `bold ${parseFontSize(settings.textFont)}px Verdana, Arial, Helvetica, sans-serif`;
 }
@@ -1052,7 +1056,7 @@ function measureNodeWithContext(node, drawingContext, settings) {
         node.layout.vLines = [0, node.layout.width];
     } else if (node.type === "inv") {
         const [arg] = node.args;
-        // Restore the solid symbol's established padding and header allocation.
+        // Reserve the previous INV footprint so the blank header keeps its height.
         const labelFont = getInverseLabelFont(settings);
         const previousFont = drawingContext.font;
         drawingContext.font = labelFont;
@@ -1341,21 +1345,16 @@ function drawNodeRecursiveToContext(
 }
 
 function drawInverseToContext(node, drawingContext, settings) {
-    const denominatorLeft = node.left() + (node.layout.inverseDenominatorBoxLeft || 0);
+    const sideThickness = Math.min(getInverseSideThickness(settings), node.layout.width / 2);
+    const denominatorLeft = node.left() + sideThickness;
     const denominatorTop = node.top() + (node.layout.inverseDenominatorBoxTop || 0);
-    const denominatorWidth = node.layout.inverseDenominatorBoxWidth || 0;
+    const denominatorWidth = Math.max(0, node.layout.width - sideThickness * 2);
     const cornerRadius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
-    const labelCenterX = (node.left() + node.right()) / 2;
-    const labelCenterY = node.top() + node.layout.inverseLabelCenterY;
 
     drawingContext.save();
     drawingContext.fillStyle = settings.inverseFillColor || "#6D28D9";
-    drawingContext.font = node.layout.inverseLabelFont || getInverseLabelFont(settings);
-    drawingContext.textAlign = "center";
-    drawingContext.textBaseline = "middle";
     drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, cornerRadius, cutouts => {
-        cutouts.fillText("INV", labelCenterX, labelCenterY);
-        // Extend the operand opening through the bottom; keep the old child padding.
+        // Widen the opening to thin the sides, preserving the header and operand layout.
         cutouts.fillRect(denominatorLeft, denominatorTop, denominatorWidth,
             node.bottom() - denominatorTop + cornerRadius);
     }, false);

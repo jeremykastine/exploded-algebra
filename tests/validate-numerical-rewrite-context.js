@@ -146,9 +146,10 @@ const insideInverse = render(inverseBuilder);
 const masks = insideInverse.svg.children.filter(child => child.name === "mask");
 assert.equal(masks.length, 2, "The negative unit and solid inverse each use a cutout mask");
 assert.notEqual(masks[0].attributes.id, masks[1].attributes.id);
-for (const [mask, glyph, openings, color] of [[masks[0], "-1", 0, "red"], [masks[1], "INV", 1, "#6D28D9"]]) {
+for (const [mask, glyph, openings, color] of [[masks[0], "-1", 0, "red"], [masks[1], null, 1, "#6D28D9"]]) {
     assert.equal(mask.attributes["mask-type"], "luminance");
-    assert(mask.children.some(child => child.name === "text" && child.textContent === glyph && child.attributes.fill === "black"));
+    if (glyph) assert(mask.children.some(child => child.name === "text" && child.textContent === glyph && child.attributes.fill === "black"));
+    else assert(!mask.children.some(child => child.name === "text"), "The inverse has no lettering cutouts");
     assert.equal(mask.children.filter(child => child.name === "rect" && child.attributes.fill === "black").length, openings);
     const body = insideInverse.svg.children.find(child => child.attributes.mask === `url(#${mask.attributes.id})`);
     assert.equal(body.attributes.fill, color);
@@ -156,10 +157,6 @@ for (const [mask, glyph, openings, color] of [[masks[0], "-1", 0, "red"], [masks
 }
 const inverseBody = insideInverse.svg.children.find(child => child.attributes.mask && child.attributes.fill === "#6D28D9");
 assert.equal((inverseBody.attributes.d.match(/ Q /g) || []).length, 2, "Only the top corners are curved");
-const inverseLabel = masks[1].children.find(child => child.name === "text" && child.textContent === "INV");
-assert.equal(Number(inverseLabel.attributes.x), (insideInverse.display.args[1].left() + insideInverse.display.args[1].right()) / 2);
-assert(Number(inverseLabel.attributes.y) < insideInverse.display.args[1].top() + insideInverse.display.args[1].layout.inverseHeaderHeight,
-    "INV is cut out of the header during an operand rewrite");
 const operandOpening = masks[1].children.find(child => child.name === "rect" && child.attributes.fill === "black");
 assert(Number(operandOpening.attributes.y) + Number(operandOpening.attributes.height) > insideInverse.display.args[1].bottom(),
     "The operand opening extends through the bottom of the solid symbol");
@@ -249,7 +246,7 @@ for (const operationStyle of ["bare", "outlined", "filled"]) {
     const layered = render(layeredBuilder);
     const ink = layered.svg.children.filter(child => child.name === "text" || child.attributes.mask || child.attributes.stroke === "#6D28D9");
     assert.equal(ink.length, 4);
-    assert(ink.every(child => child.attributes.opacity === "0.28"), "The original values, negative unit, inverse frame and INV label fade together");
+    assert(ink.every(child => child.attributes.opacity === "0.28"), "The original values, negative unit and inverse frame fade together");
     assert(layered.svg.children.filter(child => child.name === "mask").every(mask =>
         mask.children.every(child => child.attributes.opacity === undefined)), "Cutouts stay transparent while the symbol bodies fade");
     const beams = layered.svg.children.filter(child => child.name === "defs").map(defs => defs.children[0]);

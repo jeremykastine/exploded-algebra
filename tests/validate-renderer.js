@@ -257,9 +257,10 @@ for (const scale of [0.5, 1, 2]) {
         assert(body.radius > 0);
         assert.deepEqual([body.x, body.y, body.width, body.height],
             [inverse.left(), inverse.top(), inverse.layout.width, inverse.layout.height]);
-        assert.equal(lettering[0], "INV");
-        assert.equal(lettering[1], (inverse.left() + inverse.right()) / 2);
-        assert(lettering[2] > inverse.top() && lettering[2] < inverse.top() + inverse.layout.inverseHeaderHeight);
+        assert.equal(lettering, undefined, "The inverse header must contain no lettering");
+        assert.equal(opening[0] - body.x, 3 * scale, "The left side is 3px at normal size");
+        assert.equal(body.x + body.width - opening[0] - opening[2], 3 * scale,
+            "The right side matches the left at every size");
         assert(opening[0] < operand.left() && opening[1] < operand.top());
         assert(opening[0] + opening[2] > operand.right());
         assert(opening[1] + opening[3] > inverse.bottom(), "The cutout removes the complete bottom edge");
