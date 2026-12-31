@@ -122,6 +122,17 @@ const anchored=view=>{
         await page.mouse.move(frameRect.x+20,frameRect.y+view.top+20);await page.mouse.down();
         await page.mouse.move(frameRect.x+20,frameRect.y+view.top+65,{steps:6});await page.mouse.up();
         closeScroll(await scrollY(),before-45,'Blank workspace drags scroll the page in either direction');
+        for (const side of ['left', 'right']) {
+            await frameElement.scrollIntoViewIfNeeded();
+            const frameBox = await frameElement.boundingBox(), bar = await exercise.locator('#bottomControlsPanel').boundingBox();
+            const x = side === 'left' ? (frameBox.x + bar.x) / 2 : (bar.x + bar.width + frameBox.x + frameBox.width) / 2;
+            const y = bar.y + bar.height / 2, start = await scrollY();
+            await page.mouse.move(x, y); await page.mouse.down();
+            await page.mouse.move(x, y - 60, {steps: 8}); await page.mouse.up();
+            closeScroll(await scrollY(), start + 60, 'Mouse dragging whitespace to the '+side+' of the lower toolbar scrolls the page');
+            assert.equal(await exercise.evaluate(()=>JSON.stringify(compactCheck.state().next)), nextBefore);
+            assert.equal(await exercise.locator('[data-drag-selection]').count(), 0);
+        }
         // A size-button tap resizes both parts without navigating.
         const expressionWidth=(await exercise.evaluate(()=>compactCheck.geometry())).right-(await exercise.evaluate(()=>compactCheck.geometry())).left;
         await exercise.locator('#workspaceSizeToggle').click();
@@ -170,6 +181,24 @@ const anchored=view=>{
         before=await phone.evaluate(()=>scrollY);await phone.waitForTimeout(80);
         assert((await phone.evaluate(()=>scrollY))>before,'A touch flick continues scrolling after release');
         assert.equal(await phoneExercise.evaluate(()=>compactCheck.state().next.type),'select','A touch scroll never activates the pencil');
+        for (const side of ['left', 'right']) {
+            await phone.evaluate(()=>dispatchEvent(new Event('exploded-algebra:stop-scroll')));
+            await phoneFrame.scrollIntoViewIfNeeded();
+            const frameBox = await phoneFrame.boundingBox(), bar = await phoneExercise.locator('#bottomControlsPanel').boundingBox();
+            const gapX = side === 'left' ? (frameBox.x + bar.x) / 2 : (bar.x + bar.width + frameBox.x + frameBox.width) / 2;
+            const gapY = bar.y + bar.height / 2, start = await phone.evaluate(()=>scrollY);
+            await touch('touchStart', gapX, gapY);
+            for (let step = 1; step <= 5; step++) {
+                await touch('touchMove', gapX, gapY - step * 15);
+                await phone.waitForTimeout(16);
+            }
+            closeScroll(await phone.evaluate(()=>scrollY), start + 75,
+                'Touch dragging whitespace to the '+side+' of the lower toolbar scrolls the reading page');
+            await touch('touchEnd', gapX, gapY - 75);
+            await phone.evaluate(()=>dispatchEvent(new Event('exploded-algebra:stop-scroll')));
+            assert.equal(await phoneExercise.evaluate(()=>compactCheck.state().next.type), 'select');
+            assert.equal(await phoneExercise.locator('[data-drag-selection]').count(), 0);
+        }
         // The nominal percentage persists while each oversized part fits independently.
         await phoneExercise.locator('#workspaceSizeToggle').click();
         await phoneExercise.locator('[data-workspace-action="sizePreset"][data-size="2"]').click();

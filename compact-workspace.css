@@ -6,6 +6,7 @@ body.compact-workspace.workspace-embedded { overflow: hidden; }
 body.compact-workspace :is(.bottom-controls-panel, .main-action-panel, .builder-keypad-panel, #workspaceToolbar > button) { touch-action: none; }
 body.compact-workspace > .page-last-updated { display: none; }
 body.compact-workspace .app-container { position: relative; top: var(--compact-workspace-offset, 0px); display: block; min-height: 0 !important; height: 100% !important; overflow: visible; }
+body.compact-workspace .workspace-scroll-surface { position: absolute; inset: 0; touch-action: none; }
 body.compact-workspace .main { height: var(--compact-expression-height, 12px) !important; overflow: visible; background: transparent; }
 body.compact-workspace #svgContainer { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; overflow: visible; padding: 0; }
 body.compact-workspace #rightTopBar { display: none !important; }
