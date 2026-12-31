@@ -672,7 +672,7 @@ Promise.resolve().then(() => {
         }
 
         function buildDoubleInverseRuleIconHtml() {
-            return buildInverseExpressionIconHtml(2, "double-inverse-icon");
+            return buildInverseExpressionIconHtml(2, "double-inverse-icon", { width: "100%", height: "100%", scale: 0.7 });
         }
 
         function buildContextualCommuteButtonHtml(toolName) {
@@ -714,7 +714,7 @@ Promise.resolve().then(() => {
 
         function buildInverseBranchRuleIconHtml() {
             return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-                ${buildInverseExpressionIconHtml(1, "inverse-branch-symbol", { x: 0, y: 1, width: 24, height: 22 })}
+                ${buildInverseExpressionIconHtml(1, "inverse-branch-symbol", { x: 0, y: 1, width: 24, height: 22, scale: 0.7 })}
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
@@ -12203,7 +12203,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getBuilderSymbolIcon(type, value = "") {
-            if (type === "inv") return buildInverseExpressionIconHtml(1, "builder-symbol-icon");
+            if (type === "inv") return buildInverseExpressionIconHtml(1, "builder-symbol-icon", { width: "100%", height: "100%", scale: 1.5 });
             const blank = () => makeBuilderIconPlaceholder();
             let node;
             if (type === "sum") {

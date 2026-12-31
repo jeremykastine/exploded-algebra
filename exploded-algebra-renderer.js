@@ -1962,6 +1962,11 @@ function renderExpressionSvgMarkup(root, options = {}) {
     if (options.viewport) {
         // Fit the unchanged expression drawing uniformly into an icon viewport.
         const viewport = options.viewport;
+        const requestedScale = Number(viewport.scale ?? 1);
+        const scale = Number.isFinite(requestedScale) && requestedScale > 0 ? requestedScale : 1;
+        const viewWidth = width / scale, viewHeight = height / scale;
+        // Zoom the drawing around its own center instead of an inherited SVG transform origin.
+        svg.setAttribute("viewBox", `${(width - viewWidth) / 2} ${(height - viewHeight) / 2} ${viewWidth} ${viewHeight}`);
         svg.style.width = "";
         svg.style.height = "";
         svg.setAttribute("width", String(viewport.width ?? "100%"));
