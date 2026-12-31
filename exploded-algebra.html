@@ -3396,6 +3396,10 @@
             max-width: 78%;
             max-height: 78%;
         }
+        .builder-keypad-panel .builder-inv-button .builder-symbol-icon {
+            transform: scale(1.5);
+            transform-origin: center;
+        }
         .main-action-panel .intent-category-commute-icon {
             font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Arial Unicode MS", sans-serif;
             font-size: clamp(24px, calc(var(--main-key-size) * 0.68), 38px);
@@ -4300,6 +4304,11 @@
             height: 100%;
             pointer-events: none;
         }
+        .main-action-panel :is(.double-inverse-icon, .inverse-branch-symbol) {
+            transform: scale(0.7);
+            transform-origin: center;
+            transform-box: fill-box;
+        }
         .main-action-panel .branch-rule-connector {
             fill: none;
             stroke: currentColor;
@@ -4320,7 +4329,7 @@
     <link rel="stylesheet" href="compact-workspace.css?v=20261231-shared-inverse-icons">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T11:36:22-05:00">December 31, 2026 at 11:36 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T11:45:22-05:00">December 31, 2026 at 11:45 AM EST</time></p>
     <div class="app-container">
         <div class="workspace-scroll-surface" aria-hidden="true"></div>
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
