@@ -226,6 +226,34 @@ for (const scale of [0.75, 1, 2]) {
 
 console.log("Exploded Algebra renderer checks passed.");
 
+// Inverse frames fit their whole operand at each supported scale, including
+// nested inverses and multi-row operands. Only the top and sides are stroked.
+for (const scale of [0.5, 1, 2]) {
+    const frameSettings = rendererContext.scaledSettings(layoutSettings, scale);
+    const measuring = { measureText: text => ({ width: String(text).length * 10 * scale,
+        actualBoundingBoxAscent: 12 * scale, actualBoundingBoxDescent: 3 * scale }) };
+    for (const type of ["value", "sum", "prod", "inv"]) {
+        const operand = type === "value" ? new ExprNode("value", [], "x")
+            : new ExprNode(type, type === "inv" ? [new ExprNode("value", [], "x")]
+                : [new ExprNode("value", [], "123"), new ExprNode("value", [], "456")]);
+        const inverse = new ExprNode("inv", [operand]);
+        rendererContext.layoutExpressionWithSettings(inverse, measuring, frameSettings, 20, 20);
+        assert(operand.left() > inverse.left() && operand.right() < inverse.right());
+        assert(operand.top() > inverse.top() && operand.bottom() < inverse.bottom());
+        const drawing = recordingContext();
+        drawing.setLineDash = () => {};
+        rendererContext.drawInverseToContext(inverse, drawing, frameSettings);
+        const inset = inverse.layout.inverseFrameThickness / 2;
+        assert.deepEqual(drawing.operations, [
+            ["move", inverse.left() + inset, inverse.bottom() - inset],
+            ["line", inverse.left() + inset, inverse.top() + inset],
+            ["line", inverse.right() - inset, inverse.top() + inset],
+            ["line", inverse.right() - inset, inverse.bottom() - inset],
+            ["stroke", "#6D28D9", 3 * scale]
+        ], "Inverse drawing must have exactly three purple sides, with no bottom or label");
+    }
+}
+
 // Outline breathing room is separate from the component and selection buffers.
 assert.equal(vm.runInContext('getExpressionOutlinePadding(SETTINGS)', rendererContext), 16);
 assert.equal(vm.runInContext('getComponentGap(SETTINGS)', rendererContext), 16);

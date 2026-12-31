@@ -212,8 +212,13 @@ visible but inactive. Given cards
 remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
 
-Tap a value, inverse header or separator to select; tap other parts to extend
-the selection. Tap inside the selection or outside the expression to clear it.
+The inverse operator is a deep-purple (#6D28D9) frame with its bottom side
+open and no lettering. The shared renderer supplies the same shape for
+expressions, builder keys, previews and examples; the inverse rule buttons
+use matching purple frames. The negative unit remains red.
+
+Tap a value, the top of an inverse frame or a separator to select; tap other
+parts to extend the selection. Tap inside the selection or outside the expression to clear it.
 Undo reverses selection taps and completed transformations, then reopens the
 initial builder with its surviving entry and cursor intact. Ctrl/Cmd+Z also
 works when focus is outside a text field.

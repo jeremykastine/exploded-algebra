@@ -654,10 +654,8 @@ Promise.resolve().then(() => {
 
         function buildDoubleInverseRuleIconHtml() {
             return `<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="direct-rule-icon double-inverse-upper-one" x="12" y="16" text-anchor="middle" dominant-baseline="central">1</text>
-                <path class="double-inverse-upper-bar" d="M3.6 24 H20.4"/>
-                <text class="direct-rule-icon" x="12" y="30" text-anchor="middle" dominant-baseline="central">1</text>
-                <path d="M8.4 36 H15.6"/>
+                <path class="inverse-operator-frame" d="M4 40 V8 H20 V40"/>
+                <path class="inverse-operator-frame" d="M8 36 V20 H16 V36"/>
             </svg>`;
         }
 
@@ -700,8 +698,7 @@ Promise.resolve().then(() => {
 
         function buildInverseBranchRuleIconHtml() {
             return `<svg class="branch-rule-connector inverse-branch-icon" viewBox="0 0 24 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <text class="direct-rule-icon" x="12" y="10" text-anchor="middle" dominant-baseline="central">1</text>
-                <path d="M8 18 H16"/>
+                <path class="inverse-operator-frame" d="M7 18 V6 H17 V18"/>
                 <path d="M12 24 V27 C12 31 5 31 5 36 V42 M12 27 C12 31 19 31 19 36 V42"/>
                 <circle cx="12" cy="42" r="1.2"/>
             </svg>`;
@@ -8018,10 +8015,7 @@ ctx.font = SETTINGS.textFont;
         }
 
         function getInverseHeaderBottom(node) {
-            const barTop = Number(node.layout?.inverseBarTop);
-            const barThickness = Number(node.layout?.inverseBarThickness);
-            const headerBottom = Number.isFinite(barTop) && Number.isFinite(barThickness)
-                ? barTop + barThickness : Number(node.layout?.inverseDenominatorBoxTop);
+            const headerBottom = Number(node.layout?.inverseHeaderHeight);
             return node.top() + (Number.isFinite(headerBottom)
                 ? headerBottom : Math.max(1, (node.bottom() - node.top()) / 2));
         }
@@ -8076,10 +8070,9 @@ ctx.font = SETTINGS.textFont;
                     y >= node.top() &&
                     y <= getInverseHeaderBottom(node);
 
-                // Only the solid black numerator/header (the 1 and fraction
-                // bar) targets the inverse wrapper. Below it, including the
-                // denominator padding and lower outline, selection is resolved
-                // exclusively among the inverse's descendants collected above.
+                // The top of the purple frame targets the inverse wrapper.
+                // Below it, resolve selection among the operand's descendants
+                // so values and operations inside the frame stay selectable.
                 if (clickedInverseHeader) {
                     candidates.push({
                         node,

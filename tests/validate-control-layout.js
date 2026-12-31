@@ -152,10 +152,10 @@ assert.equal(ruleIcon("data-contextual-rule-pair", "additive-identity"), iconCel
 assert.equal(ruleIcon("data-contextual-rule-pair", "multiplicative-identity"), iconCell + '·</span>' + iconCell + '1</span>');
 const doubleInverse = ruleIcon("data-contextual-rule-pair", "double-inverse");
 assert.match(doubleInverse, /<svg class="double-inverse-icon" viewBox="0 0 24 48" preserveAspectRatio="none"/);
-assert.deepEqual([...doubleInverse.matchAll(/<path[^>]* d="M([\d.]+) ([\d.]+) H([\d.]+)"\/>/g)]
-    .map(match => match.slice(1).map(Number)), [[3.6, 24, 20.4], [8.4, 36, 15.6]]);
-assert.deepEqual([...doubleInverse.matchAll(/<text[^>]* x="12" y="(\d+)" text-anchor="middle" dominant-baseline="central">1<\/text>/g)]
-    .map(match => Number(match[1])), [16, 30]);
+assert.deepEqual([...doubleInverse.matchAll(/<path class="inverse-operator-frame" d="([^"]+)"\/>/g)]
+    .map(match => match[1]), ["M4 40 V8 H20 V40", "M8 36 V20 H16 V36"]);
+assert(!doubleInverse.includes("<text"), "The double inverse icon uses two open frames without lettering");
+assert(/\.inverse-operator-frame \{\s*stroke: #6D28D9;/.test(playerHtml), "Inverse rule icons share the expression frame's purple");
 for (const [name, operation, destination, reverse] of [
     ["distribute-left", "·", "+", false],
     ["distribute-right", "+", "·", true]
@@ -166,8 +166,8 @@ for (const [name, operation, destination, reverse] of [
     assert.equal(ruleIcon("data-contextual-rule-pair", name), `${iconCell}${operation}</span>${iconCell}${destination}</span>${connector}`);
 }
 const inverseBranch = ruleIcon("data-contextual-rule-pair", "inverse");
-assert.match(inverseBranch, /<text[^>]* x="12" y="10" text-anchor="middle" dominant-baseline="central">1<\/text>/);
-assert.match(inverseBranch, /<path d="M8 18 H16"\/>/);
+assert.match(inverseBranch, /<path class="inverse-operator-frame" d="M7 18 V6 H17 V18"\/>/);
+assert(!inverseBranch.includes("<text"), "The inverse branch icon uses an open frame without lettering");
 const commute = "M4 8 H20 M16 4 L20 8 L16 12 M20 16 H4 M8 12 L4 16 L8 20";
 for (const [name, operation, angle] of [["commuteTerms", "+", 90], ["commuteFactors", "·", 0]]) {
     const actionIcon = `<svg class="rule-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${commute}" transform="rotate(${angle} 12 12)"/></svg>`;

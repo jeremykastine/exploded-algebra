@@ -65,4 +65,24 @@ assert.equal(range.node, row);
 assert.equal(range.firstPart, 1);
 assert.equal(range.lastPart, 2);
 
+for (const nested of [false, true]) {
+    const contents = new ExprNode("sum", [value("x"), value("3")]);
+    const inner = new ExprNode("inv", [contents]);
+    const inverse = nested ? new ExprNode("inv", [inner]) : inner;
+    context.layoutExpressionWithSettings(inverse, measuring, settings, 20, 20);
+    context.expressionRoot = inverse;
+    for (const frame of nested ? [inverse, inner] : [inner]) {
+        const hit = context.findNearestVisibleObject((frame.left() + frame.right()) / 2,
+            frame.top() + frame.layout.inverseHeaderHeight / 2, "touch");
+        assert.equal(hit.node, frame, "Each inverse's top region selects its own wrapper");
+    }
+    const leaf = contents.args[0];
+    const hit = context.findNearestVisibleObject((leaf.left() + leaf.right()) / 2,
+        (leaf.top() + leaf.bottom()) / 2, "touch");
+    assert.equal(hit.node, leaf, "Operands stay independently selectable inside purple frames");
+    const operationHit = context.findNearestVisibleObject((contents.left() + contents.right()) / 2,
+        context.relHLine(contents, 1), "mouse");
+    assert.equal(operationHit.node, contents, "A framed sum's operation stays independently selectable");
+}
+
 console.log("Selection hit-testing checks passed.");

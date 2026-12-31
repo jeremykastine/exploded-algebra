@@ -4311,11 +4311,10 @@
             fill: currentColor;
             stroke: none;
         }
-        .main-action-panel .inverse-branch-icon text { font-size: 10px; }
-        .main-action-panel .double-inverse-icon text { font-size: 9px; }
-        .main-action-panel .double-inverse-icon .double-inverse-upper-one { font-size: 12px; }
-        .main-action-panel .double-inverse-icon path { stroke-width: 1.1; }
-        .main-action-panel .double-inverse-icon .double-inverse-upper-bar { stroke-width: 2; }
+        .main-action-panel :is(.inverse-branch-icon, .double-inverse-icon) .inverse-operator-frame {
+            stroke: #6D28D9;
+            stroke-width: 2;
+        }
     </style>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -4323,7 +4322,7 @@
     <link rel="stylesheet" href="compact-workspace.css?v=20261231-red-negative-unit">
 </head>
 <body class="no-level-loaded">
-    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T08:07:20-05:00">December 31, 2026 at 8:07 AM EST</time></p>
+    <p class="page-last-updated">Last updated: <time datetime="2026-12-31T08:39:51-05:00">December 31, 2026 at 8:39 AM EST</time></p>
     <div class="app-container">
         <div class="workspace-scroll-surface" aria-hidden="true"></div>
         <div id="workspaceToolbar" class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
@@ -4445,7 +4444,7 @@
         </form>
     </dialog>
     <div id="toolOptionMenu" class="tool-option-menu hidden" role="menu" aria-label="Application options"></div>
-    <script src="exploded-algebra-renderer.js?v=20261231-red-negative-unit"></script>
+    <script src="exploded-algebra-renderer.js?v=20261231-purple-inverse-frame"></script>
     <script src="conventional-notation.js?v=20261225-constant-rewrites"></script>
     <script src="exercise-session.js?v=20261227-five-modes"></script>
     <script src="matching-problems.js?v=20261227-practice"></script>
@@ -4453,7 +4452,7 @@
     <script src="level-transfer.js?v=20261230-stacked-cards-toolbar-anchor"></script>
     <script src="guided-confetti.js?v=20261121-completion"></script>
     <script src="compact-workspace.js?v=20261230-article-drag-scrolling"></script>
-    <script src="exploded-algebra-tool.js?v=20261230-stacked-cards-toolbar-anchor"></script>
+    <script src="exploded-algebra-tool.js?v=20261231-purple-inverse-frame"></script>
 
 </body>
 </html>

@@ -49,7 +49,7 @@ const SETTINGS = {
     overlayAlpha: 0.25,
     previewDurationMs: 500,
     postviewDurationMs: 500,
-    inverseFillColor: "black",
+    inverseFillColor: "#6D28D9",
     inverseDenominatorColor: "black",
     negativeUnitFillColor: "red",
     bufferSize: 16,
@@ -146,28 +146,8 @@ function getInverseOuterPadding(settings) {
     return Math.max(getOperatorThickness(settings), getComponentGap(settings) * 0.75);
 }
 
-function getInverseDenominatorPaddingX(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.75, getComponentGap(settings) * 0.5);
-}
-
-function getInverseDenominatorPaddingY(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.3);
-}
-
-function getInverseNumeratorGap(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.4);
-}
-
-function getInverseBarGap(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.35, getComponentGap(settings) * 0.35);
-}
-
-function getInverseBarThickness(settings) {
-    return Math.max(2, getOperatorThickness(settings) * 0.18);
-}
-
-function getInverseCornerRadius(settings) {
-    return Math.max(2, getOperatorThickness(settings) * 0.45);
+function getInverseFrameThickness(settings) {
+    return Math.max(1, getOperatorThickness(settings) * 0.25);
 }
 
 function getComponentGap(settings) {
@@ -1043,53 +1023,19 @@ function measureNodeWithContext(node, drawingContext, settings) {
         node.layout.vLines = [0, node.layout.width];
     } else if (node.type === "inv") {
         const [arg] = node.args;
-        const oneMetrics = drawingContext.measureText("1");
-        const numeratorWidth = Math.max(
-            1,
-            (Math.abs(oneMetrics.actualBoundingBoxLeft || 0) +
-                Math.abs(oneMetrics.actualBoundingBoxRight || 0)) ||
-                oneMetrics.width ||
-                0
-        );
-        const numeratorHeight = Math.max(
-            1,
-            Math.abs(oneMetrics.actualBoundingBoxAscent || 0) +
-                Math.abs(oneMetrics.actualBoundingBoxDescent || 0)
-        );
         const outerPadding = getInverseOuterPadding(settings);
-        const denominatorPaddingX = getInverseDenominatorPaddingX(settings);
-        const denominatorPaddingY = getInverseDenominatorPaddingY(settings);
-        const numeratorGap = getInverseNumeratorGap(settings);
-        const barGap = getInverseBarGap(settings);
-        const barThickness = getInverseBarThickness(settings);
-        const denominatorBoxWidth = arg.layout.width + denominatorPaddingX * 2;
-        const denominatorBoxHeight = arg.layout.height + denominatorPaddingY * 2;
-        const barWidth = Math.max(denominatorBoxWidth, numeratorWidth + denominatorPaddingX * 2);
-        const width = barWidth + outerPadding * 2;
-        const barTop = outerPadding + numeratorHeight + numeratorGap;
-        const denominatorBoxTop = barTop + barThickness + barGap;
-        const denominatorBoxLeft = (width - denominatorBoxWidth) / 2;
+        const headerHeight = outerPadding * 1.75;
+        const width = Math.max(getOperatorThickness(settings) * 5, arg.layout.width + outerPadding * 2);
+        const operandLeft = (width - arg.layout.width) / 2;
 
-        node.layout.inverseNumeratorWidth = numeratorWidth;
-        node.layout.inverseNumeratorHeight = numeratorHeight;
-        node.layout.inverseOuterPadding = outerPadding;
-        node.layout.inverseDenominatorPaddingX = denominatorPaddingX;
-        node.layout.inverseDenominatorPaddingY = denominatorPaddingY;
-        node.layout.inverseNumeratorGap = numeratorGap;
-        node.layout.inverseBarGap = barGap;
-        node.layout.inverseBarThickness = barThickness;
-        node.layout.inverseBarLeft = outerPadding;
-        node.layout.inverseBarTop = barTop;
-        node.layout.inverseBarWidth = barWidth;
-        node.layout.inverseDenominatorBoxLeft = denominatorBoxLeft;
-        node.layout.inverseDenominatorBoxTop = denominatorBoxTop;
-        node.layout.inverseDenominatorBoxWidth = denominatorBoxWidth;
-        node.layout.inverseDenominatorBoxHeight = denominatorBoxHeight;
-        node.layout.inverseCornerRadius = getInverseCornerRadius(settings);
+        node.layout.inverseFrameThickness = getInverseFrameThickness(settings);
+        node.layout.inverseHeaderHeight = headerHeight;
+        node.layout.inverseOperandLeft = operandLeft;
+        node.layout.inverseOperandTop = headerHeight;
         node.layout.width = width;
-        node.layout.height = denominatorBoxTop + denominatorBoxHeight + outerPadding;
-        node.layout.vLines = [0, denominatorBoxLeft, denominatorBoxLeft + denominatorBoxWidth, node.layout.width];
-        node.layout.hLines = [0, barTop, denominatorBoxTop, node.layout.height];
+        node.layout.height = headerHeight + arg.layout.height + outerPadding;
+        node.layout.vLines = [0, operandLeft, operandLeft + arg.layout.width, width];
+        node.layout.hLines = [0, headerHeight, node.layout.height];
     }
 }
 
@@ -1178,14 +1124,10 @@ function placeNodeWithSettings(node, x, y, settings) {
         }
     } else if (node.type === "inv") {
         const [arg] = node.args;
-        const denominatorBoxLeft = node.layout.inverseDenominatorBoxLeft || 0;
-        const denominatorBoxTop = node.layout.inverseDenominatorBoxTop || 0;
-        const denominatorPaddingX = node.layout.inverseDenominatorPaddingX || getInverseDenominatorPaddingX(settings);
-        const denominatorPaddingY = node.layout.inverseDenominatorPaddingY || getInverseDenominatorPaddingY(settings);
         placeNodeWithSettings(
             arg,
-            x + denominatorBoxLeft + denominatorPaddingX,
-            y + denominatorBoxTop + denominatorPaddingY,
+            x + node.layout.inverseOperandLeft,
+            y + node.layout.inverseOperandTop,
             settings
         );
         node.layout.childBoxes.push(childBox(arg));
@@ -1323,28 +1265,21 @@ function drawNodeRecursiveToContext(
 }
 
 function drawInverseToContext(node, drawingContext, settings) {
-    const denominatorLeft = node.left() + (node.layout.inverseDenominatorBoxLeft || 0);
-    const denominatorTop = node.top() + (node.layout.inverseDenominatorBoxTop || 0);
-    const denominatorWidth = node.layout.inverseDenominatorBoxWidth || 0;
-    const denominatorHeight = node.layout.inverseDenominatorBoxHeight || 0;
-    const cornerRadius = node.layout.inverseCornerRadius || getInverseCornerRadius(settings);
-
-    const numeratorCenterX = (node.left() + node.right()) / 2;
-    const numeratorCenterY = node.top() +
-        (node.layout.inverseOuterPadding || getInverseOuterPadding(settings)) +
-        (node.layout.inverseNumeratorHeight || parseFontSize(settings.textFont)) / 2;
-    const barLeft = node.left() + (node.layout.inverseBarLeft || 0);
-    const barTop = node.top() + (node.layout.inverseBarTop || 0);
-    const barWidth = node.layout.inverseBarWidth || node.layout.width;
-    const barThickness = node.layout.inverseBarThickness || getInverseBarThickness(settings);
+    const thickness = node.layout.inverseFrameThickness || getInverseFrameThickness(settings);
+    const inset = thickness / 2;
+    const left = node.left() + inset, right = node.right() - inset;
+    const top = node.top() + inset, bottom = node.bottom() - inset;
 
     drawingContext.save();
-    drawingContext.fillStyle = settings.inverseFillColor || "black";
-    drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, cornerRadius, cutouts => {
-        cutouts.fillText("1", numeratorCenterX, numeratorCenterY);
-        cutouts.fillRect(barLeft, barTop, barWidth, barThickness);
-        cutouts.fillRect(denominatorLeft, denominatorTop, denominatorWidth, denominatorHeight);
-    });
+    drawingContext.strokeStyle = settings.inverseFillColor || "#6D28D9";
+    drawingContext.lineWidth = thickness;
+    drawingContext.setLineDash([]);
+    drawingContext.beginPath();
+    drawingContext.moveTo(left, bottom);
+    drawingContext.lineTo(left, top);
+    drawingContext.lineTo(right, top);
+    drawingContext.lineTo(right, bottom);
+    drawingContext.stroke();
     drawingContext.restore();
     drawDebugComponentBounds(drawingContext, node.left(), node.top(), node.right(), node.bottom(), settings);
 }
