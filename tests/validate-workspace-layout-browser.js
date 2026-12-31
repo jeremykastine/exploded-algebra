@@ -180,12 +180,19 @@ async function checkLayout(frame,builder=false){
         await page.locator('#customLevelFileInput').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
         await page.locator('#customLevelFileStatus:not([hidden])').waitFor();
         assert.equal(await player.getAttribute('src'),existing,'Invalid imports preserve the current workspace');
+        await page.locator('#openSimplificationButton').click();
+        await page.waitForFunction(()=>document.querySelector('#homeWorkspaceMount iframe')?.getAttribute('src')?.includes('file=exercises/intro-expand-and-combine.json'));
+        frame=await frameFor(player);
+        await frame.waitForFunction(()=>window.integratedCheck?.state().next);
+        assert.equal((await state(frame)).text,'(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))');
+        assert.equal(page.url(),base+'/index.html','The full simplification opens in place');
+        await page.goto(base+'/index-archive.html');
         await page.locator('#openMatchingPracticeButton').click();
         await page.waitForFunction(()=>document.querySelector('#homeWorkspaceMount iframe')?.getAttribute('src')?.includes('Matching.html'));
         frame=await frameFor(player);
         await frame.frameLocator('iframe').locator('.rewrite-matching-card').first().waitFor();
-        assert.equal(page.url(),base+'/index.html');assert.equal(page.context().pages().length,1);
+        assert.equal(page.url(),base+'/index-archive.html');assert.equal(page.context().pages().length,1);
         assert.deepEqual(errors,[]);
-        console.log('Default integrated links, three double-width top controls, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/matching, and tab-free downloads passed.');
+        console.log('Default integrated links, three double-width top controls, all three-row builder keys, tap-to-finish validation and drag protection, tour replay, inline Free Play/JSON/full simplification, archived matching, and tab-free downloads passed.');
     }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

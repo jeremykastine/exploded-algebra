@@ -143,7 +143,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await first.locator('iframe').scrollIntoViewIfNeeded();
         await page.locator('#first-dream').scrollIntoViewIfNeeded();
         if (process.env.STORY_SCREENSHOT) await page.screenshot({ path: process.env.STORY_SCREENSHOT });
-        await page.goto(`${base}/index.html`);
+        await page.goto(`${base}/index-archive.html`);
         await page.getByRole('link', { name: /Read the Origin Story/ }).click();
         await page.waitForURL('**/Origin-story.html');
         assert.deepEqual(errors, []);

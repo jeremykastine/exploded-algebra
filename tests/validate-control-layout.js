@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const indexHtml = fs.readFileSync(path.resolve(__dirname, "..", "index.html"), "utf8");
+const archivedIndexHtml = fs.readFileSync(path.resolve(__dirname, "..", "index-archive.html"), "utf8");
 const exercisesHtml = fs.readFileSync(path.resolve(__dirname, "..", "Exercises.html"), "utf8");
 const playerHtml = fs.readFileSync(path.resolve(__dirname, "..", "exploded-algebra.html"), "utf8");
 const playerJs = fs.readFileSync(path.resolve(__dirname, "..", "exploded-algebra-tool.js"), "utf8");
@@ -21,15 +22,23 @@ const lastUpdatedValues = htmlFileNames.map(fileName => {
 });
 assert(new Set(lastUpdatedValues).size === 1, "Every HTML page must carry the same current Last updated timestamp");
 assert(/\.page-last-updated \{[\s\S]*?position: fixed;[\s\S]*?top: max\(3px,[\s\S]*?right: max\(5px,[\s\S]*?font-size: 9px;[\s\S]*?pointer-events: none;/.test(lastUpdatedCss), "The shared Last updated marker must remain tiny, fixed in the top-right, and noninteractive");
-const indexChoices = Array.from(indexHtml.matchAll(/<a class="choice"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
-assert.deepEqual(indexChoices, [
+const choices = html => Array.from(html.matchAll(/<a class="choice"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
+assert.deepEqual(choices(indexHtml), [
+    { href: "exploded-algebra.html", label: "Free Play" },
+    { href: "exploded-algebra.html?file=exercises/intro-expand-and-combine.json&amp;mode=tour-mode-b", label: "Full Simplification 2(x + 3) + 4(5x + 1)" }
+], "The landing page links to Free Play and the existing full-simplification recording");
+assert.equal((indexHtml.match(/class="choice"/g) || []).length, 3, "The landing page has exactly three choices including the JSON file picker");
+assert(!/faq-section|getting-started|href="(?:Introduction|Origin-story|Matching|What-is-exploded-algebra|index-archive)\.html"/.test(indexHtml),
+    "Other activities and reading material stay off the landing page");
+assert.deepEqual(choices(archivedIndexHtml), [
     { href: "What-is-exploded-algebra.html", label: "What Is Exploded Algebra?" },
     { href: "exploded-algebra.html", label: "Use Exploded Algebra" },
     { href: "Matching.html", label: "Matching Practice" },
     { href: "Introduction.html", label: "Learn About Exploded Algebra" },
     { href: "Origin-story.html", label: "Read the Origin Story and Try the Dreams" }
-], "The landing page includes standalone matching practice and the origin story");
-assert(indexHtml.includes("Welcome to Exploded Algebra") && indexHtml.includes("Introduction.html"), "The landing page must welcome users and provide the introduction");
+], "The archived index retains every previous landing-page link");
+assert(archivedIndexHtml.includes('id="faq-list"') && archivedIndexHtml.includes('id="faq-filters"') && archivedIndexHtml.includes('intros/how-to-play.html'),
+    "The archived index retains the getting-started guide and filterable FAQs");
 assert(indexHtml.includes('id="customLevelFileInput"') && indexHtml.includes('id="openJsonFileButton"'),
     "The index page opens local JSON recordings");
 assert(!exercisesHtml.includes('type="file"') && exercisesHtml.includes('window.location.replace("index.html" + window.location.search)'),

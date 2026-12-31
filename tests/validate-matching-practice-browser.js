@@ -36,9 +36,7 @@ const instrumented=source.replace('        let expressionRoot = null;', `
         const errors=[],jsonRequests=[];
         page.on('pageerror',error=>errors.push(error.message));
         page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('.json'))jsonRequests.push(request.url());});
-        await page.goto(base+'/index.html');
-        await page.getByRole('link',{name:'Matching Practice',exact:true}).click();
-        await page.waitForURL('**/Matching.html');
+        await page.goto(base+'/Matching.html');
         const frame=await page.locator('iframe').elementHandle().then(handle=>handle.contentFrame());
         await frame.waitForFunction(()=>window.practiceTest?.state().remaining===6);
         const state=()=>frame.evaluate(()=>practiceTest.state());

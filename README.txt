@@ -3,6 +3,14 @@ EXPLODED ALGEBRA - WEBSITE FILES
 Open index.html first. The launcher and uploaded JSON recordings work directly
 from disk (file://) or when hosted, for example on GitHub Pages.
 
+The index has three choices: Free Play, Open Your Own JSON File, and the full
+simplification of 2(x+3)+4(5x+1). The simplification opens
+exercises/intro-expand-and-combine.json in Tour-Mode-B, the same recording used
+on What-is-exploded-algebra.html. All three activities open in place.
+The previous index, including its introductions, story, Matching Practice,
+getting-started guide and FAQ filters, is preserved at index-archive.html.
+Its relative links and inline activities remain usable.
+
 FREE PLAY
 
 Free Play is separate from the five JSON exercise modes. Build an origin,
@@ -63,7 +71,7 @@ selected. JSON exercise modes never include a matching stage.
 
 STANDALONE MATCHING PRACTICE
 
-Matching.html is a separate main-menu activity with no JSON or playback mode.
+Matching.html is a separate activity on the archived index, with no JSON or playback mode.
 It embeds the shared matching engine using ?practice=matching. Each set has six
 random pairs, covering addition, multiplication, nested arithmetic, distribution,
 commutation and identities. Values are unique within a set, so each diagram has
@@ -81,7 +89,7 @@ DOWNLOAD, OPENING, AND MODE SWITCHING
 Download JSON saves the complete recording and leaves the workspace in place.
 It does not open a tab or navigate the page.
 
-Open JSON Exercise on index.html is the file picker for loading a recording.
+Open Your Own JSON File on index.html is the file picker for loading a recording.
 It opens the recording in the home-page workspace. The payload is transferred
 through per-frame session storage, with the frame name as a fallback; no
 mathematical data is embedded in the URL. Exercises.html redirects to index.html.
@@ -163,7 +171,8 @@ origin/destination cards. Three double-width controls above the expression align
 with the six tool columns: Menu on the left, Size in the middle, Undo on the
 right. Menu contains Reset, rewrite policy and Download JSON.
 Free Play starts directly in the expression builder. The home-page Free Play,
-JSON import and Matching Practice controls open their activity in place.
+JSON import and full simplification controls open their activity in place.
+The archived index also retains its inline Matching Practice control.
 
 Commute colors each selected term or factor differently without inserting an
 empty spacer or moving anything before the first choice. Press the pieces in
@@ -268,7 +277,8 @@ Writing pages load embedded-exercises.css and embedded-exercises.js. Exercise
 references outside navigation become independent inline players, loaded as the
 reader reaches them (including inside opened FAQ answers). The player URL adds
 embed=1. Direct links initialize the same layout without needing that flag.
-ExplodedAlgebraEmbeds.mount also hosts Free Play, imports and matching on the home page.
+ExplodedAlgebraEmbeds.mount also hosts Free Play, imports and the full simplification
+on the home page, and matching on the archived index.
 
 The embedded player shows the current expression directly above its toolbar,
 without origin/destination cards or an opening pan. The expression stays centered

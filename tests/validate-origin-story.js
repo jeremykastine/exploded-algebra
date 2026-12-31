@@ -37,5 +37,5 @@ assert.throws(() => math.parse('((-1)*(x))'));
 const html = fs.readFileSync(path.join(root, 'Origin-story.html'), 'utf8');
 assert.equal((html.match(/data-simulation-file=/g) || []).length, files.length);
 for (const slug of files) assert(html.includes(`exercises/story-${slug}.json`));
-assert(fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('href="Origin-story.html"'));
+assert(fs.readFileSync(path.join(root, 'index-archive.html'), 'utf8').includes('href="Origin-story.html"'));
 console.log('Story recordings are exactly equivalent, continuous, addition/multiplication only, and reduce ten shell calls to two.');

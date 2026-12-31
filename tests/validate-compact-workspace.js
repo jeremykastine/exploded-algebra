@@ -267,7 +267,7 @@ assert.equal(scope.canSelectWorkspaceExpression(),false,'A tour waiting for a to
 scope.getCurrentDemoStep=()=>({type:'select'});
 assert.equal(scope.canSelectWorkspaceExpression(),true,'A tour selection step keeps its expression gesture');
 
-for(const page of ['index.html','What-is-exploded-algebra.html','Introduction.html','Introduction-read-aloud.html','Origin-story.html',
+for(const page of ['index.html','index-archive.html','What-is-exploded-algebra.html','Introduction.html','Introduction-read-aloud.html','Origin-story.html',
     ...fs.readdirSync(path.join(root,'intros')).filter(name=>name.endsWith('.html')).map(name=>'intros/'+name)]) {
     const html=fs.readFileSync(path.join(root,page),'utf8');
     assert(html.includes('embedded-exercises.js') && html.includes('embedded-exercises.css'),page+' installs the inline player');
