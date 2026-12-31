@@ -212,11 +212,12 @@ visible but inactive. Given cards
 remain below the pencil. Dragging outside the expression scrolls the page;
 clicking or dragging within it selects. Download JSON only downloads the file.
 
-The inverse operator has a blank solid deep-purple (#6D28D9) top band,
-rounded top corners, an open bottom, and 3px sides at normal size.
-The side thickness scales with the size control. The previous header height,
-expression bounds and operand positions are retained; only the visible
-opening widens to make the sides thinner. The shared renderer supplies the same shape for
+The inverse operator has a blank deep-purple (#6D28D9) top band, rounded
+top corners and an open bottom. At normal size, the top band is 20px tall,
+the sides are 3px thick, and the child's full blue selection has a 2px
+buffer to the inner top and sides and to the bottom ends of the frame.
+These dimensions scale with the size control. The renderer and selection
+drawing share the same selection padding so the frame fits the highlight. The shared renderer supplies the same shape for
 expressions, builder keys, previews and examples; the inverse rule buttons
 use matching purple frames. The negative unit remains red.
 

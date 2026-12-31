@@ -14,7 +14,7 @@ Promise.resolve().then(() => {
         }
 
         function getSelectionMargin() {
-            return getSelectionBufferWidth() / 2;
+            return getSelectionPadding(SETTINGS);
         }
 
 
@@ -7444,17 +7444,9 @@ ctx.font = SETTINGS.textFont;
         }
 
         function fillSelectionRegion(node, firstPart, lastPart, color) {
-            const margin = getSelectionMargin();
-            if (node.type === "prod") {
-                const x1 = node.args[firstPart].left() - margin;
-                const x2 = node.args[lastPart].right() + margin;
-                fillOverlayRect(x1, node.top() - margin, x2 - x1, node.bottom() - node.top() + margin * 2, color);
-            } else if (node.type === "sum") {
-                const y1 = node.args[firstPart].top() - margin;
-                const y2 = node.args[lastPart].bottom() + margin;
-                fillOverlayRect(node.left() - margin, y1, node.right() - node.left() + margin * 2, y2 - y1, color);
-            } else {
-                fillOverlayRect(node.left() - margin, node.top() - margin, node.right() - node.left() + margin * 2, node.bottom() - node.top() + margin * 2, color);
+            const rectangle = getSelectionRectangleForNodeRange(node, firstPart, lastPart);
+            if (rectangle) {
+                fillOverlayRect(rectangle.x, rectangle.y, rectangle.width, rectangle.height, color);
             }
         }
 

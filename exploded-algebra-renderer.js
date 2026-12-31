@@ -142,40 +142,25 @@ function getOperatorHalfSize(settings) {
     return getOperatorThickness(settings) / 2;
 }
 
-function getInverseOuterPadding(settings) {
-    return Math.max(getOperatorThickness(settings), getComponentGap(settings) * 0.75);
+function getSelectionPadding(settings) {
+    return (settings.bufferSize || settings.debugComponentBuffer || settings.padding || 16) / 2;
 }
 
-function getInverseDenominatorPaddingX(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.75, getComponentGap(settings) * 0.5);
+function getInverseHeaderHeight(settings) {
+    return getOperatorThickness(settings) * (20 / 12);
 }
 
-function getInverseDenominatorPaddingY(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.3);
-}
-
-function getInverseNumeratorGap(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.4, getComponentGap(settings) * 0.4);
-}
-
-function getInverseBarGap(settings) {
-    return Math.max(getOperatorThickness(settings) * 0.35, getComponentGap(settings) * 0.35);
-}
-
-function getInverseBarThickness(settings) {
-    return Math.max(2, getOperatorThickness(settings) * 0.18);
-}
-
-function getInverseCornerRadius(settings) {
-    return Math.max(2, getOperatorThickness(settings) * 0.45);
+function getInverseChildBuffer(settings) {
+    return getOperatorThickness(settings) / 6;
 }
 
 function getInverseSideThickness(settings) {
-    return getOperatorThickness(settings) * 0.25; // 3px at normal size.
+    return getOperatorThickness(settings) * 0.25;
 }
 
-function getInverseLabelFont(settings) {
-    return `bold ${parseFontSize(settings.textFont)}px Verdana, Arial, Helvetica, sans-serif`;
+function getInverseCornerRadius(settings) {
+    return Math.min(getInverseHeaderHeight(settings) / 2,
+        Math.max(2, getOperatorThickness(settings) * 0.45));
 }
 
 function getComponentGap(settings) {
@@ -1056,62 +1041,25 @@ function measureNodeWithContext(node, drawingContext, settings) {
         node.layout.vLines = [0, node.layout.width];
     } else if (node.type === "inv") {
         const [arg] = node.args;
-        // Reserve the previous INV footprint so the blank header keeps its height.
-        const labelFont = getInverseLabelFont(settings);
-        const previousFont = drawingContext.font;
-        drawingContext.font = labelFont;
-        const oneMetrics = drawingContext.measureText("INV");
-        drawingContext.font = previousFont;
-        const numeratorWidth = Math.max(
-            1,
-            (Math.abs(oneMetrics.actualBoundingBoxLeft || 0) +
-                Math.abs(oneMetrics.actualBoundingBoxRight || 0)) ||
-                oneMetrics.width ||
-                0
-        );
-        const numeratorHeight = Math.max(
-            1,
-            Math.abs(oneMetrics.actualBoundingBoxAscent || 0) +
-                Math.abs(oneMetrics.actualBoundingBoxDescent || 0)
-        );
-        const outerPadding = getInverseOuterPadding(settings);
-        const denominatorPaddingX = getInverseDenominatorPaddingX(settings);
-        const denominatorPaddingY = getInverseDenominatorPaddingY(settings);
-        const numeratorGap = getInverseNumeratorGap(settings);
-        const barGap = getInverseBarGap(settings);
-        const barThickness = getInverseBarThickness(settings);
-        const denominatorBoxWidth = arg.layout.width + denominatorPaddingX * 2;
-        const denominatorBoxHeight = arg.layout.height + denominatorPaddingY * 2;
-        const barWidth = Math.max(denominatorBoxWidth, numeratorWidth + denominatorPaddingX * 2);
-        const width = barWidth + outerPadding * 2;
-        const barTop = outerPadding + numeratorHeight + numeratorGap;
-        const denominatorBoxTop = barTop + barThickness + barGap;
-        const denominatorBoxLeft = (width - denominatorBoxWidth) / 2;
+        const sideThickness = getInverseSideThickness(settings);
+        const headerHeight = getInverseHeaderHeight(settings);
+        // Fit around the child's full blue selection, then add the requested buffer.
+        const operandPadding = getSelectionPadding(settings) + getInverseChildBuffer(settings);
+        const openingWidth = arg.layout.width + operandPadding * 2;
+        const openingHeight = arg.layout.height + operandPadding * 2;
 
-        node.layout.inverseLabelFont = labelFont;
-        node.layout.inverseLabelHeight = numeratorHeight;
-        node.layout.inverseLabelCenterY = denominatorBoxTop / 2;
-        node.layout.inverseHeaderHeight = denominatorBoxTop;
-        node.layout.inverseNumeratorWidth = numeratorWidth;
-        node.layout.inverseNumeratorHeight = numeratorHeight;
-        node.layout.inverseOuterPadding = outerPadding;
-        node.layout.inverseDenominatorPaddingX = denominatorPaddingX;
-        node.layout.inverseDenominatorPaddingY = denominatorPaddingY;
-        node.layout.inverseNumeratorGap = numeratorGap;
-        node.layout.inverseBarGap = barGap;
-        node.layout.inverseBarThickness = barThickness;
-        node.layout.inverseBarLeft = outerPadding;
-        node.layout.inverseBarTop = barTop;
-        node.layout.inverseBarWidth = barWidth;
-        node.layout.inverseDenominatorBoxLeft = denominatorBoxLeft;
-        node.layout.inverseDenominatorBoxTop = denominatorBoxTop;
-        node.layout.inverseDenominatorBoxWidth = denominatorBoxWidth;
-        node.layout.inverseDenominatorBoxHeight = denominatorBoxHeight;
+        node.layout.inverseHeaderHeight = headerHeight;
+        node.layout.inverseDenominatorPaddingX = operandPadding;
+        node.layout.inverseDenominatorPaddingY = operandPadding;
+        node.layout.inverseDenominatorBoxLeft = sideThickness;
+        node.layout.inverseDenominatorBoxTop = headerHeight;
+        node.layout.inverseDenominatorBoxWidth = openingWidth;
+        node.layout.inverseDenominatorBoxHeight = openingHeight;
         node.layout.inverseCornerRadius = getInverseCornerRadius(settings);
-        node.layout.width = width;
-        node.layout.height = denominatorBoxTop + denominatorBoxHeight + outerPadding;
-        node.layout.vLines = [0, denominatorBoxLeft, denominatorBoxLeft + denominatorBoxWidth, node.layout.width];
-        node.layout.hLines = [0, barTop, denominatorBoxTop, node.layout.height];
+        node.layout.width = openingWidth + sideThickness * 2;
+        node.layout.height = headerHeight + openingHeight;
+        node.layout.vLines = [0, sideThickness, sideThickness + openingWidth, node.layout.width];
+        node.layout.hLines = [0, headerHeight, node.layout.height];
     }
 }
 
@@ -1202,8 +1150,8 @@ function placeNodeWithSettings(node, x, y, settings) {
         const [arg] = node.args;
         const denominatorBoxLeft = node.layout.inverseDenominatorBoxLeft || 0;
         const denominatorBoxTop = node.layout.inverseDenominatorBoxTop || 0;
-        const denominatorPaddingX = node.layout.inverseDenominatorPaddingX || getInverseDenominatorPaddingX(settings);
-        const denominatorPaddingY = node.layout.inverseDenominatorPaddingY || getInverseDenominatorPaddingY(settings);
+        const denominatorPaddingX = node.layout.inverseDenominatorPaddingX || getSelectionPadding(settings) + getInverseChildBuffer(settings);
+        const denominatorPaddingY = node.layout.inverseDenominatorPaddingY || getSelectionPadding(settings) + getInverseChildBuffer(settings);
         placeNodeWithSettings(
             arg,
             x + denominatorBoxLeft + denominatorPaddingX,
@@ -1354,7 +1302,7 @@ function drawInverseToContext(node, drawingContext, settings) {
     drawingContext.save();
     drawingContext.fillStyle = settings.inverseFillColor || "#6D28D9";
     drawingContext.fillCutoutRect(node.left(), node.top(), node.layout.width, node.layout.height, cornerRadius, cutouts => {
-        // Widen the opening to thin the sides, preserving the header and operand layout.
+        // Keep the bottom open while the legs end just below the child selection.
         cutouts.fillRect(denominatorLeft, denominatorTop, denominatorWidth,
             node.bottom() - denominatorTop + cornerRadius);
     }, false);
