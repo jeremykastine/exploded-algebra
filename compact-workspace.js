@@ -11,7 +11,7 @@ const ExplodedAlgebraCompact = (() => {
     }
 
     function installPageScrolling({ containsExpression = () => false, cancelInteraction = () => {},
-        nativeTouch = false, routeWheel = true } = {}) {
+        nativeTouch = false, routeWheel = true, scrollControls = false } = {}) {
         const page = window.parent;
         // Writing pages and their players share an origin, so scroll the reading
         // page itself rather than moving anything inside the player.
@@ -51,7 +51,8 @@ const ExplodedAlgebraCompact = (() => {
             // Screen coordinates remain stable as scrolling moves the iframe
             // beneath the pointer. Client coordinates would feed that movement
             // back into the next scroll delta.
-            const x = event.screenX, y = event.screenY;
+            const x = Number.isFinite(event.screenX) ? event.screenX : event.clientX;
+            const y = Number.isFinite(event.screenY) ? event.screenY : event.clientY;
             if (!drag.dragging) {
                 if (Math.hypot(x - drag.x, y - drag.y) <= (drag.type === 'mouse' ? 6 : 12)) return;
                 drag.dragging = true;
@@ -93,8 +94,11 @@ const ExplodedAlgebraCompact = (() => {
             // zoom. Embedded players need our forwarding because their own
             // document cannot scroll the containing article natively.
             if (nativeTouch && event.pointerType !== 'mouse') return;
-            if (drag || event.isPrimary === false || event.button !== 0 || independentControl(event.target) || containsExpression(event)) return;
-            drag = { id: event.pointerId, type: event.pointerType, x: event.screenX, y: event.screenY,
+            if (drag || event.isPrimary === false || event.button !== 0 ||
+                (!scrollControls && independentControl(event.target)) || containsExpression(event)) return;
+            drag = { id: event.pointerId, type: event.pointerType,
+                x: Number.isFinite(event.screenX) ? event.screenX : event.clientX,
+                y: Number.isFinite(event.screenY) ? event.screenY : event.clientY,
                 scrollX: page.scrollX, scrollY: page.scrollY,
                 dragging: false, samples: [{ x: page.scrollX, y: page.scrollY, time: event.timeStamp }] };
             if (nativeTouch) {
@@ -129,6 +133,23 @@ const ExplodedAlgebraCompact = (() => {
             for (const type of ['pointerdown', 'wheel', 'keydown', 'blur']) page.removeEventListener(type, stopMomentum, true);
         }, {once: true});
         window.addEventListener('blur', () => { drag = null; stopMomentum(); cancelInteraction(); });
+        return {
+            scrollGesture(event, origin) {
+                if (!origin || (drag && drag.id !== event.pointerId)) return false;
+                stopPageMomentum();
+                if (!drag) drag = {
+                    id: event.pointerId, type: origin.pointerType || event.pointerType,
+                    x: Number.isFinite(origin.screenX) ? origin.screenX : origin.clientX,
+                    y: Number.isFinite(origin.screenY) ? origin.screenY : origin.clientY,
+                    scrollX: page.scrollX, scrollY: page.scrollY, dragging: false,
+                    samples: [{ x: page.scrollX, y: page.scrollY, time: origin.time ?? event.timeStamp }]
+                };
+                move(event);
+                const scrolling = drag.dragging;
+                if (event.type === 'pointerup' || event.type === 'pointercancel') finish(event);
+                return scrolling;
+            }
+        };
     }
 
     function installToolbarAnchoring({ toolbar, header, onOffsetChange, isBusy }) {
@@ -259,7 +280,8 @@ const ExplodedAlgebraCompact = (() => {
         }};
     }
 
-    function create({ svg, viewport, toolbar, header, change, cancelInteraction, isBusy }) {
+    function create({ svg, viewport, toolbar, header, change, cancelInteraction, isBusy,
+        canSelectExpression = () => true }) {
         const state = { seam: 56, headerHeight: 44, overlayHeight: 0, toolbarGap: 16, requestedScale: 1, scale: 1, toolbarScale: 1, offset: 0, baseHeight: 0,
             toolbarLeft: null, toolbarWidth: null, rewriteHeight: 0, box: null, view: null, height: null };
         document.body.classList.add('compact-workspace');
@@ -296,10 +318,12 @@ const ExplodedAlgebraCompact = (() => {
                 updatePlayerHeight();
             }
         });
-        installPageScrolling({
+        const pageScrolling = installPageScrolling({
+            scrollControls: true,
             cancelInteraction() { anchoring.release(); cancelInteraction?.(); },
             containsExpression(event) {
-                if (!state.view || !viewport.contains(event.target) || event.target.closest('.workspace-rewrite-next')) return false;
+                if (!canSelectExpression() || isBusy?.() || !state.view || !viewport.contains(event.target) ||
+                    event.target.closest('.workspace-rewrite-next')) return false;
                 const rect = viewport.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
                 return x >= state.view.left - 4 && x <= state.view.left + state.view.width + 4 &&
                     y >= state.view.top - 4 && y <= state.seam + 4;
@@ -391,6 +415,7 @@ const ExplodedAlgebraCompact = (() => {
                 for (const [name, value] of Object.entries({x:Math.min(from.x,to.x), y:Math.min(from.y,to.y),
                     width:Math.abs(to.x-from.x), height:Math.abs(to.y-from.y)})) rect.setAttribute(name, value);
             },
+            scrollGesture(event, origin) { return pageScrolling?.scrollGesture(event, origin) || false; },
             clearSelection() { svg.querySelector('[data-drag-selection]')?.remove(); }
         });
     }

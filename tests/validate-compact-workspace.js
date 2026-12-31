@@ -157,7 +157,7 @@ function load(name) {
     assert(match,name);vm.runInContext(match[0],scope);
 }
 for(const name of ['getCommonPath','selectionTargetContainingPaths','findWorkspaceRectangleTarget','getInverseHeaderBottom',
-    'isWorkspaceTap','updateWorkspacePan','finishWorkspacePointer']) load(name);
+    'canSelectWorkspaceExpression','isWorkspaceTap','updateWorkspacePan','finishWorkspacePointer']) load(name);
 scope.nodeAtPath=(node,indices)=>indices.reduce((node,index)=>node.args[index],node);
 scope.measure={measureText:text=>({width:10*String(text).length,actualBoundingBoxAscent:14,actualBoundingBoxDescent:3})};
 const setup=text=>{
@@ -210,14 +210,15 @@ assert.equal(scope.findWorkspaceRectangleTarget({x:1000,y:1000},{x:1100,y:1100})
 
 // The actual pointer path commits one rectangle selection without panning or advancing on the way.
 expression=setup('((2)+(3)+(4))');
-let previews=0, commits=0;
+let previews=0, commits=0, scrolls=0;
 Object.assign(scope,{
-    window:{ExplodedAlgebraCompact:{workspace:{showSelection(){previews++;}}}},
-    uiState:{stage:'idle'},rewriteMatchingRun:null,workspacePinchStart:null,
+    window:{ExplodedAlgebraCompact:{workspace:{showSelection(){previews++;},scrollGesture(){scrolls++;}}}},
+    uiState:{mode:'edit',stage:'idle'},rewriteMatchingRun:null,workspacePinchStart:null,workspaceIntroduction:null,
+    isDemoModeActive:()=>false,
     workspacePointers:new Map([[7,{time:0,clientX:0,clientY:0}]]),
     workspacePointerStart:{pointerId:7,pointerType:'mouse',clientX:expression.left()-2,clientY:expression.top()-2,dragging:false},
     workspaceClientPointToSvg:(x,y)=>({x,y}),
-    selectWorkspaceTarget(target,replace){assert.equal(target.node,expression);assert.equal(replace,true);commits++;},
+    selectWorkspaceTarget(target,replace){assert.equal(target.node,expression);assert.equal(replace,true);commits++;return true;},
     removeWorkspacePointer(event){scope.workspacePointers.delete(event.pointerId);},
     setWorkspaceGestureView(){assert.fail('Rectangle selection must never pan');},
     startWorkspaceMomentum(){assert.fail('Rectangle selection must never fling');}
@@ -227,6 +228,44 @@ scope.updateWorkspacePan(event);
 assert(previews>0);assert.equal(commits,0);
 scope.finishWorkspacePointer(event);
 assert.equal(commits,1);
+assert.equal(scrolls,0,'A successful expression selection never scrolls');
+
+// A rectangle that cannot select anything still belongs to page scrolling.
+const picker=scope.findWorkspaceRectangleTarget;
+scope.findWorkspaceRectangleTarget=()=>null;
+scope.workspacePointers=new Map([[8,{time:0,clientX:0,clientY:0}]]);
+scope.workspacePointerStart={pointerId:8,pointerType:'mouse',clientX:0,clientY:0,dragging:false};
+scope.finishWorkspacePointer({...event,pointerId:8});
+assert.equal(scrolls,1,'An empty selection rectangle falls back to page scrolling');
+assert.equal(commits,1,'Fallback scrolling never commits a selection');
+scope.findWorkspaceRectangleTarget=picker;
+
+for(const state of [{stage:'builder'},{stage:'preview'},{stage:'postview'},{activeTool:'commute'},
+    {simpleToolAnimation:{}},{distributionAnimation:{}},{commuteAnimation:{frameId:1}},
+    {previewTimerId:1},{postviewTimerId:1}]) {
+    scope.uiState={mode:'edit',stage:'idle',...state};
+    scope.workspacePointers=new Map([[9,{time:0,clientX:0,clientY:0}]]);
+    scope.workspacePointerStart={pointerId:9,pointerType:'touch',clientX:0,clientY:0,dragging:false};
+    const before=scrolls;
+    scope.finishWorkspacePointer({...event,pointerId:9});
+    assert.equal(scrolls,before+1,'Every nonselectable interaction scrolls instead: '+JSON.stringify(state));
+    assert.equal(commits,1);
+}
+scope.uiState={mode:'edit',stage:'builder'};
+scope.workspacePointers=new Map([[10,{time:0,clientX:0,clientY:0}]]);
+scope.workspacePointerStart={pointerId:10,pointerType:'touch',clientX:0,clientY:0,dragging:false};
+let entryTaps=0;
+scope.handleWorkspaceTap=()=>{entryTaps++;};
+const beforeEntryTap=scrolls;
+scope.finishWorkspacePointer({...event,pointerId:10,clientX:1,clientY:1});
+assert.equal(entryTaps,1,'A tap can still finish expression entry');
+assert.equal(scrolls,beforeEntryTap,'A builder tap never becomes page scrolling');
+scope.uiState={mode:'edit',stage:'idle'};
+scope.isDemoModeActive=()=>true;
+scope.getCurrentDemoStep=()=>({type:'tool'});
+assert.equal(scope.canSelectWorkspaceExpression(),false,'A tour waiting for a tool cannot reserve a drag for selection');
+scope.getCurrentDemoStep=()=>({type:'select'});
+assert.equal(scope.canSelectWorkspaceExpression(),true,'A tour selection step keeps its expression gesture');
 
 for(const page of ['index.html','What-is-exploded-algebra.html','Introduction.html','Introduction-read-aloud.html','Origin-story.html',
     ...fs.readdirSync(path.join(root,'intros')).filter(name=>name.endsWith('.html')).map(name=>'intros/'+name)]) {

@@ -1,6 +1,6 @@
 html.compact-workspace-page { overflow-x: hidden; overflow-y: auto; }
 html.workspace-embedded-page { overflow: hidden; }
-body.compact-workspace { overflow: visible; background: transparent; }
+body.compact-workspace { overflow: visible; background: transparent; touch-action: none; }
 body.compact-workspace:not(.workspace-embedded) { width: min(100%, 960px); margin: 0 auto; }
 body.compact-workspace.workspace-embedded { overflow: hidden; }
 body.compact-workspace :is(.bottom-controls-panel, .main-action-panel, .builder-keypad-panel, #workspaceToolbar > button) { touch-action: none; }

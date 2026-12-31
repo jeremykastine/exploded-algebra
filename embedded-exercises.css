@@ -1,7 +1,6 @@
 .inline-exercise { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 20px 0 28px; padding: 0; border: 0; overflow: visible; background: transparent; }
 .inline-exercise-title { margin: 0 !important; padding: 0 12px 8px; color: #244d40; background: transparent; font: 600 14px/1.4 Verdana, Arial, sans-serif; }
 .inline-exercise iframe { display: block; box-sizing: border-box; width: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; background: transparent; }
-.inline-exercise-hint { margin: 0 !important; padding: 7px 12px; color: #53605b; font: 12px/1.5 Verdana, Arial, sans-serif; }
 .dream:has(.inline-exercise) .dream-preview { display: none; }
 .dream-player:has(.inline-exercise) { margin: 0; }
-@media print { .inline-exercise iframe, .inline-exercise-hint { display: none; } }
+@media print { .inline-exercise iframe { display: none; } }

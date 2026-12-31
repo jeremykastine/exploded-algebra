@@ -4812,6 +4812,7 @@ Promise.resolve().then(() => {
                         applyResponsiveMainButtonSize(); drawExpression();
                     },
                     cancelInteraction: clearWorkspaceGesture,
+                    canSelectExpression: canSelectWorkspaceExpression,
                     isBusy: () => !!(workspaceRewriteFlight || uiState.simpleToolAnimation || uiState.distributionAnimation ||
                         uiState.commuteAnimation?.frameId != null || uiState.previewTimerId !== null || uiState.postviewTimerId !== null)
                 });
@@ -13888,6 +13889,14 @@ ctx.font = SETTINGS.textFont;
             document.body.classList.remove("workspace-panning");
         }
 
+        function canSelectWorkspaceExpression() {
+            return !!expressionRoot && !rewriteMatchingRun && !workspaceIntroduction &&
+                uiState.mode === "edit" && uiState.stage === "idle" && !uiState.activeTool &&
+                !workspaceRewriteFlight && !uiState.simpleToolAnimation && !uiState.distributionAnimation &&
+                uiState.commuteAnimation?.frameId == null && uiState.previewTimerId == null &&
+                uiState.postviewTimerId == null && (!isDemoModeActive() || getCurrentDemoStep()?.type === "select");
+        }
+
         function findWorkspaceRectangleTarget(from, to) {
             const left = Math.min(from.x, to.x), right = Math.max(from.x, to.x);
             const top = Math.min(from.y, to.y), bottom = Math.max(from.y, to.y);
@@ -14126,14 +14135,20 @@ ctx.font = SETTINGS.textFont;
             pointer.time = event.timeStamp;
             pointer.clientX = event.clientX;
             pointer.clientY = event.clientY;
+            pointer.screenX = event.screenX;
+            pointer.screenY = event.screenY;
             if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun) {
                 const start = workspacePointerStart;
-                if (start && start.pointerId === event.pointerId && uiState.stage === "builder") {
-                    if (!isWorkspaceTap(event, start)) start.tapBlocked = true;
+                if (!start || start.pointerId !== event.pointerId || start.scrolling) return;
+                if (!canSelectWorkspaceExpression()) {
+                    if (!isWorkspaceTap(event, start)) {
+                        start.tapBlocked = true;
+                        start.scrolling = true;
+                        window.ExplodedAlgebraCompact.workspace.scrollGesture?.(event, start);
+                    }
                     return;
                 }
-                if (!start || start.pointerId !== event.pointerId || start.tapBlocked ||
-                    uiState.stage !== "idle" || uiState.simpleToolAnimation ||
+                if (start.tapBlocked ||
                     (!start.dragging && isWorkspaceTap(event, start))) return;
                 start.dragging = true;
                 window.ExplodedAlgebraCompact.workspace.showSelection(
@@ -14236,12 +14251,14 @@ ctx.font = SETTINGS.textFont;
             const wasPinching = !!workspacePinchStart;
             updateWorkspacePan(event);
             if (window.ExplodedAlgebraCompact?.workspace && !rewriteMatchingRun && start) {
-                const target = start.dragging && findWorkspaceRectangleTarget(
+                if (start.scrolling) { removeWorkspacePointer(event); return; }
+                const target = start.dragging && canSelectWorkspaceExpression() && findWorkspaceRectangleTarget(
                     workspaceClientPointToSvg(start.clientX, start.clientY),
                     workspaceClientPointToSvg(event.clientX, event.clientY));
                 removeWorkspacePointer(event);
-                if (target) selectWorkspaceTarget(target, true);
-                else if (!start.dragging && !start.tapBlocked) handleWorkspaceTap(event, start);
+                if (target && selectWorkspaceTarget(target, true)) return;
+                if (start.dragging) window.ExplodedAlgebraCompact.workspace.scrollGesture?.(event, start);
+                else if (!start.tapBlocked) handleWorkspaceTap(event, start);
                 return;
             }
             removeWorkspacePointer(event);
@@ -14329,6 +14346,8 @@ ctx.font = SETTINGS.textFont;
                 pointerId: event.pointerId,
                 clientX: event.clientX,
                 clientY: event.clientY,
+                screenX: event.screenX,
+                screenY: event.screenY,
                 time: event.timeStamp,
                 pointerType: event.pointerType || "mouse",
                 matchingCard: rewriteMatchingRun && rewriteMatchingCardsByButton.get(event.target.closest(".rewrite-matching-card"))

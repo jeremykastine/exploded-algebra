@@ -209,8 +209,8 @@ and addition share the right column. These other keys are one cell wide and
 one and a half cells tall. The −1 numeral matches the other digits.
 The top controls are outside that grid. Before selection, property actions remain
 visible but inactive. Given cards
-remain below the pencil. Dragging outside the expression scrolls the page;
-clicking or dragging within it selects. Download JSON only downloads the file.
+remain below the pencil. Drags select a subexpression when selection is available;
+otherwise they scroll the page. Download JSON only downloads the file.
 
 The inverse operator has a blank deep-purple (#6D28D9) top band, rounded
 top corners and an open bottom. At normal size, the top band is 20px tall,
@@ -280,9 +280,13 @@ The compact height follows the displayed expression, with a 12-pixel buffer belo
 the top control row (44 pixels tall at 100%);
 it does not reserve empty space for expressions in future steps.
 
-Clicking extends a selection; a drag beginning within the expression selects a
-rectangular region. Drags beginning elsewhere, including on tool buttons and
-given cards, scroll the reading page. Taps still activate tools and given cards;
+The shared embed wrapper has no instruction text below its workspace.
+Clicking extends a selection; a drag beginning within a selectable expression
+selects a rectangular region. A rectangle that cannot select a subexpression
+scrolls the page on release. During expression entry, previews, animations and
+tour steps that do not accept selection, drags scroll the page immediately.
+Drags beginning elsewhere, including on tool buttons, menus and given cards,
+also scroll the reading page. Taps still activate tools and given cards;
 Size selects one nominal percentage, with independent fitting for oversized parts. Touch scrolling coasts
 on release, and the mouse wheel scrolls the page without changing expression zoom.
 Neither gesture pans the embedded workspace. Reset and mode changes stay in the player,

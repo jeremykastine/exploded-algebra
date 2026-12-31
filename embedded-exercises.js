@@ -31,11 +31,7 @@
         frame.loading = eager ? 'eager' : 'lazy';
         frame.dataset.exerciseSrc = url.href;
         frame.style.height = matching ? '440px' : '360px';
-        const hint = document.createElement('p');
-        hint.className = 'inline-exercise-hint';
-        hint.textContent = matching ? 'Choose a matching diagram from each column.'
-            : 'Tap an expression you are entering to finish. Click or drag within a finished expression to select. Drag elsewhere, including on the tools, to scroll the page. Use Size above the expression to choose a percentage; oversized parts shrink independently to fit. The toolbar you use stays steady while the expression changes.';
-        player.append(title, frame, hint);
+        player.append(title, frame);
         frames.add(frame);
         if (eager || !observer) load(frame);
         else observer.observe(frame);

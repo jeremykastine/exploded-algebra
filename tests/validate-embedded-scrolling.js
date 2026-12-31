@@ -25,8 +25,10 @@ const context = vm.createContext({Event: class {constructor(type) {this.type = t
     document: {documentElement: root, addEventListener(type, listener) {listeners[type] = listener;}}
 });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../compact-workspace.js'), 'utf8'), context);
-context.window.ExplodedAlgebraCompact.installPageScrolling({
-    containsExpression: event => event.target.expression,
+let selectionAvailable=true;
+const scrolling=context.window.ExplodedAlgebraCompact.installPageScrolling({
+    scrollControls:true,
+    containsExpression: event => event.target.expression && selectionAvailable,
     cancelInteraction() {cancelled++;}
 });
 const tool = {closest: () => null}, expression = {...tool, expression: true};
@@ -66,12 +68,12 @@ for (let step = 1; step <= 9; step++) emit('pointermove', 200, 400 - step * 7.5)
 emit('pointerup', 200, 332.5);
 assert.equal(page.scrollY, Math.round(beforeFractional + 67.5), 'Fractional movement is carried between events without rounding drift');
 
-for (const target of [expression, menu]) {
+for (const target of [expression]) {
     const before = page.scrollY;
     emit('pointerdown', 200, 400, {target});
     assert(!emit('pointermove', 200, 300, {target}).stopped);
     emit('pointerup', 200, 300, {target});
-    assert.equal(page.scrollY, before, 'Expression selection and open menus retain their own gestures');
+    assert.equal(page.scrollY, before, 'An available expression selection retains its gesture');
 }
 assert(!emit('click', 200, 300).prevented, 'A later tap is not swallowed');
 emit('pointerdown', 200, 400, {pointerType: 'touch'});
@@ -90,4 +92,27 @@ assert(emit('wheel', 0, 0, {deltaX: 0, deltaY: 3, deltaMode: 1}).prevented);
 assert.equal(page.scrollY, beforeWheel + 48, 'Wheel input over the player scrolls the page');
 assert(!emit('wheel', 0, 0, {ctrlKey: true}).prevented, 'Browser zoom is left to the browser');
 assert(!emit('wheel', 0, 0, {target: menu}).prevented, 'Open menus retain their own scrolling');
-console.log('Embedded page scrolling, tap/drag separation, stable iframe coordinates, selection/menu exclusions, wheel routing and touch momentum passed.');
+
+for(const pointerType of ['mouse','touch']) {
+    selectionAvailable=false;
+    for(const target of [expression,menu,tool]) {
+        const before=page.scrollY;
+        emit('pointerdown',200,400,{target,pointerType});
+        emit('pointermove',200,345,{target,pointerType});
+        emit('pointerup',200,345,{target,pointerType});
+        assert.equal(page.scrollY,Math.round(before+55),'Nonselectable expressions, menus and controls scroll the page');
+        assert(emit('click',200,345,{target,pointerType}).prevented,'A scroll never activates the target');
+    }
+}
+selectionAvailable=true;
+emit('pointerdown',200,400,{target:expression});
+const beforeFallback=page.scrollY;
+const release={type:'pointerup',pointerId:1,pointerType:'mouse',screenX:200,screenY:330,
+    clientX:200,clientY:400,timeStamp:now+=16,target:expression,
+    preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};
+assert(scrolling.scrollGesture(release,{pointerType:'mouse',screenX:200,screenY:400,clientX:200,clientY:400,time:now-32}));
+assert.equal(page.scrollY,Math.round(beforeFallback+70),'An unselectable rectangle transfers its full stable screen displacement to page scrolling');
+assert(release.prevented && release.stopped);
+assert.equal(captured,null);
+assert(emit('click',200,330).prevented,'The fallback drag cannot become an expression tap');
+console.log('Workspace page scrolling, selection fallback, menus and controls, stable iframe coordinates, tap suppression and touch momentum passed.');
