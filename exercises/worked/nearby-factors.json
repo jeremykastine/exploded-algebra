@@ -1,0 +1,304 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Multiply two numbers around fifty",
+  "defaultMode": "tour-mode-b",
+  "origin": "((48)*(52))",
+  "destination": "(2496)",
+  "building": [],
+  "rewrites": [
+    [
+      "(48)",
+      "((50)+((-1)*(2)))"
+    ],
+    [
+      "(52)",
+      "((50)+(2))"
+    ],
+    [
+      "((50)*(50))",
+      "(2500)"
+    ],
+    [
+      "((-1)*(2)*(2))",
+      "((-1)*(4))"
+    ],
+    [
+      "((2500)+((-1)*(4)))",
+      "(2496)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(48)",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((50)+((-1)*(2)))",
+      "numericalRewrite": {
+        "from": "(48)",
+        "to": "((50)+((-1)*(2)))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(52)",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((50)+(2))",
+      "numericalRewrite": {
+        "from": "(52)",
+        "to": "((50)+(2))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((50)+((-1)*(2)))*((50)+(2)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((50)*((50)+(2)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(2)*((50)+(2)))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((2)*(50))",
+      "path": [
+        2
+      ],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "(((50)*(2))+((-1)*(50)*(2)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelOpposites"
+    },
+    {
+      "type": "select",
+      "expression": "(((50)*(50))+(0)+((-1)*(2)*(2)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((50)*(50))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(2500)",
+      "numericalRewrite": {
+        "from": "((50)*(50))",
+        "to": "(2500)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(2)*(2))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((-1)*(4))",
+      "numericalRewrite": {
+        "from": "((-1)*(2)*(2))",
+        "to": "((-1)*(4))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((2500)+((-1)*(4)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(2496)",
+      "numericalRewrite": {
+        "from": "((2500)+((-1)*(4)))",
+        "to": "(2496)"
+      }
+    }
+  ]
+}

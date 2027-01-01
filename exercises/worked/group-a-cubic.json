@@ -1,0 +1,137 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "A cubic hides a repeated binomial",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((x)*(x)*(x))+((9)*(x)*(x))+((3)*(x))+(27))",
+  "destination": "((((x)*(x))+(3))*((x)+(9)))",
+  "building": [],
+  "rewrites": [
+    [
+      "((9)*(x)*(x))",
+      "((x)*(x)*(9))"
+    ],
+    [
+      "(27)",
+      "((3)*(9))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((9)*(x)*(x))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((x)*(x)*(9))",
+      "numericalRewrite": {
+        "from": "((9)*(x)*(x))",
+        "to": "((x)*(x)*(9))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((x)*(x)*(x))+((x)*(x)*(9)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(27)",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((3)*(9))",
+      "numericalRewrite": {
+        "from": "(27)",
+        "to": "((3)*(9))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((3)*(x))+((3)*(9)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((x)*(x)*((x)+(9)))+((3)*((x)+(9))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    }
+  ]
+}

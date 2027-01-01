@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cancel the large rectangle | Exploded Algebra</title>
+  <meta name="description" content="Evaluate the difference without calculating either five-digit product.">
+  <link rel="stylesheet" href="../last-updated.css?v=20260923-top-right">
+  <link rel="stylesheet" href="../worked-examples.css?v=20270101">
+  <link rel="stylesheet" href="../embedded-exercises.css?v=20261231-workspace-drag-routing">
+</head>
+<body class="worked-example">
+  <p class="page-last-updated">Last updated: <time datetime="2027-01-01T17:12:00-05:00">January 1, 2027 at 5:12 PM EST</time></p>
+  <main>
+    <nav class="breadcrumb" aria-label="Exploded Algebra"><a href="../index.html">Home</a><span aria-hidden="true">/</span><a href="../index.html#arithmetic-examples">Arithmetic tricks</a></nav>
+    <header>
+      <p class="eyebrow">Arithmetic 10 of 10</p>
+      <h1>Cancel the large rectangle</h1>
+      <div class="problem-expression"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="314 times 159-313 times 160"><semantics><mrow><mrow><mn>314</mn><mo>·</mo><mn>159</mn></mrow><mo>−</mo><mrow><mn>313</mn><mo>·</mo><mn>160</mn></mrow></mrow><annotation encoding="text/plain">314*159-313*160</annotation></semantics></math></div>
+      <p class="challenge">Evaluate the difference without calculating either five-digit product.</p>
+      <p class="source">An arithmetic example created for this collection.</p>
+
+    </header>
+    <section aria-labelledby="strategy">
+      <h2 id="strategy">The useful move</h2>
+      <p>Write 314 as 313 + 1 and 160 as 159 + 1. Both products contain the same large piece, 313 × 159, which cancels.</p>
+    </section>
+    <section class="guided-section" aria-labelledby="guided">
+      <h2 id="guided">Try the guided version</h2>
+      <p>Follow the green highlights to select a region and use the indicated tool or supplied rewrite. In the tour, powers are shown as repeated factors; negative signs and inverse groups stay visible.</p>
+      <a class="try" href="../exploded-algebra.html?file=exercises/worked/cancel-large-products.json&amp;mode=tour-mode-b">Guided tour: Cancel the large rectangle</a>
+      <p class="tour-links"><a data-standalone href="../exploded-algebra.html?file=exercises/worked/cancel-large-products.json&amp;mode=tour-mode-b" target="_blank" rel="noopener">Open the tour in a full page</a><span aria-hidden="true"> · </span><a href="../exercises/worked/cancel-large-products.json" download>Download the exercise JSON</a></p>
+      <details class="walkthrough">
+        <summary>See the diagram after each move</summary>
+        <section class="diagram-viewer" data-example-stages="cancel-large-products" aria-label="Worked exploded diagrams">
+          <figure>
+            <div class="stage-diagram" data-stage-diagram></div>
+            <figcaption data-stage-caption></figcaption>
+          </figure>
+          <div class="stage-controls" hidden>
+            <button type="button" data-stage-previous aria-label="Previous diagram">Previous</button>
+            <p data-stage-position role="status" aria-live="polite" aria-atomic="true"></p>
+            <button type="button" data-stage-next aria-label="Next diagram">Next</button>
+          </div>
+        </section>
+      </details>
+    </section>
+    <section class="conventional" aria-labelledby="conventional">
+      <h2 id="conventional">Solution in conventional notation</h2>
+      <div class="solution-start"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="314 times 159-313 times 160"><semantics><mrow><mrow><mn>314</mn><mo>·</mo><mn>159</mn></mrow><mo>−</mo><mrow><mn>313</mn><mo>·</mo><mn>160</mn></mrow></mrow><annotation encoding="text/plain">314*159-313*160</annotation></semantics></math></div>
+      <ol class="solution-steps">
+        <li><div class="equation"><span aria-hidden="true">=</span> <math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="(313+1) times 159-313 times (159+1)"><semantics><mrow><mrow><mrow><mo>(</mo><mrow><mn>313</mn><mo>+</mo><mn>1</mn></mrow><mo>)</mo></mrow><mo>·</mo><mn>159</mn></mrow><mo>−</mo><mrow><mn>313</mn><mrow><mo>(</mo><mrow><mn>159</mn><mo>+</mo><mn>1</mn></mrow><mo>)</mo></mrow></mrow></mrow><annotation encoding="text/plain">(313+1)*159-313*(159+1)</annotation></semantics></math></div><p>Expose the common nearby factors.</p></li>
+        <li><div class="equation"><span aria-hidden="true">=</span> <math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="313 times 159+159-313 times 159-313"><semantics><mrow><mrow><mrow><mrow><mn>313</mn><mo>·</mo><mn>159</mn></mrow><mo>+</mo><mn>159</mn></mrow><mo>−</mo><mrow><mn>313</mn><mo>·</mo><mn>159</mn></mrow></mrow><mo>−</mo><mn>313</mn></mrow><annotation encoding="text/plain">313*159+159-313*159-313</annotation></semantics></math></div><p>Distribute.</p></li>
+        <li><div class="equation"><span aria-hidden="true">=</span> <math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="159-313"><semantics><mrow><mn>159</mn><mo>−</mo><mn>313</mn></mrow><annotation encoding="text/plain">159-313</annotation></semantics></math></div><p>Cancel the shared large product.</p></li>
+        <li><div class="equation"><span aria-hidden="true">=</span> <math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="-154"><semantics><mrow><mo>−</mo><mn>154</mn></mrow><annotation encoding="text/plain">-154</annotation></semantics></math></div><p>Subtract the small leftovers.</p></li>
+      </ol>
+
+    </section>
+    <section class="helps" aria-labelledby="helps">
+      <h2 id="helps">What the exploded diagram helps you see</h2>
+      <p>Each distribution exposes the common product as a whole branch. The negative sign stays attached when it is copied through the second sum.</p>
+      <p>Canceling that large pair leaves only 159 and −313. The diagram makes clear why neither original multiplication needs to be completed.</p>
+      <p class="watch"><strong>Keep in mind:</strong> The second entire product is subtracted, so both pieces produced from it are negative.</p>
+    </section>
+    <nav class="example-navigation" aria-label="More examples">
+      <a rel="prev" href="one-common-inverse.html">← Three fractions share one inverse</a>
+      <a href="../index.html#algebra-examples">Try the algebra examples →</a>
+    </nav>
+  </main>
+  <script src="../exploded-algebra-renderer.js?v=20261231-centered-inverse-scales"></script>
+  <script src="../compact-workspace.js?v=20261231-tour-a-entry-guidance"></script>
+  <script src="../worked-examples.js?v=20270101" defer></script>
+  <script src="../embedded-exercises.js?v=20261231-workspace-drag-routing"></script>
+</body>
+</html>

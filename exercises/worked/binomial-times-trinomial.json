@@ -1,0 +1,295 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "A binomial meets a trinomial",
+  "defaultMode": "tour-mode-b",
+  "origin": "((((8)*(x))+(1))*(((9)*(x)*(x))+((3)*(x))+(1)))",
+  "destination": "(((72)*(x)*(x)*(x))+((33)*(x)*(x))+((11)*(x))+(1))",
+  "building": [],
+  "rewrites": [
+    [
+      "((8)*(x)*(9)*(x)*(x))",
+      "((72)*(x)*(x)*(x))"
+    ],
+    [
+      "((8)*(x)*(3)*(x))",
+      "((24)*(x)*(x))"
+    ],
+    [
+      "((24)+(9))",
+      "(33)"
+    ],
+    [
+      "((8)+(3))",
+      "(11)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((((8)*(x))+(1))*(((9)*(x)*(x))+((3)*(x))+(1)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((8)*(x)*(((9)*(x)*(x))+((3)*(x))+(1)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((8)*(x)*(9)*(x)*(x))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 4,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 4
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((72)*(x)*(x)*(x))",
+      "numericalRewrite": {
+        "from": "((8)*(x)*(9)*(x)*(x))",
+        "to": "((72)*(x)*(x)*(x))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((8)*(x)*(3)*(x))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((24)*(x)*(x))",
+      "numericalRewrite": {
+        "from": "((8)*(x)*(3)*(x))",
+        "to": "((24)*(x)*(x))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((8)*(x)*(1))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(((9)*(x)*(x))+((3)*(x))+(1)))",
+      "path": [
+        3
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            3
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "(((8)*(x))+((9)*(x)*(x)))",
+      "path": [],
+      "firstPart": 2,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 2,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "(((24)*(x)*(x))+((9)*(x)*(x)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((24)+(9))",
+      "path": [
+        1,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(33)",
+      "numericalRewrite": {
+        "from": "((24)+(9))",
+        "to": "(33)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((8)*(x))+((3)*(x)))",
+      "path": [],
+      "firstPart": 2,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 2,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((8)+(3))",
+      "path": [
+        2,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(11)",
+      "numericalRewrite": {
+        "from": "((8)+(3))",
+        "to": "(11)"
+      }
+    }
+  ]
+}

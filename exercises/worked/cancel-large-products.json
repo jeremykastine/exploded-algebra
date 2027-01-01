@@ -1,0 +1,242 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Cancel the large rectangle",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((314)*(159))+((-1)*(313)*(160)))",
+  "destination": "((-1)*(154))",
+  "building": [],
+  "rewrites": [
+    [
+      "(314)",
+      "((313)+(1))"
+    ],
+    [
+      "(160)",
+      "((159)+(1))"
+    ],
+    [
+      "((159)+((-1)*(313)))",
+      "((-1)*(154))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(314)",
+      "path": [
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((313)+(1))",
+      "numericalRewrite": {
+        "from": "(314)",
+        "to": "((313)+(1))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(160)",
+      "path": [
+        1,
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((159)+(1))",
+      "numericalRewrite": {
+        "from": "(160)",
+        "to": "((159)+(1))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((313)+(1))*(159))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(159))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(313)*((159)+(1)))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeLeftToRight"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(313)*(1))",
+      "path": [
+        3
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            3
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "(((313)*(159))+(159)+((-1)*(313)*(159)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelOpposites"
+    },
+    {
+      "type": "select",
+      "expression": "((0)+(159)+((-1)*(313)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((159)+((-1)*(313)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((-1)*(154))",
+      "numericalRewrite": {
+        "from": "((159)+((-1)*(313)))",
+        "to": "((-1)*(154))"
+      }
+    }
+  ]
+}

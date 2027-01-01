@@ -1,0 +1,115 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "An awkward percent is an easy fraction",
+  "defaultMode": "tour-mode-b",
+  "origin": "((125)*((1)/(1000))*(864))",
+  "destination": "(108)",
+  "building": [],
+  "rewrites": [
+    [
+      "((125)*((1)/(1000)))",
+      "((1)/(8))"
+    ],
+    [
+      "(864)",
+      "((8)*(108))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((125)*((1)/(1000)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((1)/(8))",
+      "numericalRewrite": {
+        "from": "((125)*((1)/(1000)))",
+        "to": "((1)/(8))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(864)",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((8)*(108))",
+      "numericalRewrite": {
+        "from": "(864)",
+        "to": "((8)*(108))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((1)/(8))*(8))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(108))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    }
+  ]
+}

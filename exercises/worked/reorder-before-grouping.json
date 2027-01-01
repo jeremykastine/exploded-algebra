@@ -1,0 +1,231 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Reorder first; the factors appear",
+  "defaultMode": "tour-mode-b",
+  "origin": "((4)+((9)*(x)*(y))+((-1)*(18)*(y))+((-1)*(2)*(x)))",
+  "destination": "(((x)+((-1)*(2)))*(((9)*(y))+((-1)*(2))))",
+  "building": [],
+  "rewrites": [
+    [
+      "((-1)*(18)*(y))",
+      "((9)*(y)*(-1)*(2))"
+    ],
+    [
+      "(4)",
+      "((-1)*(2)*(-1)*(2))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((4)+((9)*(x)*(y)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "((4)+((-1)*(18)*(y)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "((4)+((-1)*(2)*(x)))",
+      "path": [],
+      "firstPart": 2,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 2,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "((x)*(y))",
+      "path": [
+        0
+      ],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(18)*(y))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((9)*(y)*(-1)*(2))",
+      "numericalRewrite": {
+        "from": "((-1)*(18)*(y))",
+        "to": "((9)*(y)*(-1)*(2))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((9)*(y)*(x))+((9)*(y)*(-1)*(2)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(4)",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((-1)*(2)*(-1)*(2))",
+      "numericalRewrite": {
+        "from": "(4)",
+        "to": "((-1)*(2)*(-1)*(2))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*(2)*(x))+((-1)*(2)*(-1)*(2)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((9)*(y)*((x)+((-1)*(2))))+((-1)*(2)*((x)+((-1)*(2)))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((((9)*(y))+((-1)*(2)))*((x)+((-1)*(2))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    }
+  ]
+}

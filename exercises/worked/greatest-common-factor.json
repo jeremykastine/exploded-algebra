@@ -1,0 +1,221 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "One shared factor in three terms",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((45)*(x)*(x)*(x))+((-1)*(36)*(x)*(x))+((9)*(x)))",
+  "destination": "((9)*(x)*(((5)*(x)*(x))+((-1)*(4)*(x))+(1)))",
+  "building": [],
+  "rewrites": [
+    [
+      "(45)",
+      "((9)*(5))"
+    ],
+    [
+      "((-1)*(36))",
+      "((9)*(-1)*(4))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(45)",
+      "path": [
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((9)*(5))",
+      "numericalRewrite": {
+        "from": "(45)",
+        "to": "((9)*(5))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((5)*(x))",
+      "path": [
+        0
+      ],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(36))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((9)*(-1)*(4))",
+      "numericalRewrite": {
+        "from": "((-1)*(36))",
+        "to": "((9)*(-1)*(4))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(4)*(x))",
+      "path": [
+        1
+      ],
+      "firstPart": 1,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 1,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 2
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 0
+    },
+    {
+      "type": "select",
+      "expression": "((9)*(x))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "insertIdentityMultiplyByOneLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(9))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(x))",
+      "path": [
+        2
+      ],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "(((9)*(x)*(5)*(x)*(x))+((9)*(x)*(-1)*(4)*(x))+((9)*(x)*(1)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    }
+  ]
+}

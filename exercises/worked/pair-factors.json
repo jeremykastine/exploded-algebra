@@ -1,0 +1,141 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Split thirty-two to make two powers of ten",
+  "defaultMode": "tour-mode-b",
+  "origin": "((25)*(32)*(125))",
+  "destination": "(100000)",
+  "building": [],
+  "rewrites": [
+    [
+      "(32)",
+      "((4)*(8))"
+    ],
+    [
+      "((25)*(4))",
+      "(100)"
+    ],
+    [
+      "((8)*(125))",
+      "(1000)"
+    ],
+    [
+      "((100)*(1000))",
+      "(100000)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(32)",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((4)*(8))",
+      "numericalRewrite": {
+        "from": "(32)",
+        "to": "((4)*(8))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((25)*(4))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(100)",
+      "numericalRewrite": {
+        "from": "((25)*(4))",
+        "to": "(100)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((8)*(125))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(1000)",
+      "numericalRewrite": {
+        "from": "((8)*(125))",
+        "to": "(1000)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((100)*(1000))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(100000)",
+      "numericalRewrite": {
+        "from": "((100)*(1000))",
+        "to": "(100000)"
+      }
+    }
+  ]
+}

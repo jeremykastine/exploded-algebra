@@ -1,0 +1,201 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Split one coefficient to reveal factors",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((r)*(r))+((2)*(r))+((-1)*(63)))",
+  "destination": "(((r)+(9))*((r)+((-1)*(7))))",
+  "building": [],
+  "rewrites": [
+    [
+      "(2)",
+      "((9)+((-1)*(7)))"
+    ],
+    [
+      "((-1)*(63))",
+      "((-1)*(7)*(9))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(2)",
+      "path": [
+        1,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((9)+((-1)*(7)))",
+      "numericalRewrite": {
+        "from": "(2)",
+        "to": "((9)+((-1)*(7)))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((9)+((-1)*(7)))*(r))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((9)*(r))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "select",
+      "expression": "(((r)*(r))+((r)*(9)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(63))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((-1)*(7)*(9))",
+      "numericalRewrite": {
+        "from": "((-1)*(63))",
+        "to": "((-1)*(7)*(9))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*(7)*(r))+((-1)*(7)*(9)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((r)*((r)+(9)))+((-1)*(7)*((r)+(9))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "(((r)+((-1)*(7)))*((r)+(9)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteFactors"
+    }
+  ]
+}

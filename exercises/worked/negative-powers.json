@@ -1,0 +1,228 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "A quotient of negative powers becomes linear",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((1)/((2)*(x)*(2)*(x)))*((1)/((1)/((5)*(x)*(5)*(x)*(5)*(x)))))",
+  "destination": "((125)*(x)*((1)/(4)))",
+  "building": [],
+  "rewrites": [
+    [
+      "((5)*(x)*(5)*(x)*(5)*(x))",
+      "((125)*(x)*(x)*(x))"
+    ],
+    [
+      "((2)*(x)*(2)*(x))",
+      "((4)*(x)*(x))"
+    ],
+    [
+      "(((1)/(4))*(125)*(x))",
+      "((125)*(x)*((1)/(4)))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((1)/((1)/((5)*(x)*(5)*(x)*(5)*(x))))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateDoubleInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((5)*(x)*(5)*(x)*(5)*(x))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 6,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 6
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((125)*(x)*(x)*(x))",
+      "numericalRewrite": {
+        "from": "((5)*(x)*(5)*(x)*(5)*(x))",
+        "to": "((125)*(x)*(x)*(x))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((2)*(x)*(2)*(x))",
+      "path": [
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((4)*(x)*(x))",
+      "numericalRewrite": {
+        "from": "((2)*(x)*(2)*(x))",
+        "to": "((4)*(x)*(x))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1)/((4)*(x)*(x)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeInverseOverProduct"
+    },
+    {
+      "type": "select",
+      "expression": "(((1)/(x))*((1)/(x))*(125)*(x)*(x)*(x))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 6,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 6
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*((1)/(x))*(125)*(x)*(x))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 5,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 5
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "(((1)/(x))*(125)*(x)*(x))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 4,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 4
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(125)*(x))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "(((1)/(4))*(125)*(x))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((125)*(x)*((1)/(4)))",
+      "numericalRewrite": {
+        "from": "(((1)/(4))*(125)*(x))",
+        "to": "((125)*(x)*((1)/(4)))"
+      }
+    }
+  ]
+}

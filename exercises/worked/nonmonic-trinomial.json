@@ -1,0 +1,161 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "A leading coefficient changes the split",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((6)*(c)*(c))+((35)*(c))+((-1)*(6)))",
+  "destination": "((((6)*(c))+(-1))*((c)+(6)))",
+  "building": [],
+  "rewrites": [
+    [
+      "(35)",
+      "((36)+(-1))"
+    ],
+    [
+      "((36)*(c))",
+      "((6)*(c)*(6))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(35)",
+      "path": [
+        1,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((36)+(-1))",
+      "numericalRewrite": {
+        "from": "(35)",
+        "to": "((36)+(-1))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((36)+(-1))*(c))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((36)*(c))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((6)*(c)*(6))",
+      "numericalRewrite": {
+        "from": "((36)*(c))",
+        "to": "((6)*(c)*(6))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((6)*(c)*(c))+((6)*(c)*(6)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*(c))+((-1)*(6)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((6)*(c)*((c)+(6)))+((-1)*((c)+(6))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    }
+  ]
+}

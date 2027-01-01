@@ -1,0 +1,97 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Two awkward products make one easy product",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((998)*(37))+((2)*(37)))",
+  "destination": "(37000)",
+  "building": [],
+  "rewrites": [
+    [
+      "((998)+(2))",
+      "(1000)"
+    ],
+    [
+      "((1000)*(37))",
+      "(37000)"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(((998)*(37))+((2)*(37)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((998)+(2))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(1000)",
+      "numericalRewrite": {
+        "from": "((998)+(2))",
+        "to": "(1000)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1000)*(37))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(37000)",
+      "numericalRewrite": {
+        "from": "((1000)*(37))",
+        "to": "(37000)"
+      }
+    }
+  ]
+}

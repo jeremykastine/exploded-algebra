@@ -1,0 +1,63 @@
+.worked-example { color-scheme: light; }
+body.worked-example { margin: 0; color: #202420; background: #fff; font-family: Verdana, Arial, Helvetica, sans-serif; }
+.worked-example main { box-sizing: border-box; width: min(100%, 920px); margin: 0 auto; padding: 62px 24px 48px; font-size: 1rem; line-height: 1.65; }
+a { color: #23543b; text-underline-offset: 3px; }
+a:hover { color: #102d1c; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #78aeda; outline-offset: 4px; }
+.breadcrumb { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 38px; font-size: .88rem; }
+.eyebrow { color: #42634e; text-transform: uppercase; letter-spacing: .09em; font-size: .78rem; font-weight: bold; }
+.worked-example h1 { max-width: 21ch; margin: 12px 0 28px; font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.2; }
+.worked-example h2 { margin: 0 0 16px; font-size: clamp(1.25rem, 3.7vw, 1.55rem); line-height: 1.35; }
+.worked-example p { max-width: 72ch; }
+.problem-expression { overflow-x: auto; margin: 20px 0; padding: 24px 20px; border-left: 5px solid #4a7758; background: #f1f6f0; font-size: clamp(1.3rem, 4.5vw, 1.85rem); }
+.problem-expression math { font-size: 1em; }
+.challenge { font-size: 1.08rem; }
+.source { color: #586058; font-size: .8rem; }
+.domain { font-weight: bold; font-size: .93rem; }
+.worked-example main > section { padding: 30px 0; border-top: 1px solid #d7dfd6; margin-top: 28px; }
+.try { display: inline-block; padding: 12px 16px; border: 2px solid #42724d; border-radius: 8px; background: #eaf4e9; color: #173d22; font-weight: bold; text-decoration: none; }
+.tour-links { font-size: .83rem; line-height: 1.8; }
+.walkthrough { margin-top: 26px; border: 1px solid #cad5c8; border-radius: 8px; }
+.walkthrough summary { padding: 14px 16px; cursor: pointer; font-weight: bold; }
+.diagram-viewer { padding: 6px 18px 18px; }
+.diagram-viewer figure { margin: 0; }
+.stage-diagram { display: flex; justify-content: center; align-items: center; height: clamp(230px, 50vw, 340px); padding: 18px 0; }
+.stage-diagram svg { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.diagram-viewer figcaption { min-height: 3.4em; text-align: center; font-size: .93rem; }
+.stage-controls { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; }
+.stage-controls[hidden] { display: none; }
+.stage-controls button { padding: 9px 13px; border: 1px solid #78907a; border-radius: 5px; background: #f5f8f4; color: #193e25; font: inherit; cursor: pointer; }
+.stage-controls button:disabled { opacity: .4; cursor: default; }
+.stage-controls p { margin: 0; font-size: .8rem; }
+.solution-start { margin: 24px 0 12px 30px; overflow-x: auto; }
+.solution-steps { padding-left: 26px; }
+.solution-steps li { padding: 14px 0 14px 5px; }
+.solution-steps li p { margin: 10px 0 0; color: #424b41; font-size: .93rem; }
+.equation { display: flex; align-items: center; gap: 14px; overflow-x: auto; padding: 3px 0 8px; }
+.conventional math { font-size: 1.26em; flex-shrink: 0; }
+.watch { margin: 22px 0 0; padding: 15px 18px; border-left: 3px solid #9b853b; background: #fbf8ec; font-size: .93rem; }
+.example-navigation { display: flex; justify-content: space-between; gap: 26px; padding-top: 28px; border-top: 1px solid #d7dfd6; margin-top: 26px; font-size: .88rem; }
+.example-navigation a { max-width: 46%; }
+.example-navigation a:last-child { text-align: right; }
+.example-collection { padding: 34px 0 0; margin: 50px auto 0; border-top: 1px solid #cbd5c9; scroll-margin-top: 30px; }
+.example-collection > p { font-size: .95rem; }
+.example-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; padding-left: 24px; }
+.example-links li { padding: 15px 12px 18px 4px; border-bottom: 1px solid #e2e7e0; min-width: 0; }
+.example-links a { font-weight: bold; }
+.example-expression { padding-top: 14px; overflow-x: auto; color: #3b483b; }
+.example-expression math { font-size: 1.05rem; }
+@media (max-width: 650px) {
+  .worked-example main { padding: 46px 17px 36px; }
+  .breadcrumb { margin-bottom: 26px; }
+  .problem-expression { padding: 20px 12px; }
+  .example-links { grid-template-columns: 1fr; gap: 0; }
+  .conventional math { font-size: 1.1em; }
+  .diagram-viewer { padding-right: 10px; padding-left: 10px; }
+  .stage-controls button { padding: 8px 10px; }
+}
+@media print {
+  .guided-section, .example-navigation, .breadcrumb { display: none; }
+  .worked-example main { padding: 0; }
+  .problem-expression { background: transparent; }
+  .solution-steps li { break-inside: avoid; }
+}

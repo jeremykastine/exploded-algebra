@@ -1,0 +1,241 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Three fractions share one inverse",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((5)*((1)/(12)))+((7)*((1)/(18)))+((-1)*(11)*((1)/(36))))",
+  "destination": "((1)/(2))",
+  "building": [],
+  "rewrites": [
+    [
+      "((1)/(12))",
+      "((3)*((1)/(36)))"
+    ],
+    [
+      "((1)/(18))",
+      "((2)*((1)/(36)))"
+    ],
+    [
+      "((5)*(3))",
+      "(15)"
+    ],
+    [
+      "((7)*(2))",
+      "(14)"
+    ],
+    [
+      "((15)+(14)+((-1)*(11)))",
+      "(18)"
+    ],
+    [
+      "((18)*((1)/(36)))",
+      "((1)/(2))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "((1)/(12))",
+      "path": [
+        0,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((3)*((1)/(36)))",
+      "numericalRewrite": {
+        "from": "((1)/(12))",
+        "to": "((3)*((1)/(36)))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1)/(18))",
+      "path": [
+        1,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((2)*((1)/(36)))",
+      "numericalRewrite": {
+        "from": "((1)/(18))",
+        "to": "((2)*((1)/(36)))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((5)*(3))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(15)",
+      "numericalRewrite": {
+        "from": "((5)*(3))",
+        "to": "(15)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((7)*(2))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(14)",
+      "numericalRewrite": {
+        "from": "((7)*(2))",
+        "to": "(14)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((15)*((1)/(36)))+((14)*((1)/(36)))+((-1)*(11)*((1)/(36))))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    },
+    {
+      "type": "select",
+      "expression": "((15)+(14)+((-1)*(11)))",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(18)",
+      "numericalRewrite": {
+        "from": "((15)+(14)+((-1)*(11)))",
+        "to": "(18)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((18)*((1)/(36)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((1)/(2))",
+      "numericalRewrite": {
+        "from": "((18)*((1)/(36)))",
+        "to": "((1)/(2))"
+      }
+    }
+  ]
+}

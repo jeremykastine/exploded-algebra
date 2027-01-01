@@ -1,0 +1,339 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "The common factor is only the first step",
+  "defaultMode": "tour-mode-b",
+  "origin": "(((8)*(s)*(s))+((-1)*(30)*(s))+(18))",
+  "destination": "((2)*(((4)*(s))+((-1)*(3)))*((s)+((-1)*(3))))",
+  "building": [],
+  "rewrites": [
+    [
+      "(8)",
+      "((2)*(4))"
+    ],
+    [
+      "((-1)*(30))",
+      "((2)*(-1)*(15))"
+    ],
+    [
+      "(18)",
+      "((2)*(9))"
+    ],
+    [
+      "((-1)*(15))",
+      "(((-1)*(12))+((-1)*(3)))"
+    ],
+    [
+      "((-1)*(12)*(s))",
+      "((4)*(s)*(-1)*(3))"
+    ],
+    [
+      "(9)",
+      "((-1)*(3)*(-1)*(3))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(8)",
+      "path": [
+        0,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((2)*(4))",
+      "numericalRewrite": {
+        "from": "(8)",
+        "to": "((2)*(4))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(30))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((2)*(-1)*(15))",
+      "numericalRewrite": {
+        "from": "((-1)*(30))",
+        "to": "((2)*(-1)*(15))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(18)",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((2)*(9))",
+      "numericalRewrite": {
+        "from": "(18)",
+        "to": "((2)*(9))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((2)*(4)*(s)*(s))+((2)*(-1)*(15)*(s))+((2)*(9)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(15))",
+      "path": [
+        1,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(((-1)*(12))+((-1)*(3)))",
+      "numericalRewrite": {
+        "from": "((-1)*(15))",
+        "to": "(((-1)*(12))+((-1)*(3)))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((((-1)*(12))+((-1)*(3)))*(s))",
+      "path": [
+        1,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeRightToLeft"
+    },
+    {
+      "type": "select",
+      "expression": "((-1)*(12)*(s))",
+      "path": [
+        1,
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            1,
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((4)*(s)*(-1)*(3))",
+      "numericalRewrite": {
+        "from": "((-1)*(12)*(s))",
+        "to": "((4)*(s)*(-1)*(3))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((4)*(s)*(s))+((4)*(s)*(-1)*(3)))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(9)",
+      "path": [
+        1,
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            1,
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((-1)*(3)*(-1)*(3))",
+      "numericalRewrite": {
+        "from": "(9)",
+        "to": "((-1)*(3)*(-1)*(3))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*(3)*(s))+((-1)*(3)*(-1)*(3)))",
+      "path": [
+        1
+      ],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorLeft"
+    },
+    {
+      "type": "select",
+      "expression": "(((4)*(s)*((s)+((-1)*(3))))+((-1)*(3)*((s)+((-1)*(3)))))",
+      "path": [
+        1
+      ],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [
+            1
+          ],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "factorRight"
+    }
+  ]
+}

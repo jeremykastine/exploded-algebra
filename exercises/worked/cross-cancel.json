@@ -1,0 +1,197 @@
+{
+  "format": "exploded-algebra-recording",
+  "formatVersion": 1,
+  "title": "Two fractions whose product is one",
+  "defaultMode": "tour-mode-b",
+  "origin": "((84)*((1)/(198))*(33)*((1)/(14)))",
+  "destination": "(1)",
+  "building": [],
+  "rewrites": [
+    [
+      "(84)",
+      "((6)*(14))"
+    ],
+    [
+      "(198)",
+      "((6)*(33))"
+    ]
+  ],
+  "solution": [
+    {
+      "type": "select",
+      "expression": "(84)",
+      "path": [
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((6)*(14))",
+      "numericalRewrite": {
+        "from": "(84)",
+        "to": "((6)*(14))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(198)",
+      "path": [
+        2,
+        0
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            2,
+            0
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "((6)*(33))",
+      "numericalRewrite": {
+        "from": "(198)",
+        "to": "((6)*(33))"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1)/((6)*(33)))",
+      "path": [
+        2
+      ],
+      "firstPart": 0,
+      "lastPart": 0,
+      "clicks": [
+        {
+          "path": [
+            2
+          ],
+          "firstPart": 0,
+          "lastPart": 0
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "distributeInverseOverProduct"
+    },
+    {
+      "type": "select",
+      "expression": "((6)*(14)*((1)/(6))*((1)/(33))*(33)*((1)/(14)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 5,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 5
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(14)*((1)/(33))*(33)*((1)/(14)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 4,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 4
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((14)*((1)/(33))*(33)*((1)/(14)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(14)*((1)/(14)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "eliminateIdentities"
+    },
+    {
+      "type": "select",
+      "expression": "((14)*((1)/(14)))",
+      "path": [],
+      "firstPart": 0,
+      "lastPart": 1,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "cancelProductWithInverse"
+    }
+  ]
+}
