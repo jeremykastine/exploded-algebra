@@ -30,6 +30,19 @@ Run independent saved-recording checks with:
 node tests/validate-worked-examples.js
 ```
 
+With `jsdom` available, run the complete player against all twenty recordings:
+
+```sh
+node tests/validate-recorded-controls-dom.js
+TEST_PLAYER_ANIMATIONS=1 node tests/validate-recorded-controls-dom.js
+```
+
+These tests click the real DOM controls, check the recorded commute choices and
+the exact expression after each operation, and export the result through the
+player's own recorder. Arithmetic 6 runs first as a regression for the guided
+cancellation stall. Canvas measurements are emulated; the browser test below
+remains the check for visual layout and native pointer behavior.
+
 The browser regression test follows the highlighted tools through all twenty
 tours, compares every completed move with its diagram sequence, checks all
 diagram controls, and checks page width and touch controls at a 390-pixel phone

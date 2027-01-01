@@ -12662,6 +12662,17 @@ ctx.font = SETTINGS.textFont;
             }
 
             if (pairName === "additive-identity") {
+                // Recorded zero-producing cancellations and either insertion
+                // side share the palette's +0 button during a guided run.
+                const guidedStep = isDemoModeActive() ? getCurrentDemoStep() : null;
+                if (guidedStep?.type === "tool") {
+                    if (guidedStep.tool === "cancelOpposites" && getCancelOppositesData()) {
+                        return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
+                    }
+                    if (["insertIdentityAddZeroTop", "insertIdentityAddZeroBottom"].includes(guidedStep.tool) && canInsertIdentity()) {
+                        return { toolName: guidedStep.tool, label: "Introduce additive identity" };
+                    }
+                }
                 const identityData = getIdentityEliminationData();
                 if (identityData && identityData.kind === "sum") {
                     return { toolName: "eliminateIdentities", label: "Remove additive identity" };
@@ -12672,6 +12683,17 @@ ctx.font = SETTINGS.textFont;
             }
 
             if (pairName === "multiplicative-identity") {
+                // Dispatch the recorded rule, including cancellation to one,
+                // instead of always choosing the default right-side insertion.
+                const guidedStep = isDemoModeActive() ? getCurrentDemoStep() : null;
+                if (guidedStep?.type === "tool") {
+                    if (guidedStep.tool === "cancelProductWithInverse" && canCancelProductWithInverse()) {
+                        return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
+                    }
+                    if (["insertIdentityMultiplyByOneLeft", "insertIdentityMultiplyByOneRight"].includes(guidedStep.tool) && canInsertIdentity()) {
+                        return { toolName: guidedStep.tool, label: "Introduce multiplicative identity" };
+                    }
+                }
                 const identityData = getIdentityEliminationData();
                 if (identityData && identityData.kind === "prod") {
                     return { toolName: "eliminateIdentities", label: "Remove multiplicative identity" };
