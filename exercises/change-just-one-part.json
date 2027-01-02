@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Change just one part",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "(((2)+(7))*((2)+(7)))",
   "destination": "(((2)+(7))*((7)+(2)))",
   "building": [],

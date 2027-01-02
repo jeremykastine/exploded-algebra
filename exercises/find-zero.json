@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Find the zero before calculating",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "(((8)+(7))*(0))",
   "destination": "(0)",
   "building": [],

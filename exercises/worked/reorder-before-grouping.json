@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Reorder first; the factors appear",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((4)+((9)*(x)*(y))+((-1)*(18)*(y))+((-1)*(2)*(x)))",
   "destination": "(((x)+((-1)*(2)))*(((9)*(y))+((-1)*(2))))",
   "building": [],

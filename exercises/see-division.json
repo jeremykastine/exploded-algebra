@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "How do I see division in an exploded diagram?",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((12)*((1)/(3)))",
   "destination": "(4)",
   "building": [],

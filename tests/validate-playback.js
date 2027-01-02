@@ -367,7 +367,7 @@ scope.finishOperation = ({ transition }) => {
   scope.layoutExpression(scope.expressionRoot);
   scope.beginSimpleToolAnimation(transition);
 };
-for (const mode of ['tour-mode-a', 'tour-mode-b']) {
+for (const mode of ['guided-mode-a', 'guided-mode-b']) {
   scope.exerciseMode = mode;
   for (const [before, after, tool, lastPart] of [
     [combined, split, 'applyDistributeInverseOverProduct', 0],

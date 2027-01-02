@@ -13,17 +13,15 @@ function engine() {
         'getSelectedWrapperData', 'getCancelOppositesData', 'isNegativeOf', 'getSumTermsForMatching',
         'applyCancelOpposites', 'getIdentityEliminationData', 'applyIdentityElimination',
         'applyDistributeInverseOverProduct', 'applyEliminateDoubleInverse', 'getDoubleInverseData',
-        'getDoubleNegativeData', 'applyDoubleNegative', 'applyCommutePermutationWithPostview']) {
+        'getDoubleNegativeData', 'applyDoubleNegative', 'getDistinctRandomColors', 'applyCommutePermutationWithPostview']) {
         const match = source.match(new RegExp(`        function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n        \\}`));
         if (match) vm.runInContext(match[0], scope);
     }
     tools.commuteFactors = tools.commuteTerms;
+    tools.insertIdentityMultiplyByOneRight = () => scope.applyIdentityInsertion('multiplyByOne', 'right');
     tools.eliminateIdentities = () => scope.applyIdentityElimination();
-    tools.cancelProductWithInverse = () => scope.applyCancelProductWithInverse();
-    tools.cancelOpposites = () => scope.applyCancelOpposites();
     tools.distributeInverseOverProduct = () => scope.applyDistributeInverseOverProduct();
     tools.eliminateDoubleInverse = () => scope.applyEliminateDoubleInverse();
-    tools.doubleNegative = () => scope.applyDoubleNegative();
     return {scope, tools};
 }
 
@@ -40,6 +38,7 @@ function parse(text, expandPowers = true) {
         if (token === '-') {const child = factor(); return child.type === 'value' && child.value === '1' ? v(-1) : op('prod', [v(-1), child]);}
         if (token === '(') { const value = sum(); assert.equal(tokens[at++], ')'); return value; }
         assert(token && /^(?:\d+(?:\.\d+)?|[a-zA-Z])$/.test(token), `Expected atom in ${text}`);
+        assert(!/^[a-zA-Z]$/.test(token) || 'xyz'.includes(token), `Use only x, y, and z in ${text}`);
         return v(token);
     }
     function factor() {
@@ -126,6 +125,18 @@ function route(start) {
         scope.notation.verify(before, after);
         stages.push({expression:after, caption});
     }
+    // These are the existing workspace controls. Legacy internal operations
+    // must be expressed with those controls or an explicit Pencil rewrite.
+    const visibleTools = new Set(['commuteTerms', 'commuteFactors', 'factorLeft', 'factorRight',
+        'distributeLeftToRight', 'distributeRightToLeft', 'eliminateIdentities',
+        'insertIdentityMultiplyByOneRight', 'distributeInverseOverProduct', 'eliminateDoubleInverse']);
+    function commute(order) {
+        const count = scope.getSelectedSliceLength();
+        assert.deepEqual([...order].sort((a,b)=>a-b), Array.from({length:count}, (_,i)=>i));
+        for (const relativeIndex of order.slice(0,-1)) solution.push({type:'commuteChoice',relativeIndex});
+        scope.uiState.commuteOrder = order.map(index=>index+scope.selection.firstPart);
+        assert(scope.applyCommutePermutationWithPostview(true));
+    }
     const api = {
         rewrite(from, to, caption, occurrence=0) {
             const before = text(), selected = select(from, occurrence), replacement = canon(to);
@@ -141,21 +152,28 @@ function route(start) {
         tool(pattern, name, caption, occurrence=0) {
             const before = text(); select(pattern, occurrence);
             if (name === 'swap') name = scope.selection.node.type === 'prod' ? 'commuteFactors' : 'commuteTerms';
+            assert(visibleTools.has(name), `Tool ${name} is not an available workspace control; use an explicit rewrite instead`);
             assert(tools[name], `Unknown tool: ${name}`);
             solution.push({type:'tool',tool:name});
             if (['commuteTerms','commuteFactors'].includes(name) && scope.getSelectedSliceLength() > 2) {
                 const count = scope.getSelectedSliceLength();
                 const order = [count-1, ...Array.from({length:count-1}, (_,i)=>i)];
-                for (const relativeIndex of order.slice(0,-1)) solution.push({type:'commuteChoice',relativeIndex});
-                scope.uiState.commuteOrder = order.map(index=>index+scope.selection.firstPart);
-                assert(scope.applyCommutePermutationWithPostview(true));
+                commute(order);
             } else assert(tools[name](), `Tool ${name} cannot act on ${pattern}`);
+            save(before, caption);
+            return api;
+        },
+        commute(pattern, order, caption) {
+            const before = text(); select(pattern);
+            assert(scope.getSelectedSliceLength() > 2, 'Use swap for a two-part commute');
+            solution.push({type:'tool',tool:scope.selection.node.type === 'prod' ? 'commuteFactors' : 'commuteTerms'});
+            commute(order);
             save(before, caption);
             return api;
         },
         finish(title, destination) {
             if (destination) assert.equal(text(), canon(destination), `${title}: destination`);
-            return {recording:{format:'exploded-algebra-recording',formatVersion:1,title,defaultMode:'tour-mode-b',
+            return {recording:{format:'exploded-algebra-recording',formatVersion:1,title,defaultMode:'guided-mode-b',
                 origin,destination:text(),building:[],rewrites,solution},stages};
         },
         state:text

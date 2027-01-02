@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Unwind a nested reciprocal",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((1)/((1)+((1)/((1)+((1)/(2))))))",
   "destination": "((3)*((1)/(5)))",
   "building": [],

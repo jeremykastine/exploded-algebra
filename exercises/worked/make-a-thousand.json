@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Two awkward products make one easy product",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((998)*(37))+((2)*(37)))",
   "destination": "(37000)",
   "building": [],

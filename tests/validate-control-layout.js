@@ -25,7 +25,7 @@ assert(/\.page-last-updated \{[\s\S]*?position: fixed;[\s\S]*?top: max\(3px,[\s\
 const choices = html => Array.from(html.matchAll(/<a class="choice"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g), match => ({ href: match[1], label: match[2].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim() }));
 assert.deepEqual(choices(indexHtml), [
     { href: "exploded-algebra.html", label: "Free Play" },
-    { href: "exploded-algebra.html?file=exercises/intro-expand-and-combine.json&amp;mode=tour-mode-b", label: "Full Simplification 2(x + 3) + 4(5x + 1)" }
+    { href: "exploded-algebra.html?file=exercises/intro-expand-and-combine.json&amp;mode=guided-mode-b", label: "Full Simplification 2(x + 3) + 4(5x + 1)" }
 ], "The landing page links to Free Play and the existing full-simplification recording");
 assert.equal((indexHtml.match(/class="choice"/g) || []).length, 3, "The landing page has exactly three choices including the JSON file picker");
 assert(!/faq-section|getting-started|href="(?:Introduction|Origin-story|Matching|What-is-exploded-algebra|index-archive)\.html"/.test(indexHtml),

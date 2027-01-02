@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Five fractions collapse to two endpoints",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((1)/(2))+((1)/(6))+((1)/(12))+((1)/(20))+((1)/(30)))",
   "destination": "((5)*((1)/(6)))",
   "building": [],
@@ -26,6 +26,22 @@
     [
       "((1)/(30))",
       "(((1)/(5))+((-1)*((1)/(6))))"
+    ],
+    [
+      "(((-1)*((1)/(2)))+((1)/(2)))",
+      "(0)"
+    ],
+    [
+      "(((-1)*((1)/(3)))+((1)/(3)))",
+      "(0)"
+    ],
+    [
+      "(((-1)*((1)/(4)))+((1)/(4)))",
+      "(0)"
+    ],
+    [
+      "(((-1)*((1)/(5)))+((1)/(5)))",
+      "(0)"
     ],
     [
       "((1)+((-1)*((1)/(6))))",
@@ -190,33 +206,123 @@
     },
     {
       "type": "select",
-      "expression": "((1)+((-1)*((1)/(2)))+((1)/(2))+((-1)*((1)/(3)))+((1)/(3))+((-1)*((1)/(4)))+((1)/(4))+((-1)*((1)/(5)))+((1)/(5))+((-1)*((1)/(6))))",
+      "expression": "(((-1)*((1)/(2)))+((1)/(2)))",
       "path": [],
-      "firstPart": 0,
-      "lastPart": 9,
+      "firstPart": 1,
+      "lastPart": 2,
       "clicks": [
         {
           "path": [],
-          "firstPart": 0,
-          "lastPart": 9
+          "firstPart": 1,
+          "lastPart": 2
         }
       ]
     },
     {
       "type": "tool",
-      "tool": "cancelOpposites"
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((-1)*((1)/(2)))+((1)/(2)))",
+        "to": "(0)"
+      }
     },
     {
       "type": "select",
-      "expression": "((0)+(1)+((-1)*((1)/(6))))",
+      "expression": "(((-1)*((1)/(3)))+((1)/(3)))",
+      "path": [],
+      "firstPart": 2,
+      "lastPart": 3,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 2,
+          "lastPart": 3
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((-1)*((1)/(3)))+((1)/(3)))",
+        "to": "(0)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*((1)/(4)))+((1)/(4)))",
+      "path": [],
+      "firstPart": 3,
+      "lastPart": 4,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 3,
+          "lastPart": 4
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((-1)*((1)/(4)))+((1)/(4)))",
+        "to": "(0)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "(((-1)*((1)/(5)))+((1)/(5)))",
+      "path": [],
+      "firstPart": 4,
+      "lastPart": 5,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 4,
+          "lastPart": 5
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((-1)*((1)/(5)))+((1)/(5)))",
+        "to": "(0)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1)+(0)+(0)+(0)+(0)+((-1)*((1)/(6))))",
       "path": [],
       "firstPart": 0,
-      "lastPart": 2,
+      "lastPart": 5,
       "clicks": [
         {
           "path": [],
           "firstPart": 0,
-          "lastPart": 2
+          "lastPart": 5
         }
       ]
     },

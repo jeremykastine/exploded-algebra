@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Make two copies",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "((3)*((2)+(4)))",
   "destination": "(((3)*(2))+((3)*(4)))",
   "building": [],

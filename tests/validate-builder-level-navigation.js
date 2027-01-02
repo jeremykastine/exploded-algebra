@@ -340,9 +340,14 @@ assert.equal(JSON.stringify(fixture.solution), originalSolution, 'Tour entry exp
 const twenty = expanded.findIndex(step => step.numericalRewrite?.to === '(20)');
 assertJsonEqual(expanded.slice(twenty - 2, twenty + 1).map(({action, value}) => [action, value]),
     [['digit', '2'], ['digit', '0'], ['submit', undefined]], 'The 4 times 5 rewrite requires 2, then 0, then expression completion');
-assert(!expanded.some(step => step.action === 'chooseNumericalRewrite'), 'Tour A has no completed-replacement choice to skip entry');
+assert(!expanded.some(step => step.action === 'chooseNumericalRewrite'), 'Guided Mode A has no completed-replacement choice to skip entry');
 const recordedEntry = [{type:'builder', action:'digit', value:'7', flowVersion:5}, {type:'builder', action:'submit', flowVersion:5}];
 assertJsonEqual(context.api.expandTourRewriteEntries(recordedEntry), recordedEntry, 'Existing recorded key presses remain intact');
+for(const [variable,expected] of [['x',[['value','x']]],['y',[['value','x'],['cycleVariable','y']]],
+    ['z',[['value','x'],['cycleVariable','y'],['cycleVariable','z']]]]) {
+    assertJsonEqual(context.api.makeTourBuilderEntrySteps(parser.textToExpression('('+variable+')')).slice(0,-1)
+        .map(({action,value})=>[action,value]),expected,'Guided entries use the ordinary XYZ cycle');
+}
 
 context.isDemoModeActive = () => true;
 context.isNumericalRewriteTool = tool => tool === 'numericalRewrite';
@@ -388,4 +393,4 @@ const tree = depth => {
     return '(' + tree(depth - 1) + op + tree(depth - 1) + ')';
 };
 for (let sample = 0; sample < 100; sample++) replayEntry(tree(4));
-console.log('Tour A expands replacement choices into gated digit, operation, inverse and completion clicks that reproduce the target tree.');
+console.log('Guided Mode A expands replacement choices into gated digit, operation, inverse and completion clicks that reproduce the target tree.');

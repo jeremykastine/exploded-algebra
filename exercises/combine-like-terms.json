@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Why can I add the coefficients of like terms?",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((3)*(x))+((2)*(x)))",
   "destination": "((5)*(x))",
   "building": [],

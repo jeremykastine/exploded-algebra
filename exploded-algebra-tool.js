@@ -1280,7 +1280,6 @@ Promise.resolve().then(() => {
         const builderInputRail = document.getElementById("builderInputRail");
         const builderVariableRail = document.getElementById("builderVariableRail");
         const builderVariableButton = document.getElementById("builderVariableButton");
-        const builderExtraValues = document.getElementById("builderExtraValues");
         const builderDigitRail = document.getElementById("builderDigitRail");
         const workspaceError = document.getElementById("workspaceError");
         const workspaceToolbar = document.getElementById("workspaceToolbar");
@@ -3557,7 +3556,7 @@ Promise.resolve().then(() => {
                 // The existing recorder rolls back whole operations, selection
                 // changes and builder entries using their actual Undo snapshots.
                 // Replay silently to obtain that surviving route, not the audit log.
-                exerciseMode = "tour-mode-a";
+                exerciseMode = "guided-mode-a";
                 LEVELS.splice(0, LEVELS.length, makeJsonExerciseLevel(data, steps, []));
                 currentLevelIndex = 0;
                 startLoadedLevel(ASSISTANCE_MODES.guided);
@@ -3604,7 +3603,12 @@ Promise.resolve().then(() => {
                     const value = String(current.value);
                     if (/^\d+$/.test(value)) for (const digit of value) add("digit", digit);
                     else if (value === "-1") add("negativeOne");
-                    else add("value", value);
+                    else {
+                        const index = BUILDER_VARIABLES.indexOf(value);
+                        if (index < 0) throw new Error("Guided entries support only x, y, and z.");
+                        add("value", BUILDER_VARIABLES[0]);
+                        for (let next = 1; next <= index; next++) add("cycleVariable", BUILDER_VARIABLES[next]);
+                    }
                     return;
                 }
                 if (current.type === "inv") {
@@ -3643,6 +3647,7 @@ Promise.resolve().then(() => {
         }
 
         function launchJsonExercise(data, mode) {
+            mode = ExplodedAlgebraSession.normalizeMode(mode);
             const unavailable = ExplodedAlgebraSession.availability(data, mode);
             if (unavailable) throw new Error(unavailable);
             const config = ExplodedAlgebraSession.modes[mode];
@@ -5038,13 +5043,6 @@ Promise.resolve().then(() => {
                         return;
                     }
                     performBuilderAction(button.dataset.builderAction, button.dataset.value || "");
-                });
-                builderVariableRail.addEventListener("change", event => {
-                    if (event.target.matches(".builder-extra-value") && event.target.value) {
-                        const value = event.target.value;
-                        event.target.value = "";
-                        performBuilderAction("value", value);
-                    }
                 });
             }
             updateWorkspaceToolbar();
@@ -11178,15 +11176,6 @@ ctx.font = SETTINGS.textFont;
                 history: []
             };
             if (toolName === "studentInitial") common.initialActions = [];
-            if (toolName === "studentInitial" || toolName === "numericalRewrite") {
-                const extraValues = new Set();
-                traversePreOrder(toolName === "studentInitial" ? selectedNode : mainRoot, node => {
-                    if (node.type === "value" && !BUILDER_VARIABLES.includes(node.value) && !/^(?:[0-9]+|-1)$/.test(node.value)) {
-                        extraValues.add(node.value);
-                    }
-                });
-                common.extraValues = [...extraValues];
-            }
             if (shouldUseLegacyBuilderFlow()) {
                 uiState.expressionBuilder = {
                     ...common,
@@ -12315,25 +12304,14 @@ ctx.font = SETTINGS.textFont;
             const builder = uiState.expressionBuilder;
             const current = getDirectBuilderCurrentNode(builder);
             const index = current?.type === "value" ? BUILDER_VARIABLES.indexOf(current.value) : -1;
-            let action = index === -1 ? "value" : "cycleVariable";
-            let value = BUILDER_VARIABLES[(index + 1) % BUILDER_VARIABLES.length];
-            const step = isDemoModeActive() ? getCurrentDemoStep() : null;
-            if (step?.type === "builder" && ["value", "cycleVariable"].includes(step.action) && BUILDER_VARIABLES.includes(step.value)) {
-                action = step.action;
-                value = step.value;
-            }
-
+            const action = index === -1 ? "value" : "cycleVariable";
+            const value = BUILDER_VARIABLES[(index + 1) % BUILDER_VARIABLES.length];
             builderVariableButton.dataset.builderAction = action;
             builderVariableButton.dataset.value = value;
             builderVariableButton.disabled = false;
             const label = action === "cycleVariable" ? `Change variable to ${value}` : `Insert ${value}`;
             builderVariableButton.setAttribute("aria-label", `XYZ: ${label}`);
             builderVariableButton.title = label;
-            builderExtraValues.hidden = !builder.extraValues?.length;
-            if (!builderExtraValues.hidden) {
-                builderExtraValues.replaceChildren(new Option("Other", ""),
-                    ...builder.extraValues.map(extra => new Option(extra, extra)));
-            }
         }
 
         function buildExpressionBuilderHtml() {
@@ -12662,17 +12640,6 @@ ctx.font = SETTINGS.textFont;
             }
 
             if (pairName === "additive-identity") {
-                // Recorded zero-producing cancellations and either insertion
-                // side share the palette's +0 button during a guided run.
-                const guidedStep = isDemoModeActive() ? getCurrentDemoStep() : null;
-                if (guidedStep?.type === "tool") {
-                    if (guidedStep.tool === "cancelOpposites" && getCancelOppositesData()) {
-                        return { toolName: "cancelOpposites", label: "Cancel additive inverses" };
-                    }
-                    if (["insertIdentityAddZeroTop", "insertIdentityAddZeroBottom"].includes(guidedStep.tool) && canInsertIdentity()) {
-                        return { toolName: guidedStep.tool, label: "Introduce additive identity" };
-                    }
-                }
                 const identityData = getIdentityEliminationData();
                 if (identityData && identityData.kind === "sum") {
                     return { toolName: "eliminateIdentities", label: "Remove additive identity" };
@@ -12683,17 +12650,6 @@ ctx.font = SETTINGS.textFont;
             }
 
             if (pairName === "multiplicative-identity") {
-                // Dispatch the recorded rule, including cancellation to one,
-                // instead of always choosing the default right-side insertion.
-                const guidedStep = isDemoModeActive() ? getCurrentDemoStep() : null;
-                if (guidedStep?.type === "tool") {
-                    if (guidedStep.tool === "cancelProductWithInverse" && canCancelProductWithInverse()) {
-                        return { toolName: "cancelProductWithInverse", label: "Cancel multiplicative inverses" };
-                    }
-                    if (["insertIdentityMultiplyByOneLeft", "insertIdentityMultiplyByOneRight"].includes(guidedStep.tool) && canInsertIdentity()) {
-                        return { toolName: guidedStep.tool, label: "Introduce multiplicative identity" };
-                    }
-                }
                 const identityData = getIdentityEliminationData();
                 if (identityData && identityData.kind === "prod") {
                     return { toolName: "eliminateIdentities", label: "Remove multiplicative identity" };
@@ -12833,6 +12789,7 @@ ctx.font = SETTINGS.textFont;
             const builderAtStart = uiState.expressionBuilder;
             const tool = builderAtStart.tool || uiState.activeTool;
             if ((action === "value" || action === "cycleVariable") && !builderAllowsVariables(tool)) return false;
+            if ((action === "value" || action === "cycleVariable") && !BUILDER_VARIABLES.includes(value)) return false;
             if (action === "negativeOne" && !builderAllowsNegativeOne(tool)) return false;
             const operation = action === "enterInverse" ? "inv"
                 : action === "pendingOperation" || action === "operation" ? value : null;
@@ -12856,7 +12813,7 @@ ctx.font = SETTINGS.textFont;
             } else if (isIntegratedExpressionBuilder(builderAtStart) && action === "negativeOne") {
                 result = enterIntegratedBuilderValue("-1");
             } else if (isIntegratedExpressionBuilder(builderAtStart) && action === "value") {
-                result = BUILDER_VARIABLES.includes(value) || builderAtStart.extraValues?.includes(value)
+                result = BUILDER_VARIABLES.includes(value)
                     ? enterIntegratedBuilderValue(value)
                     : false;
             } else if (isIntegratedExpressionBuilder(builderAtStart) && action === "pendingOperation") {

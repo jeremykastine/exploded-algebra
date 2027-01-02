@@ -11,8 +11,9 @@ const original=fs.readFileSync(path.join(root,'exploded-algebra-tool.js'),'utf8'
 const instrumented=original.replace('        let expressionRoot = null;',`
         window.exampleTest={
             state:()=>({text:expressionRoot&&expressionToFullyParenthesizedText(expressionRoot),step:demoStepIndex,
-                next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),message:uiState.message}),
-            replay:replayGuidedActionForUndo, skip:finishWorkspaceIntroduction,
+                next:getCurrentDemoStep(),complete:isMinimalPlaybackComplete(),stage:uiState.stage,message:uiState.message}),
+            skip:finishWorkspaceIntroduction,
+            selected:()=>selection.node&&expressionToFullyParenthesizedText(cloneSelectedRangeNode()),
             busy:()=>!!workspaceRewriteFlight||!!uiState.simpleToolAnimation||!!uiState.distributionAnimation||
                 uiState.previewTimerId!==null||uiState.postviewTimerId!==null||
                 !!(uiState.commuteAnimation&&uiState.commuteAnimation.frameId!==null)
@@ -45,7 +46,9 @@ const instrumented=original.replace('        let expressionRoot = null;',`
         assert.equal(await page.locator('#openFreePlayButton').count(),1);
         assert.equal(await page.locator('#openJsonFileButton').count(),1);
         assert.equal(await page.locator('#openSimplificationButton').count(),1);
-        for(const example of examples) {
+        const mode=process.env.TEST_PLAYER_MODE||'guided-mode-b';
+        const selected=process.env.TEST_PHONE_ONLY?[]:process.env.TEST_EXAMPLES?examples.filter(example=>process.env.TEST_EXAMPLES.split(',').includes(example.id)):examples;
+        for(const example of selected) {
             const filename=path.join(root,'exercises','worked',example.id+'.json');
             assert.deepEqual(session.validate(JSON.parse(fs.readFileSync(filename))),example.recording);
             await page.goto(`${base}/examples/${example.id}.html`);
@@ -55,26 +58,50 @@ const instrumented=original.replace('        let expressionRoot = null;',`
             assert.equal(await iframe.count(),1,'Each lesson has exactly one integrated tour');
             await iframe.scrollIntoViewIfNeeded();
             const frame=await iframe.elementHandle().then(handle=>handle.contentFrame());
+            if(mode!=='guided-mode-b') {
+                const url=new URL(frame.url());url.searchParams.set('mode',mode);await frame.goto(url.href);
+            }
             await frame.waitForFunction(()=>window.exampleTest?.state().next);
             await frame.evaluate(()=>exampleTest.skip());
-            let actions=0,move=0;
+            let actions=0,move=0,completedText=example.recording.origin;
             while(!(await frame.evaluate(()=>exampleTest.state())).complete) {
-                assert(actions++<250,example.id+': no completion');
+                assert(actions++<1000,example.id+': no completion');
+                await frame.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
                 const before=await frame.evaluate(()=>exampleTest.state());
                 assert(before.next,example.id+': missing next action '+JSON.stringify(before));
-                if(before.next.type==='tool') {
-                    const buttons=frame.locator('button.demo-target-button:visible');
-                    assert.equal(await buttons.count(),1,`${example.id}: a unique highlighted tool exists at ${before.step}`);
-                    await buttons.click();
+                if(before.next.type==='select' || before.next.type==='commuteChoice' ||
+                    before.next.type==='builder' && before.next.action==='submit') {
+                    const outline=frame.locator('[data-guided-selection-outline]');
+                    assert.equal(await outline.count(),1,`${example.id}: the next region is highlighted`);
+                    // Layout redraws replace the SVG outline while the host
+                    // scroll settles. Reacquire it rather than keeping a stale node.
+                    for(let retry=0;retry<5;retry++) {
+                        try {await outline.scrollIntoViewIfNeeded();break;}
+                        catch(error) {if(retry===4 || !error.message.includes('not attached')) throw error;}
+                    }
+                    const box=await outline.boundingBox();
+                    assert(box,`${example.id}: the highlighted region is visible`);
+                    if(before.next.type==='select') {
+                        const inset=Math.min(10,box.width/3,box.height/3);
+                        await page.mouse.move(box.x+inset,box.y+inset);
+                        await page.mouse.down();
+                        await page.mouse.move(box.x+box.width-inset,box.y+box.height-inset,{steps:3});
+                        await page.mouse.up();
+                    } else await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
                 } else {
-                    assert.notEqual(await frame.evaluate(()=>exampleTest.replay()),false,`${example.id}: action ${before.step}`);
+                    assert(['tool','builder'].includes(before.next.type));
+                    const control=frame.locator('button.demo-target-button:visible,select.demo-target-button:visible');
+                    assert.equal(await control.count(),1,`${example.id}: a unique highlighted control exists at ${before.step}`);
+                    if(await control.evaluate(element=>element.tagName==='SELECT')) await control.selectOption(before.next.value);
+                    else await control.click();
                 }
                 await frame.waitForFunction(()=>!exampleTest.busy(),{},{timeout:20000});
                 const after=await frame.evaluate(()=>exampleTest.state());
-                assert.notEqual(after.step,before.step,`${example.id}: each guided action advances`);
-                if(after.text!==before.text) {
+                assert.notEqual(after.step,before.step,`${example.id}: action ${before.step} ${JSON.stringify(before.next)} did not advance; selected ${await frame.evaluate(()=>exampleTest.selected())}`);
+                if(after.text!==completedText && after.stage!=='builder') {
                     move++;
                     assert.equal(after.text,example.stages[move].expression,`${example.id}: move ${move} matches the written diagrams`);
+                    completedText=after.text;
                 }
             }
             assert.equal((await frame.evaluate(()=>exampleTest.state())).text,example.recording.destination);
@@ -87,15 +114,23 @@ const instrumented=original.replace('        let expressionRoot = null;',`
                 assert.equal(await page.locator('[data-stage-caption]').textContent(),example.stages[i].caption);
             }
             assert(await page.locator('[data-stage-next]').isDisabled());
-            console.log(`${example.id}: ${move} moves complete using highlighted tools; all worked diagrams render.`);
+            console.log(`${mode} ${example.id}: ${move} moves complete with pointer selections, commute choices and visible controls; all diagrams render.`);
         }
         const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
         phone.on('pageerror',error=>errors.push(error.message));
         await phone.route('https://**',route=>route.abort());
-        for(const example of examples) {
+        for(const example of process.env.TEST_SKIP_PHONE?[]:examples) {
             await phone.goto(`${base}/examples/${example.id}.html`);
             assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${example.id}: no page overflow on a phone`);
-            await phone.locator('.walkthrough summary').click();
+            // Let the lazy player's first layout settle before clicking a
+            // control below it; its initial height otherwise moves that control.
+            const iframe=phone.locator('.inline-exercise iframe');
+            await iframe.scrollIntoViewIfNeeded();
+            const frame=await iframe.elementHandle().then(handle=>handle.contentFrame());
+            await frame.waitForFunction(()=>window.exampleTest?.state().next);
+            await frame.evaluate(()=>exampleTest.skip());
+            await frame.waitForFunction(()=>!exampleTest.busy());
+            await phone.locator('.walkthrough summary').tap();
             await phone.waitForSelector('[data-stage-diagram] svg');
             await phone.locator('[data-stage-next]').tap();
             assert.equal(await phone.locator('[data-stage-caption]').textContent(),example.stages[1].caption);
@@ -103,6 +138,6 @@ const instrumented=original.replace('        let expressionRoot = null;',`
         await phone.goto(base+'/index.html');
         assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The index fits a phone');
         assert.deepEqual(errors,[],'No browser errors');
-        console.log('All 20 pages fit a phone, with working touch diagram controls and no browser errors.');
+        if(!process.env.TEST_SKIP_PHONE) console.log('All 20 pages fit a phone, with working touch diagram controls and no browser errors.');
     } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Three fractions share one inverse",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((5)*((1)/(12)))+((7)*((1)/(18)))+((-1)*(11)*((1)/(36))))",
   "destination": "((1)/(2))",
   "building": [],

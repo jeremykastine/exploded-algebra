@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Expand and combine: 2(x+3)+4(5x+1)",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))",
   "destination": "(((22)*(x))+(10))",
   "building": [],

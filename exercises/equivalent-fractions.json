@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Change a fraction without changing its value",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((1)*((1)/(3)))",
   "destination": "((2)*((1)/(6)))",
   "building": [],

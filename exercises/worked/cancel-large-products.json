@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Cancel the large rectangle",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((314)*(159))+((-1)*(313)*(160)))",
   "destination": "((-1)*(154))",
   "building": [],
@@ -14,6 +14,10 @@
     [
       "(160)",
       "((159)+(1))"
+    ],
+    [
+      "(((313)*(159))+((-1)*(313)*(159)))",
+      "(0)"
     ],
     [
       "((159)+((-1)*(313)))",
@@ -177,25 +181,52 @@
     },
     {
       "type": "select",
-      "expression": "(((313)*(159))+(159)+((-1)*(313)*(159)))",
+      "expression": "(((313)*(159))+(159))",
       "path": [],
       "firstPart": 0,
-      "lastPart": 2,
+      "lastPart": 1,
       "clicks": [
         {
           "path": [],
           "firstPart": 0,
+          "lastPart": 1
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "commuteTerms"
+    },
+    {
+      "type": "select",
+      "expression": "(((313)*(159))+((-1)*(313)*(159)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
           "lastPart": 2
         }
       ]
     },
     {
       "type": "tool",
-      "tool": "cancelOpposites"
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((313)*(159))+((-1)*(313)*(159)))",
+        "to": "(0)"
+      }
     },
     {
       "type": "select",
-      "expression": "((0)+(159)+((-1)*(313)))",
+      "expression": "((159)+(0)+((-1)*(313)))",
       "path": [],
       "firstPart": 0,
       "lastPart": 2,

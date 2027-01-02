@@ -2,9 +2,9 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "A leading coefficient changes the split",
-  "defaultMode": "tour-mode-b",
-  "origin": "(((6)*(c)*(c))+((35)*(c))+((-1)*(6)))",
-  "destination": "((((6)*(c))+(-1))*((c)+(6)))",
+  "defaultMode": "guided-mode-b",
+  "origin": "(((6)*(x)*(x))+((35)*(x))+((-1)*(6)))",
+  "destination": "((((6)*(x))+(-1))*((x)+(6)))",
   "building": [],
   "rewrites": [
     [
@@ -12,8 +12,8 @@
       "((36)+(-1))"
     ],
     [
-      "((36)*(c))",
-      "((6)*(c)*(6))"
+      "((36)*(x))",
+      "((6)*(x)*(6))"
     ]
   ],
   "solution": [
@@ -52,7 +52,7 @@
     },
     {
       "type": "select",
-      "expression": "(((36)+(-1))*(c))",
+      "expression": "(((36)+(-1))*(x))",
       "path": [
         1
       ],
@@ -74,7 +74,7 @@
     },
     {
       "type": "select",
-      "expression": "((36)*(c))",
+      "expression": "((36)*(x))",
       "path": [
         1
       ],
@@ -97,15 +97,15 @@
     {
       "type": "action",
       "action": "chooseNumericalRewrite",
-      "value": "((6)*(c)*(6))",
+      "value": "((6)*(x)*(6))",
       "numericalRewrite": {
-        "from": "((36)*(c))",
-        "to": "((6)*(c)*(6))"
+        "from": "((36)*(x))",
+        "to": "((6)*(x)*(6))"
       }
     },
     {
       "type": "select",
-      "expression": "(((6)*(c)*(c))+((6)*(c)*(6)))",
+      "expression": "(((6)*(x)*(x))+((6)*(x)*(6)))",
       "path": [],
       "firstPart": 0,
       "lastPart": 1,
@@ -123,7 +123,7 @@
     },
     {
       "type": "select",
-      "expression": "(((-1)*(c))+((-1)*(6)))",
+      "expression": "(((-1)*(x))+((-1)*(6)))",
       "path": [],
       "firstPart": 1,
       "lastPart": 2,
@@ -141,7 +141,7 @@
     },
     {
       "type": "select",
-      "expression": "(((6)*(c)*((c)+(6)))+((-1)*((c)+(6))))",
+      "expression": "(((6)*(x)*((x)+(6)))+((-1)*((x)+(6))))",
       "path": [],
       "firstPart": 0,
       "lastPart": 1,

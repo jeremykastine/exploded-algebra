@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "A cubic hides a repeated binomial",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((x)*(x)*(x))+((9)*(x)*(x))+((3)*(x))+(27))",
   "destination": "((((x)*(x))+(3))*((x)+(9)))",
   "building": [],

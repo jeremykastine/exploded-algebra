@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "A quotient of negative powers becomes linear",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((1)/((2)*(x)*(2)*(x)))*((1)/((1)/((5)*(x)*(5)*(x)*(5)*(x)))))",
   "destination": "((125)*(x)*((1)/(4)))",
   "building": [],
@@ -14,6 +14,14 @@
     [
       "((2)*(x)*(2)*(x))",
       "((4)*(x)*(x))"
+    ],
+    [
+      "((x)*((1)/(x)))",
+      "(1)"
+    ],
+    [
+      "((x)*((1)/(x)))",
+      "(1)"
     ],
     [
       "(((1)/(4))*(125)*(x))",
@@ -141,11 +149,58 @@
     },
     {
       "type": "tool",
-      "tool": "cancelProductWithInverse"
+      "tool": "commuteFactors"
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 3
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 0
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 4
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 1
+    },
+    {
+      "type": "commuteChoice",
+      "relativeIndex": 2
     },
     {
       "type": "select",
-      "expression": "((1)*((1)/(x))*(125)*(x)*(x))",
+      "expression": "((x)*((1)/(x)))",
+      "path": [],
+      "firstPart": 1,
+      "lastPart": 2,
+      "clicks": [
+        {
+          "path": [],
+          "firstPart": 1,
+          "lastPart": 2
+        }
+      ]
+    },
+    {
+      "type": "tool",
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(1)",
+      "numericalRewrite": {
+        "from": "((x)*((1)/(x)))",
+        "to": "(1)"
+      }
+    },
+    {
+      "type": "select",
+      "expression": "((1)*(x)*((1)/(x))*(125)*(x))",
       "path": [],
       "firstPart": 1,
       "lastPart": 5,
@@ -163,21 +218,30 @@
     },
     {
       "type": "select",
-      "expression": "(((1)/(x))*(125)*(x)*(x))",
+      "expression": "((x)*((1)/(x)))",
       "path": [],
       "firstPart": 1,
-      "lastPart": 4,
+      "lastPart": 2,
       "clicks": [
         {
           "path": [],
           "firstPart": 1,
-          "lastPart": 4
+          "lastPart": 2
         }
       ]
     },
     {
       "type": "tool",
-      "tool": "cancelProductWithInverse"
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(1)",
+      "numericalRewrite": {
+        "from": "((x)*((1)/(x)))",
+        "to": "(1)"
+      }
     },
     {
       "type": "select",

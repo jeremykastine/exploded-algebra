@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Aren\u2019s dream: two kinds of turning",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "hideNegativeOneAndInverses": true,
   "origin": "(((2)*((((x)+(4))*(3))+((2)*((4)+(x)))+(5)))+(((6)+(4))*(5)))",
   "destination": "(((2)*(((3)*((x)+(4)))+((2)*((x)+(4)))+(5)))+(((6)+(4))*(5)))",

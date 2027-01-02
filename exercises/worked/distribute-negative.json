@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Distribute a negative, then collect",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((-1)*(3)*(((5)*(y))+((-1)*(6))))+((2)*(((4)*(y))+(8))))",
   "destination": "(((-1)*(7)*(y))+(34))",
   "building": [],

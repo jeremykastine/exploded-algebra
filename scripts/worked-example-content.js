@@ -56,8 +56,7 @@ add({id:'greatest-common-factor',category:'algebra',title:'One shared factor in 
      .tool('5*x','swap','Put an x beside the first nine')
      .rewrite('-36','9*-4','Expose nine in the negative coefficient')
      .tool('-4*x','swap','Put an x beside the second nine')
-     .tool('9*x','insertIdentityMultiplyByOneLeft','Make an explicit remaining factor of one',2)
-     .tool('1*9','swap','Move that one past nine').tool('1*x','swap','Move that one past x')
+     .tool('9*x','insertIdentityMultiplyByOneRight','Make an explicit remaining factor of one',2)
      .tool('9*x*5*x^2+9*x*-4*x+9*x*1','factorLeft','Merge the shared nine x from all three terms');
 });
 
@@ -95,73 +94,73 @@ add({id:'reorder-before-grouping',category:'algebra',title:'Reorder first; the f
 });
 
 add({id:'split-a-middle-term',category:'algebra',title:'Split one coefficient to reveal factors',
-    source:'TSM Topic B9, slide 4, left problem',start:'r^2+2*r-63',end:'(r+9)*(r-7)',
+    source:'TSM Topic B9, slide 4, left problem',start:'x^2+2*x-63',end:'(x+9)*(x-7)',
     challenge:'Factor the trinomial. Find two integers whose product is −63 and whose sum is 2.',
-    idea:'Use 9 and −7. Splitting 2r into 9r − 7r makes two groups with the common factor r + 9.',
-    conventional:[['r^2+9*r-7*r-63','The numbers 9 and −7 multiply to −63 and add to 2.'],['r*(r+9)-7*(r+9)','Factor each pair.'],['(r+9)*(r-7)','Factor the repeated binomial.']],
-    helps:['The rewrite changes the coefficient 2 into the sum 9 − 7. Distributing that coefficient produces the two middle terms without changing their combined value.','The common r + 9 branch becomes visible only after grouping. Its final merge gives a structural reason for the two factors.'],
+    idea:'Use 9 and −7. Splitting 2x into 9x − 7x makes two groups with the common factor x + 9.',
+    conventional:[['x^2+9*x-7*x-63','The numbers 9 and −7 multiply to −63 and add to 2.'],['x*(x+9)-7*(x+9)','Factor each pair.'],['(x+9)*(x-7)','Factor the repeated binomial.']],
+    helps:['The rewrite changes the coefficient 2 into the sum 9 − 7. Distributing that coefficient produces the two middle terms without changing their combined value.','The common x + 9 branch becomes visible only after grouping. Its final merge gives a structural reason for the two factors.'],
     watch:'The two chosen numbers must satisfy both conditions: their sum is 2 and their product is −63.'}, r=>{
     r.rewrite('2','9-7','Split two into nine minus seven')
-     .tool('(9-7)*r','distributeRightToLeft','Split the middle term')
-     .tool('9*r','swap','Align r in the first two terms')
-     .tool('r^2+r*9','factorLeft','Factor r from the first pair')
+     .tool('(9-7)*x','distributeRightToLeft','Split the middle term')
+     .tool('9*x','swap','Align x in the first two terms')
+     .tool('x^2+x*9','factorLeft','Factor x from the first pair')
      .rewrite('-63','-7*9','Expose negative seven in the constant')
-     .tool('-7*r+-7*9','factorLeft','Factor negative seven from the second pair')
-     .tool('r*(r+9)-7*(r+9)','factorRight','Merge the repeated r plus nine')
-     .tool('(r-7)*(r+9)','swap','Put the factors in the stated order');
+     .tool('-7*x+-7*9','factorLeft','Factor negative seven from the second pair')
+     .tool('x*(x+9)-7*(x+9)','factorRight','Merge the repeated x plus nine')
+     .tool('(x-7)*(x+9)','swap','Put the factors in the stated order');
 });
 
 add({id:'two-variable-trinomial',category:'algebra',title:'Factor a trinomial with two variables',
-    source:'TSM Topic B9, slide 8',start:'t^2+4*t*q-21*q^2',end:'(t+7*q)*(t-3*q)',
-    challenge:'Factor the trinomial while keeping the q factors attached to the split middle terms.',
-    idea:'Since 7 + (−3) = 4 and 7(−3) = −21, split 4tq into 7tq − 3tq. Both pairs then contain t + 7q.',
-    conventional:[['t^2+7*t*q-3*t*q-21*q^2','Split the middle coefficient into 7 − 3.'],['t*(t+7*q)-3*q*(t+7*q)','Factor t from the first pair and −3q from the second.'],['(t+7*q)*(t-3*q)','Factor the complete repeated binomial.']],
-    helps:['Each middle term contains both t and q, and both variable factors remain visible while the coefficient splits.','The two copies of t + 7q have the same entire branch structure. Factoring them together preserves the q factors in both final binomials.'],
-    watch:'The constant with respect to t is −21q², so the numbers paired with t are 7q and −3q.'}, r=>{
+    source:'TSM Topic B9, slide 8',start:'x^2+4*x*y-21*y^2',end:'(x+7*y)*(x-3*y)',
+    challenge:'Factor the trinomial while keeping the y factors attached to the split middle terms.',
+    idea:'Since 7 + (−3) = 4 and 7(−3) = −21, split 4xy into 7xy − 3xy. Both pairs then contain x + 7y.',
+    conventional:[['x^2+7*x*y-3*x*y-21*y^2','Split the middle coefficient into 7 − 3.'],['x*(x+7*y)-3*y*(x+7*y)','Factor x from the first pair and −3y from the second.'],['(x+7*y)*(x-3*y)','Factor the complete repeated binomial.']],
+    helps:['Each middle term contains both x and y, and both variable factors remain visible while the coefficient splits.','The two copies of x + 7y have the same entire branch structure. Factoring them together preserves the y factors in both final binomials.'],
+    watch:'The constant with respect to x is −21y², so the numbers paired with x are 7y and −3y.'}, r=>{
     r.rewrite('4','7-3','Split four into seven minus three')
-     .tool('(7-3)*t*q','distributeRightToLeft','Create the two middle terms')
-     .tool('7*t','swap','Align the leading t factor')
-     .tool('t^2+t*7*q','factorLeft','Factor t from the first pair')
-     .tool('t*q','swap','Move q beside negative three')
-     .rewrite('-21*q^2','-3*q*7*q','Expose the same negative three q factor')
-     .tool('-3*q*t+-3*q*7*q','factorLeft','Factor negative three q from the second pair')
-     .tool('t*(t+7*q)-3*q*(t+7*q)','factorRight','Merge the repeated binomial')
-     .tool('(t-3*q)*(t+7*q)','swap','Put the factors in the stated order');
+     .tool('(7-3)*x*y','distributeRightToLeft','Create the two middle terms')
+     .tool('7*x','swap','Align the leading x factor')
+     .tool('x^2+x*7*y','factorLeft','Factor x from the first pair')
+     .tool('x*y','swap','Move y beside negative three')
+     .rewrite('-21*y^2','-3*y*7*y','Expose the same negative three y factor')
+     .tool('-3*y*x+-3*y*7*y','factorLeft','Factor negative three y from the second pair')
+     .tool('x*(x+7*y)-3*y*(x+7*y)','factorRight','Merge the repeated binomial')
+     .tool('(x-3*y)*(x+7*y)','swap','Put the factors in the stated order');
 });
 
 add({id:'nonmonic-trinomial',category:'algebra',title:'A leading coefficient changes the split',
-    source:'TSM Topic B10, slide 4, left problem',start:'6*c^2+35*c-6',end:'(6*c-1)*(c+6)',
+    source:'TSM Topic B10, slide 4, left problem',start:'6*x^2+35*x-6',end:'(6*x-1)*(x+6)',
     challenge:'Factor the trinomial with leading coefficient 6. Find a split of 35 that makes grouping work.',
-    idea:'The product of the leading and constant coefficients is −36. Use 36 and −1 to split 35c into 36c − c.',
-    conventional:[['6*c^2+36*c-c-6','Use 36 + (−1) = 35 and 36(−1) = −36.'],['6*c*(c+6)-(c+6)','Factor 6c from the first pair and −1 from the second.'],['(6*c-1)*(c+6)','Factor the repeated binomial.']],
-    helps:['Splitting 35 makes the useful 36 visible beside the leading coefficient 6. The next grouping produces two copies of c + 6.','The coefficient −1 is an actual factor in the second group, so its role in both the subtraction and the final factor 6c − 1 stays explicit.'],
-    watch:'For a leading coefficient other than 1, the split numbers multiply to a times c, here 6(−6) = −36.'}, r=>{
+    idea:'The product of the leading and constant coefficients is −36. Use 36 and −1 to split 35x into 36x − x.',
+    conventional:[['6*x^2+36*x-x-6','Use 36 + (−1) = 35 and 36(−1) = −36.'],['6*x*(x+6)-(x+6)','Factor 6x from the first pair and −1 from the second.'],['(6*x-1)*(x+6)','Factor the repeated binomial.']],
+    helps:['Splitting 35 makes the useful 36 visible beside the leading coefficient 6. The next grouping produces two copies of x + 6.','The coefficient −1 is an actual factor in the second group, so its role in both the subtraction and the final factor 6x − 1 stays explicit.'],
+    watch:'For a leading coefficient other than 1, the split numbers multiply to the leading coefficient times the constant term, here 6(−6) = −36.'}, r=>{
     r.rewrite('35','36-1','Split thirty-five into thirty-six minus one')
-     .tool('(36-1)*c','distributeRightToLeft','Split the middle term')
-     .rewrite('36*c','6*c*6','Expose six c in the middle term')
-     .tool('6*c^2+6*c*6','factorLeft','Factor six c from the first pair')
-     .tool('-c-6','factorLeft','Factor negative one from the second pair')
-     .tool('6*c*(c+6)-(c+6)','factorRight','Merge the repeated c plus six');
+     .tool('(36-1)*x','distributeRightToLeft','Split the middle term')
+     .rewrite('36*x','6*x*6','Expose six x in the middle term')
+     .tool('6*x^2+6*x*6','factorLeft','Factor six x from the first pair')
+     .tool('-x-6','factorLeft','Factor negative one from the second pair')
+     .tool('6*x*(x+6)-(x+6)','factorRight','Merge the repeated x plus six');
 });
 
 add({id:'factor-completely',category:'algebra',title:'The common factor is only the first step',
-    source:'TSM Topic B10, slide 6, upper problem',start:'8*s^2-30*s+18',end:'2*(4*s-3)*(s-3)',
+    source:'TSM Topic B10, slide 6, upper problem',start:'8*x^2-30*x+18',end:'2*(4*x-3)*(x-3)',
     challenge:'Factor completely. After removing the common factor 2, keep going until the quadratic is a product of linear factors.',
-    idea:'Factor out 2, then split −15s into −12s − 3s. The two groups share s − 3.',
-    conventional:[['2*(4*s^2-15*s+9)','First remove the greatest common factor 2.'],['2*(4*s^2-12*s-3*s+9)','The split numbers −12 and −3 add to −15 and multiply to 36.'],['2*(4*s*(s-3)-3*(s-3))','Factor within the parentheses.'],['2*(4*s-3)*(s-3)','Factor the repeated binomial.']],
-    helps:['The outer 2 remains separate while all later work happens inside its sum. This makes the scope of each change visible.','A second round of factoring merges the two s − 3 branches, so the diagram shows the difference between finding a common factor and finishing the factorization.'],
-    watch:'2(4s² − 15s + 9) is equivalent, but it is not yet factored completely.'}, r=>{
+    idea:'Factor out 2, then split −15x into −12x − 3x. The two groups share x − 3.',
+    conventional:[['2*(4*x^2-15*x+9)','First remove the greatest common factor 2.'],['2*(4*x^2-12*x-3*x+9)','The split numbers −12 and −3 add to −15 and multiply to 36.'],['2*(4*x*(x-3)-3*(x-3))','Factor within the parentheses.'],['2*(4*x-3)*(x-3)','Factor the repeated binomial.']],
+    helps:['The outer 2 remains separate while all later work happens inside its sum. This makes the scope of each change visible.','A second round of factoring merges the two x − 3 branches, so the diagram shows the difference between finding a common factor and finishing the factorization.'],
+    watch:'2(4x² − 15x + 9) is equivalent, but it is not yet factored completely.'}, r=>{
     r.rewrite('8','2*4','Expose the common two in eight')
      .rewrite('-30','2*-15','Expose the common two in negative thirty')
      .rewrite('18','2*9','Expose the common two in eighteen')
-     .tool('2*4*s^2+2*-15*s+2*9','factorLeft','Factor two from all three terms')
+     .tool('2*4*x^2+2*-15*x+2*9','factorLeft','Factor two from all three terms')
      .rewrite('-15','-12-3','Split negative fifteen into negative twelve minus three')
-     .tool('(-12-3)*s','distributeRightToLeft','Create two middle terms inside the sum')
-     .rewrite('-12*s','4*s*-3','Expose four s in the first pair')
-     .tool('4*s^2+4*s*-3','factorLeft','Factor four s')
+     .tool('(-12-3)*x','distributeRightToLeft','Create two middle terms inside the sum')
+     .rewrite('-12*x','4*x*-3','Expose four x in the first pair')
+     .tool('4*x^2+4*x*-3','factorLeft','Factor four x')
      .rewrite('9','-3*-3','Expose negative three in the last term')
-     .tool('-3*s+-3*-3','factorLeft','Factor negative three')
-     .tool('4*s*(s-3)-3*(s-3)','factorRight','Merge the repeated s minus three');
+     .tool('-3*x+-3*-3','factorLeft','Factor negative three')
+     .tool('4*x*(x-3)-3*(x-3)','factorRight','Merge the repeated x minus three');
 });
 
 add({id:'negative-powers',category:'algebra',title:'A quotient of negative powers becomes linear',
@@ -175,9 +174,10 @@ add({id:'negative-powers',category:'algebra',title:'A quotient of negative power
      .rewrite('5*x*5*x*5*x','125*x^3','Collect the three factors of five')
      .rewrite('2*x*2*x','4*x^2','Collect the two factors of two inside the inverse')
      .tool('1/(4*x^2)','distributeInverseOverProduct','Separate the inverse of the numeric and variable factors')
-     .tool('(1/x)*(1/x)*125*x^3','cancelProductWithInverse','Cancel one numerator x with its inverse')
-     .tool('1*(1/x)*125*x*x','eliminateIdentities','Remove the identity factor')
-     .tool('1/x*125*x*x','cancelProductWithInverse','Cancel the second x with its inverse')
+     .commute('(1/x)*(1/x)*125*x^3',[3,0,4,1,2,5],'Place each of two x factors beside its inverse')
+     .rewrite('x/x','1','Replace the first x times its inverse with one')
+     .tool('1*x/x*125*x','eliminateIdentities','Remove the identity factor')
+     .rewrite('x/x','1','Replace the second x times its inverse with one')
      .tool('1*125*x','eliminateIdentities','Remove the second identity factor')
      .rewrite('1/4*125*x','125*x/4','Put the remaining inverse after the numerator');
 });
@@ -203,7 +203,7 @@ add({id:'nearby-factors',category:'arithmetic',title:'Multiply two numbers aroun
      .tool('50*(50+2)','distributeLeftToRight','Distribute fifty')
      .tool('-2*(50+2)','distributeLeftToRight','Distribute negative two')
      .tool('2*50','swap','Match the order of the middle product')
-     .tool('50*2-50*2','cancelOpposites','Cancel the opposite middle products')
+     .rewrite('50*2-50*2','0','Rewrite the opposite middle products as zero')
      .tool('50*50+0-2*2','eliminateIdentities','Remove the zero left by cancellation')
      .rewrite('50*50','2500','Square fifty').rewrite('-2*2','-4','Square the offset with its negative sign')
      .rewrite('2500-4','2496','Subtract four');
@@ -229,11 +229,12 @@ add({id:'cross-cancel',category:'arithmetic',title:'Two fractions whose product 
     watch:'These cancellations work across multiplication. They would not be valid across a sum of fractions.'}, r=>{
     r.rewrite('84','6*14','Expose six times fourteen').rewrite('198','6*33','Expose six times thirty-three')
      .tool('1/(6*33)','distributeInverseOverProduct','Separate the two inverse factors')
-     .tool('6*14/6/33*33/14','cancelProductWithInverse','Cancel six with its inverse')
-     .tool('1*14/33*33/14','eliminateIdentities','Remove the first identity factor')
-     .tool('14/33*33/14','cancelProductWithInverse','Cancel thirty-three with its inverse')
+     .commute('6*14/6/33*33/14',[0,2,3,4,1,5],'Place the three matching inverse pairs together')
+     .rewrite('6/6','1','Rewrite six times its inverse as one')
+     .tool('1*(1/33)*33*14/14','eliminateIdentities','Remove the first identity factor')
+     .rewrite('1/33*33','1','Rewrite thirty-three times its inverse as one')
      .tool('1*14/14','eliminateIdentities','Remove the next identity factor')
-     .tool('14/14','cancelProductWithInverse','Cancel the final matching pair');
+     .rewrite('14/14','1','Rewrite the final matching pair as one');
 });
 
 add({id:'telescoping-sum',category:'arithmetic',title:'Five fractions collapse to two endpoints',
@@ -247,8 +248,11 @@ add({id:'telescoping-sum',category:'arithmetic',title:'Five fractions collapse t
      .rewrite('1/12','1/3-1/4','Split one twelfth')
      .rewrite('1/20','1/4-1/5','Split one twentieth')
      .rewrite('1/30','1/5-1/6','Split one thirtieth')
-     .tool('1-1/2+1/2-1/3+1/3-1/4+1/4-1/5+1/5-1/6','cancelOpposites','Cancel the four pairs of interior reciprocals')
-     .tool('0+1-1/6','eliminateIdentities','Remove the zero left by cancellation')
+     .rewrite('-1/2+1/2','0','Rewrite the opposite halves as zero')
+     .rewrite('-1/3+1/3','0','Rewrite the opposite thirds as zero')
+     .rewrite('-1/4+1/4','0','Rewrite the opposite fourths as zero')
+     .rewrite('-1/5+1/5','0','Rewrite the opposite fifths as zero')
+     .tool('1+0+0+0+0-1/6','eliminateIdentities','Remove the four zeros')
      .rewrite('1-1/6','5/6','Subtract the remaining endpoint fraction');
 });
 
@@ -261,12 +265,12 @@ add({id:'telescoping-product',category:'arithmetic',title:'A product that cancel
     watch:'Adding 1 to 1/n gives (n + 1)/n, not 2/n.'}, r=>{
     r.rewrite('1+1/2','3/2','Combine the first small sum').rewrite('1+1/3','4/3','Combine the second small sum')
      .rewrite('1+1/4','5/4','Combine the third small sum').rewrite('1+1/5','6/5','Combine the last small sum')
-     .tool('3/2*4/3*5/4*6/5','cancelProductWithInverse','Cancel the matching threes')
-     .tool('1/2*4*5/4*6/5','cancelProductWithInverse','Cancel the matching fours')
-     .tool('1*1/2*5*6/5','eliminateIdentities','Remove the identity factors')
-     .tool('1/2*5*6/5','cancelProductWithInverse','Cancel the matching fives')
-     .tool('1*(1/2)*6','eliminateIdentities','Remove the remaining identity factor')
-     .rewrite('1/2*6','3','Evaluate the two endpoints');
+     .commute('3/2*4/3*5/4*6/5',[0,3,2,5,4,7,6,1],'Place the matching threes, fours, and fives together')
+     .rewrite('3/3','1','Rewrite the matching threes as one')
+     .rewrite('4/4','1','Rewrite the matching fours as one')
+     .rewrite('5/5','1','Rewrite the matching fives as one')
+     .tool('1*1*1*6/2','eliminateIdentities','Remove the three identity factors')
+     .rewrite('6/2','3','Evaluate the two endpoints');
 });
 
 add({id:'percent-as-a-fraction',category:'arithmetic',title:'An awkward percent is an easy fraction',
@@ -278,7 +282,7 @@ add({id:'percent-as-a-fraction',category:'arithmetic',title:'An awkward percent 
     watch:'Percent means divide by 100: 12.5% = 0.125, not 12.5.'}, r=>{
     r.rewrite('125/1000','1/8','Reduce the percentage to one eighth')
      .rewrite('864','8*108','Write the quantity as eight equal groups')
-     .tool('1/8*8','cancelProductWithInverse','Cancel eight with its inverse')
+     .rewrite('1/8*8','1','Rewrite eight times its inverse as one')
      .tool('1*108','eliminateIdentities','One group of one hundred eight remains');
 });
 
@@ -325,8 +329,9 @@ add({id:'cancel-large-products',category:'arithmetic',title:'Cancel the large re
      .tool('1*159','eliminateIdentities','Remove multiplication by one')
      .tool('-313*(159+1)','distributeLeftToRight','Distribute the negative product to both terms')
      .tool('-313*1','eliminateIdentities','Remove the last multiplication by one')
-     .tool('313*159+159-313*159','cancelOpposites','Cancel the common large product')
-     .tool('0+159-313','eliminateIdentities','Remove zero')
+     .tool('313*159+159','swap','Place the two opposite large products together')
+     .rewrite('313*159-313*159','0','Rewrite the opposite large products as zero')
+     .tool('159+0-313','eliminateIdentities','Remove zero')
      .rewrite('159-313','-154','Calculate the small difference');
 });
 

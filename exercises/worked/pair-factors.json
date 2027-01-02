@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Split thirty-two to make two powers of ten",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((25)*(32)*(125))",
   "destination": "(100000)",
   "building": [],

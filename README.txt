@@ -3,10 +3,13 @@ EXPLODED ALGEBRA - WEBSITE FILES
 Open index.html first. The launcher and uploaded JSON recordings work directly
 from disk (file://) or when hosted, for example on GitHub Pages.
 
-The index has three choices: Free Play, Open Your Own JSON File, and the full
+The index has three launch choices: Free Play, Open Your Own JSON File, and the full
 simplification of 2(x+3)+4(5x+1). The simplification opens
-exercises/intro-expand-and-combine.json in Tour-Mode-B, the same recording used
+exercises/intro-expand-and-combine.json in Guided Mode B, the same recording used
 on What-is-exploded-algebra.html. All three activities open in place.
+Below the launcher are ten algebra examples from the TSM notes and ten arithmetic
+examples, each with a guided tour, a conventional solution, and worked diagrams.
+The examples and builder use only the variables x, y, and z.
 The previous index, including its introductions, story, Matching Practice,
 getting-started guide and FAQ filters, is preserved at index-archive.html.
 Its relative links and inline activities remain usable.
@@ -24,6 +27,10 @@ x*(1/x). Allow All Equivalent Rewrites switches the Free Play pencil to general
 algebraic equivalence; the same menu item switches it back. The property tools
 remain available under either pencil policy. Rational functions are compared
 where both expressions are defined; identically zero denominators are rejected.
+
+The +0 and times-one controls insert or remove explicit identities in every
+mode. Opposite and inverse-pair cancellations use Pencil rewrites. Guided modes follow
+those same control meanings; they cannot redefine them to fit a recording.
 
 The chronological mathematical recording preserves construction inputs,
 individual selection clicks, selection clearing, tool choices, builder inputs,
@@ -47,27 +54,33 @@ have-some-rewrites-mode: Have-Some-Rewrites-Mode. Supplied rewrite cards are
 ready to use as soon as the level starts. Decide where and when to use them
 in any order, including repeated authored pairs.
 
-tour-mode-a: Tour-Mode-A. Get acquainted with the tools by reproducing the
+guided-mode-a: Guided Mode A. Get acquainted with the tools by reproducing the
 recorded tool choices and individual entry keys. Completed-replacement choices
 from older recordings become current-builder key presses: for example, replacing
 4 times 5 with 20 highlights 2, then 0, then the current expression. Each key
-must be entered before the tour advances. No matching.
+must be entered before the guided run advances. No matching.
 
-tour-mode-b: Tour-Mode-B. Follow the recorded solution using supplied rewrite
+guided-mode-b: Guided Mode B. Follow the recorded solution using supplied rewrite
 shortcuts instead of manually entering each pencil replacement. No matching.
 
-During selection, every tour allows arbitrary taps, alternate orders, and
-resets. The complete desired region stays highlighted. Once that occurrence
-matches, the tour advances and gives the next tool the recorded region.
-Tours omit all actions removed by Undo, including discarded whole rewrites,
-corrected builder entries, and canceled attempts. The original JSON history is
-preserved. A learner can still use Undo to revisit a preceding tour step.
-Unrecorded Escape presses
-cannot leave a tour waiting for a hidden builder.
+Guided Mode A uses the all-equivalent Pencil permission available in
+Cheat-a-Little-Mode. Guided Mode B uses the supplied rewrite cards available in
+Have-Some-Rewrites-Mode. Both use the regular property buttons and XYZ cycle;
+guidance adds highlights and restricts the sequence, without adding actions.
+Old tour-mode-a and tour-mode-b links and JSON defaults remain readable aliases.
 
-Tours need a recorded solution; endpoint-only files can still use the three
+During selection, each guided run allows arbitrary taps, alternate orders, and
+resets. The complete desired region stays highlighted. Once that occurrence
+matches, the guided run advances and gives the next tool the recorded region.
+Guided modes omit all actions removed by Undo, including discarded whole rewrites,
+corrected builder entries, and canceled attempts. The original JSON history is
+preserved. A learner can still use Undo to revisit a preceding guided step.
+Unrecorded Escape presses
+cannot leave a guided run waiting for a hidden builder.
+
+Guided modes need a recorded solution; endpoint-only files can still use the three
 independent modes. Completion
-requires the destination's expression structure. Tours also require the full
+requires the destination's expression structure. Guided modes also require the full
 recorded sequence. Guided Undo restores the preceding interaction and its
 green prompt. Reset offers the mode chooser again, with the current mode
 selected. JSON exercise modes never include a matching stage.
@@ -84,8 +97,8 @@ The generation families live in matching-problems.js for further expansion.
 
 The existing matching cards, selection, feedback, exit/shift animations, keyboard
 access, pan and zoom are retained. Optional guided matching is retained as an
-engine capability, independently of the five JSON playback modes. Tour-Mode-C
-has been removed; the built-in recording that used it now defaults to Tour-Mode-B.
+engine capability, independently of the five JSON playback modes. Guided Mode C
+has been removed; the built-in recording that used it now defaults to Guided Mode B.
 
 DOWNLOAD, OPENING, AND MODE SWITCHING
 
@@ -297,7 +310,7 @@ The shared embed wrapper has no instruction text below its workspace.
 Clicking extends a selection; a drag beginning within a selectable expression
 selects a rectangular region. A rectangle that cannot select a subexpression
 scrolls the page on release. During expression entry, previews, animations and
-tour steps that do not accept selection, drags scroll the page immediately.
+guided steps that do not accept selection, drags scroll the page immediately.
 Drags beginning elsewhere, including on tool buttons, menus and given cards,
 also scroll the reading page. Taps still activate tools and given cards;
 Size selects one nominal percentage, with independent fitting for oversized parts. Touch scrolling coasts
@@ -326,7 +339,7 @@ reserve room for the cards below the toolbar.
 
 The What is Exploded Algebra page also shows a complete worked simplification of
 2(x+3)+4(5x+1) to 22x+10. Its ten exploded diagrams include the starting expression
-and all nine moves from the first guided tour. Previous/Next, keyboard controls
+and all nine moves from the first guided run. Previous/Next, keyboard controls
 and an optional Play button show the route without requiring exercise input.
 
 node tests/validate-toolbar-anchors-browser.js checks every painted animation

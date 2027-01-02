@@ -23,7 +23,11 @@ const root = path.resolve(__dirname, '..');
         const page = await browser.newPage({viewport:{width:1000,height:850}, reducedMotion:'reduce'});
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('https://**', route => route.abort());
+        // Preserve image geometry without relying on external photo servers.
+        const external = route => route.request().resourceType()==='image'
+            ? route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#ddd"/></svg>'})
+            : route.abort();
+        await page.route('https://**', external);
         await page.goto(`http://127.0.0.1:${server.address().port}/What-is-exploded-algebra.html`);
         const pageUrl = page.url();
         async function dragPage(locator, whitespace = false) {
@@ -70,7 +74,7 @@ const root = path.resolve(__dirname, '..');
         const mobile = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
         const phone = await mobile.newPage();
         phone.on('pageerror', error => errors.push(error.message));
-        await phone.route('https://**', route => route.abort());
+        await phone.route('https://**', external);
         await phone.goto(pageUrl);
         const touch = await mobile.newCDPSession(phone);
         const touchDrag = async locator => {

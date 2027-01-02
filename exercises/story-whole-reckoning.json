@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "The whole long reckoning",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "hideNegativeOneAndInverses": true,
   "origin": "(((2)*((((x)+(4))*(3))+((2)*((4)+(x)))+(5)))+(((6)+(4))*(5)))",
   "destination": "(((10)*(x))+(100))",

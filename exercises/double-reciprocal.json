@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "A reciprocal of a reciprocal",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "((1)/((1)/(5)))",
   "destination": "(5)",
   "building": [],

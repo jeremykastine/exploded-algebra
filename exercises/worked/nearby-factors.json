@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Multiply two numbers around fifty",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((48)*(52))",
   "destination": "(2496)",
   "building": [],
@@ -14,6 +14,10 @@
     [
       "(52)",
       "((50)+(2))"
+    ],
+    [
+      "(((50)*(2))+((-1)*(50)*(2)))",
+      "(0)"
     ],
     [
       "((50)*(50))",
@@ -191,7 +195,16 @@
     },
     {
       "type": "tool",
-      "tool": "cancelOpposites"
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(0)",
+      "numericalRewrite": {
+        "from": "(((50)*(2))+((-1)*(50)*(2)))",
+        "to": "(0)"
+      }
     },
     {
       "type": "select",

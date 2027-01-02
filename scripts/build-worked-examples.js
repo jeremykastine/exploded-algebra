@@ -51,7 +51,7 @@ for (const [index,example] of examples.entries()) {
     scope.notation.verify(start, end);
     for (const [expression] of conventional) scope.notation.verify(start,expression);
     assert(scope.notation.verify(recording.destination,end));
-    const tour = `../exploded-algebra.html?file=exercises/worked/${id}.json&amp;mode=tour-mode-b`;
+    const tour = `../exploded-algebra.html?file=exercises/worked/${id}.json&amp;mode=guided-mode-b`;
     const peers = examples.filter(item=>item.category===category);
     const position = peers.findIndex(item=>item.id===id);
     const previous = peers[position-1], next = peers[position+1];
@@ -77,7 +77,7 @@ for (const [index,example] of examples.entries()) {
       <h1>${esc(title)}</h1>
       <div class="problem-expression">${example.displayProblem?esc(example.displayProblem):math(start)}</div>
       <p class="challenge">${esc(challenge)}</p>
-      ${source?`<p class="source">From Jeremy Kastine’s ${esc(source)}. The problem and variable names are preserved.</p>`:'<p class="source">An arithmetic example created for this collection.</p>'}
+      ${source?`<p class="source">From Jeremy Kastine’s ${esc(source)}. Variables use x, y, and z.</p>`:'<p class="source">An arithmetic example created for this collection.</p>'}
       ${domain?`<p class="domain">${esc(domain)}</p>`:''}
     </header>
     <section aria-labelledby="strategy">
@@ -86,9 +86,9 @@ for (const [index,example] of examples.entries()) {
     </section>
     <section class="guided-section" aria-labelledby="guided">
       <h2 id="guided">Try the guided version</h2>
-      <p>Follow the green highlights to select a region and use the indicated tool or supplied rewrite. In the tour, powers are shown as repeated factors; negative signs and inverse groups stay visible.</p>
-      <a class="try" href="${tour}">Guided tour: ${esc(title)}</a>
-      <p class="tour-links"><a data-standalone href="${tour}" target="_blank" rel="noopener">Open the tour in a full page</a><span aria-hidden="true"> · </span><a href="../exercises/worked/${id}.json" download>Download the exercise JSON</a></p>
+      <p>Follow the green highlights to select a region and use the indicated tool or supplied rewrite. In the guided version, powers are shown as repeated factors; negative signs and inverse groups stay visible.</p>
+      <a class="try" href="${tour}">Guided version: ${esc(title)}</a>
+      <p class="tour-links"><a data-standalone href="${tour}" target="_blank" rel="noopener">Open the guided version in a full page</a><span aria-hidden="true"> · </span><a href="../exercises/worked/${id}.json" download>Download the exercise JSON</a></p>
       <details class="walkthrough">
         <summary>See the diagram after each move</summary>
         <section class="diagram-viewer" data-example-stages="${id}" aria-label="Worked exploded diagrams">

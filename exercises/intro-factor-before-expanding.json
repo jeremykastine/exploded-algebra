@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Factor out two before expanding",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((2)*((x)+(3)))+((4)*(((5)*(x))+(1))))",
   "destination": "((2)*((x)+(3)+((2)*(((5)*(x))+(1)))))",
   "building": [],

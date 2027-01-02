@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "See the scope of distribution",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "((3)*((2)+(x)))",
   "destination": "(((3)*(2))+((3)*(x)))",
   "building": [],

@@ -2,9 +2,9 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Split one coefficient to reveal factors",
-  "defaultMode": "tour-mode-b",
-  "origin": "(((r)*(r))+((2)*(r))+((-1)*(63)))",
-  "destination": "(((r)+(9))*((r)+((-1)*(7))))",
+  "defaultMode": "guided-mode-b",
+  "origin": "(((x)*(x))+((2)*(x))+((-1)*(63)))",
+  "destination": "(((x)+(9))*((x)+((-1)*(7))))",
   "building": [],
   "rewrites": [
     [
@@ -52,7 +52,7 @@
     },
     {
       "type": "select",
-      "expression": "(((9)+((-1)*(7)))*(r))",
+      "expression": "(((9)+((-1)*(7)))*(x))",
       "path": [
         1
       ],
@@ -74,7 +74,7 @@
     },
     {
       "type": "select",
-      "expression": "((9)*(r))",
+      "expression": "((9)*(x))",
       "path": [
         1
       ],
@@ -96,7 +96,7 @@
     },
     {
       "type": "select",
-      "expression": "(((r)*(r))+((r)*(9)))",
+      "expression": "(((x)*(x))+((x)*(9)))",
       "path": [],
       "firstPart": 0,
       "lastPart": 1,
@@ -145,7 +145,7 @@
     },
     {
       "type": "select",
-      "expression": "(((-1)*(7)*(r))+((-1)*(7)*(9)))",
+      "expression": "(((-1)*(7)*(x))+((-1)*(7)*(9)))",
       "path": [],
       "firstPart": 1,
       "lastPart": 2,
@@ -163,7 +163,7 @@
     },
     {
       "type": "select",
-      "expression": "(((r)*((r)+(9)))+((-1)*(7)*((r)+(9))))",
+      "expression": "(((x)*((x)+(9)))+((-1)*(7)*((x)+(9))))",
       "path": [],
       "firstPart": 0,
       "lastPart": 1,
@@ -181,7 +181,7 @@
     },
     {
       "type": "select",
-      "expression": "(((r)+((-1)*(7)))*((r)+(9)))",
+      "expression": "(((x)+((-1)*(7)))*((x)+(9)))",
       "path": [],
       "firstPart": 0,
       "lastPart": 1,

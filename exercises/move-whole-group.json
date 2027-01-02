@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Move a whole group",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "((4)*((1)+(2)))",
   "destination": "(((1)+(2))*(4))",
   "building": [],

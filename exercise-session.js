@@ -4,15 +4,21 @@ const ExplodedAlgebraSession = (() => {
         'cheat-a-little-mode': { label: 'Cheat-a-Little-Mode', rewrites: 'all', description: 'Take shortcuts with equivalent rewrites, but leave yourself some mathematics to do.' },
         'figure-it-out-yourself-mode': { label: 'Figure-It-Out-Yourself-Mode', rewrites: 'constant', description: 'Choose your own route and handle the arithmetic. Pencil rewrites must represent constants.' },
         'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Use the supplied rewrite cards in any order. Decide where and when to use them.' },
-        'tour-mode-a': { label: 'Tour-Mode-A', description: 'Follow each highlighted tool and entry key, then click anywhere in the current expression to finish the entry. Select each highlighted region in your own way.', guided: true },
-        'tour-mode-b': { label: 'Tour-Mode-B', description: 'Follow a guided solution with supplied rewrite shortcuts.', guided: true, shortcuts: true }
+        'guided-mode-a': { label: 'Guided Mode A', description: 'Follow each highlighted tool and entry key, then click anywhere in the current expression to finish the entry. Select each highlighted region in your own way.', rewrites: 'all', guided: true },
+        'guided-mode-b': { label: 'Guided Mode B', description: 'Follow a guided solution with supplied rewrite shortcuts.', rewrites: 'given', guided: true, shortcuts: true }
     });
+    function normalizeMode(mode) {
+        if (mode === 'tour-mode-a') return 'guided-mode-a';
+        if (mode === 'tour-mode-b') return 'guided-mode-b';
+        return mode;
+    }
     const types = new Set(['select', 'clear', 'tool', 'action', 'builder', 'commuteChoice', 'undo']);
     function validate(input) {
         if (!input || input.format !== 'exploded-algebra-recording' || input.formatVersion !== 1) {
             throw new Error('Choose an Exploded Algebra JSON recording.');
         }
         const data = JSON.parse(JSON.stringify(input));
+        if (data.defaultMode !== undefined) data.defaultMode = normalizeMode(data.defaultMode);
         if (!data.origin || typeof data.origin !== 'string' || !data.destination || typeof data.destination !== 'string') {
             throw new Error('The JSON needs an origin and destination.');
         }
@@ -53,6 +59,7 @@ const ExplodedAlgebraSession = (() => {
         return data;
     }
     function availability(data, mode) {
+        mode = normalizeMode(mode);
         if (!Object.hasOwn(modes, mode)) return 'Unknown exercise mode.';
         if (modes[mode].guided && !data.solution.length && data.origin !== data.destination) return 'This JSON has no recorded solution.';
         return '';
@@ -113,6 +120,6 @@ const ExplodedAlgebraSession = (() => {
         }
         return result;
     }
-    return Object.freeze({ modes, validate, availability, guidedSteps, shortcutSteps });
+    return Object.freeze({ modes, normalizeMode, validate, availability, guidedSteps, shortcutSteps });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ExplodedAlgebraSession;

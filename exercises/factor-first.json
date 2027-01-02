@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Factor first, calculate less",
-  "defaultMode": "tour-mode-a",
+  "defaultMode": "guided-mode-a",
   "origin": "(((6)*(18))+((6)*(2)))",
   "destination": "((6)*((18)+(2)))",
   "building": [],

@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "A binomial meets a trinomial",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((((8)*(x))+(1))*(((9)*(x)*(x))+((3)*(x))+(1)))",
   "destination": "(((72)*(x)*(x)*(x))+((33)*(x)*(x))+((11)*(x))+(1))",
   "building": [],

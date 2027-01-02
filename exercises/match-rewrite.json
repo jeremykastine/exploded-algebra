@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Use supplied rewrite cards",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "(((2)+(3))*((1)+(5)))",
   "destination": "((5)*(6))",
   "building": [],

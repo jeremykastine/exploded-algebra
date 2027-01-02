@@ -137,7 +137,7 @@ async function checkLayout(frame,builder=false){
         const download=await downloadPromise;
         assert(download.suggestedFilename().endsWith('.json'));
         assert.equal(page.context().pages().length,1,'Download JSON never opens another tab');
-        await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b');
+        await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=guided-mode-b');
         await page.waitForFunction(()=>window.integratedCheck?.state().next);
         assert.equal((await state(page)).introduction,null,'Direct exercises have no separate panning introduction');
         assert.equal(await page.locator('[data-workspace-exploded]').count(),0);
@@ -170,7 +170,7 @@ async function checkLayout(frame,builder=false){
         frame=await frameFor(player);
         await frame.locator('#exerciseModeDialog[open]').waitFor();
         assert((await player.boundingBox()).height>=420,'The inline mode chooser has enough room');
-        await frame.locator('#exerciseModeSelect').selectOption('tour-mode-b');
+        await frame.locator('#exerciseModeSelect').selectOption('guided-mode-b');
         await frame.locator('#exerciseModeForm [type="submit"]').click();
         await frame.waitForFunction(()=>window.integratedCheck?.state().next);
         await checkLayout(frame);

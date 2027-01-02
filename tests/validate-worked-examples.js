@@ -11,6 +11,12 @@ assert.equal(new Set(content.map(item=>item.id)).size,20);
 let total=0;
 for(const example of content) {
     const recording=session.validate(JSON.parse(fs.readFileSync(path.join(root,'exercises/worked',example.id+'.json'))));
+    for(const expression of [recording.origin,recording.destination,...recording.rewrites.flat()]) {
+        assert(!/\((?![xyz]\))[a-zA-Z]\)/.test(expression),`${example.id}: use only x, y, and z`);
+    }
+    assert(!recording.solution.some(step=>['cancelProductWithInverse','cancelOpposites',
+        'insertIdentityMultiplyByOneLeft','insertIdentityAddZeroTop'].includes(step.tool)),
+        `${example.id}: recordings use only existing workspace controls`);
     const stages=JSON.parse(fs.readFileSync(path.join(root,'examples/stages',example.id+'.json')));
     assert.deepEqual(recording,example.recording,'The saved recording matches its source');
     const {scope,tools}=engine();
@@ -66,7 +72,7 @@ for(const example of content) {
     assert.equal(move,stages.length-1);
     assert.deepEqual(rewritePairs,recording.rewrites,'The supplied cards occur in the exact recorded order');
     const html=fs.readFileSync(path.join(root,'examples',example.id+'.html'),'utf8');
-    assert(html.includes('mode=tour-mode-b'));
+    assert(html.includes('mode=guided-mode-b'));
     assert(html.includes('Solution in conventional notation'));
     assert(html.includes('What the exploded diagram helps you see'));
     for(const [expression] of example.conventional) scope.notation.verify(recording.origin,expression);

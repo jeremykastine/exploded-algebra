@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "Aren\u2019s dream: the quiet numbers",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "hideNegativeOneAndInverses": true,
   "origin": "(((2)*((((3)+(2))*((x)+(4)))+(5)))+(((6)+(4))*(5)))",
   "destination": "(((2)*(((5)*((x)+(4)))+(5)))+(50))",

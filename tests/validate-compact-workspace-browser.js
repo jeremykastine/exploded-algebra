@@ -57,7 +57,7 @@ const anchored=view=>{
         page.on('pageerror',error=>errors.push(error.message));
         await page.route('https://**',route=>route.abort());
         const base=`http://127.0.0.1:${server.address().port}`;
-        await page.goto(base+'/exploded-algebra.html?file=exercises/combine-reciprocals.json&mode=tour-mode-a&embed=1');
+        await page.goto(base+'/exploded-algebra.html?file=exercises/combine-reciprocals.json&mode=guided-mode-a&embed=1');
         await page.waitForFunction(()=>window.compactCheck?.state().next);
         assert.equal((await page.evaluate(()=>compactCheck.state())).introduction,null);
         assert.equal(await page.locator('[data-workspace-exploded]').count(),0);
@@ -79,7 +79,7 @@ const anchored=view=>{
         assert.equal(view.zoom,.75);
         close(view.toolbar.width,original.toolbar.width*.75,'Smaller resizes the tools');
         close(view.right-view.left,(original.right-original.left)*.75,'Smaller applies the same percentage to the expression');
-        await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=tour-mode-b&embed=1');
+        await page.goto(base+'/exploded-algebra.html?file=exercises/intro-expand-and-combine.json&mode=guided-mode-b&embed=1');
         await page.waitForFunction(()=>window.compactCheck?.state().next);
         for(let step=0;step<100 && !(await page.evaluate(()=>compactCheck.state())).complete;step++){
             assert.notEqual(await page.evaluate(()=>compactCheck.replay()),false);

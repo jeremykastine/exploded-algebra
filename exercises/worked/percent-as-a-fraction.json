@@ -2,7 +2,7 @@
   "format": "exploded-algebra-recording",
   "formatVersion": 1,
   "title": "An awkward percent is an easy fraction",
-  "defaultMode": "tour-mode-b",
+  "defaultMode": "guided-mode-b",
   "origin": "((125)*((1)/(1000))*(864))",
   "destination": "(108)",
   "building": [],
@@ -14,6 +14,10 @@
     [
       "(864)",
       "((8)*(108))"
+    ],
+    [
+      "(((1)/(8))*(8))",
+      "(1)"
     ]
   ],
   "solution": [
@@ -91,7 +95,16 @@
     },
     {
       "type": "tool",
-      "tool": "cancelProductWithInverse"
+      "tool": "numericalRewrite"
+    },
+    {
+      "type": "action",
+      "action": "chooseNumericalRewrite",
+      "value": "(1)",
+      "numericalRewrite": {
+        "from": "(((1)/(8))*(8))",
+        "to": "(1)"
+      }
     },
     {
       "type": "select",

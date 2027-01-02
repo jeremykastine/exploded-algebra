@@ -34,7 +34,8 @@ function createEngine() {
         factorLeft: () => scope.applyFactoring('left', true),
         factorRight: () => scope.applyFactoring('right', true),
         commuteTerms: () => { assert.equal(scope.getSelectedSliceLength(), 2); return scope.applyCommuteRotationWithPostview('firstToLast', true); },
-        insertIdentityMultiplyByOneLeft: () => scope.applyIdentityInsertion('multiplyByOne', 'left')
+        commuteFactors: () => { assert.equal(scope.getSelectedSliceLength(), 2); return scope.applyCommuteRotationWithPostview('firstToLast', true); },
+        insertIdentityMultiplyByOneRight: () => scope.applyIdentityInsertion('multiplyByOne', 'right')
     };
     return { scope, tools };
 }
@@ -43,7 +44,7 @@ function replay(data, visit = () => {}) {
     const { scope, tools } = createEngine();
     const recording = session.validate(data);
     assert.equal(session.availability(recording, recording.defaultMode), '');
-    assert.equal(recording.defaultMode, 'tour-mode-b');
+    assert.equal(recording.defaultMode, 'guided-mode-b');
     scope.notation.verify(recording.origin, recording.destination);
     scope.expressionRoot = scope.textToExpression(recording.origin);
     visit({ expression: scope.expressionToFullyParenthesizedText(scope.expressionRoot), move: 0 });
@@ -96,7 +97,7 @@ if (require.main === module) {
     assert.equal(recordings[1].origin, original);
     assert.equal(recordings[1].destination, recordings[2].origin, 'The factoring tours continue the same expression');
     const html = fs.readFileSync(path.join(root, 'What-is-exploded-algebra.html'), 'utf8');
-    const links = [...html.matchAll(/class="try" href="exploded-algebra\.html\?file=exercises\/([^&]+)&amp;mode=tour-mode-b"/g)].map(match => match[1]);
+    const links = [...html.matchAll(/class="try" href="exploded-algebra\.html\?file=exercises\/([^&]+)&amp;mode=guided-mode-b"/g)].map(match => match[1]);
     assert.deepEqual(links, files.map(slug => slug + '.json'), 'The opening example is also the first guided run');
     assert(!/exercises\/(swap-terms|visible-grouping|how-to-play-copies)\.json/.test(html), 'The overview skips the earlier small exercises');
     const demonstrated = [...html.matchAll(/data-simplification-expression="([^"]+)"/g)].map(match => match[1]);
