@@ -18,7 +18,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 const first=screen(box.left,box.top),last=screen(box.right,box.bottom);
                 const toolbar=bottomControlsPanel.getBoundingClientRect();
                 const pencil=mainActionPanel.querySelector('[data-contextual-manual-rewrite]')?.getBoundingClientRect();
-                const card=workspaceRewriteLists?.cards[numericalRewriteIndex]?.beforeSide.element.getBoundingClientRect();
+                const card=workspaceRewriteLists?.cards[0]?.afterSide.element.getBoundingClientRect();
                 return {left:first.x,top:first.y,right:last.x,bottom:last.y,zoom:workspaceZoom,nominal:ExplodedAlgebraCompact.workspace.requestedScale,headerTop:workspaceToolbar.getBoundingClientRect().top,headerBottom:workspaceToolbar.getBoundingClientRect().bottom,
                     pencil:pencil&&{left:pencil.left,width:pencil.width,bottom:pencil.bottom},
                     card:card&&{left:card.left,width:card.width,top:card.top},
@@ -33,8 +33,8 @@ const anchored=view=>{
     close(view.top,view.headerBottom+12,'The expression follows the top bar with a small buffer');
     close((view.left+view.right)/2,view.toolbar.left+view.toolbar.width/2,'The expression stays centered above the toolbar');
     if(view.card?.width && view.pencil?.width){
-        close(view.card.top,view.pencil.bottom+12*view.nominal,'The pre card stays below the pencil');
-        close(view.card.left+view.card.width,view.pencil.left+view.pencil.width,'The pre card shares the pencil right edge');
+        close(view.card.top,view.pencil.bottom+12*view.nominal,'The first post card stays below the pencil');
+        close(view.card.left+view.card.width,view.pencil.left+view.pencil.width,'The first post card shares the pencil right edge');
     }
 };
 (async()=>{

@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-tool.js'), 'utf8');
 const scope = vm.createContext({ window: {}, buildingStartingExpression: false, numericalRewriteIndex: 0,
-  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true, exerciseMode: 'have-some-rewrites-mode', isDemoModeActive: () => false, chooseAvailableRewrite() {} });
+  uiState: { stage: 'idle' }, prescribedRewritesEnabled: true, exerciseMode: 'have-some-rewrites-mode', isDemoModeActive: () => false });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'exploded-algebra-renderer.js'), 'utf8'), scope);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'conventional-notation.js'), 'utf8'), scope);
 function load(name) {
@@ -64,10 +64,31 @@ for (const [from, to] of [
 }
 assert.doesNotThrow(() => scope.makeMinimalPlaybackLevel({ s: '(x)', r: [], g: '(x)' }));
 
-for (const name of ['beginDistributionAnimation', 'positionWorkspaceRewriteCard', 'getWorkspaceEndpointPositions', 'shiftWorkspaceRewriteLists',
+// Posts apply by algebraic equivalence, independently of their recorded pre,
+// the route so far, or the number of times any card has already been used.
+const supplied = { playbackData: { r: [
+  ['((2)*(3))', '(6)'], ['((x)+(x))', '((2)*(x))'], ['((2)+(3))', '(5)']
+] } };
+scope.prescribedGuide = scope.makePrescribedNumericalGuide(supplied);
+scope.numericalRewriteIndex = 20;
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('((1)+(5))'), 0).to, '(6)');
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('((x)+(x)+(0))'), 1).to, '((2)*(x))');
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('(7)'), 0), null);
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('(6)'), 0), null, 'No-op replacements are unavailable');
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('((1)/(0))'), 0), null);
+scope.isDemoModeActive = () => true;
+scope.getCurrentDemoStep = () => ({rewrite:['((3)+(3))','(6)']});
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('((1)+(5))'), 0).to, '(6)',
+  'Guidance uses the same equivalence permission as ordinary play');
+assert.equal(scope.getMatchingPlaybackRewrite(scope.textToExpression('((2)+(3))'), 2), null,
+  'Guidance highlights the recorded post without allowing an unrelated step');
+scope.isDemoModeActive = () => false;
+scope.prescribedGuide = scope.makePrescribedNumericalGuide(level);
+scope.numericalRewriteIndex = 0;
+
+for (const name of ['beginDistributionAnimation', 'getWorkspaceEndpointPositions', 'shiftWorkspaceRewriteLists',
   'clearWorkspaceRewriteFlight', 'playNextWorkspaceRewrite', 'makeWorkspaceRewriteDisplayRoot',
   'findPathToNode', 'getNodeAtPath']) load(name);
-vm.runInContext(source.match(/const REWRITE_(?:LIST|COLUMN|EXPRESSION)_GAP = \d+;/g).join('\n'), scope);
 const frames = new Map();
 let frameId = 0;
 let time = 0;
@@ -82,7 +103,6 @@ let reducedMotion = false;
 let spritesRemoved = 0;
 const card = {
   x: 400, y: 20, width: 100, height: 40, offsetX: 0, offsetY: 0,
-  beforeSide: { name: 'before', x: 0, y: 0, width: 40, height: 40, root: { layout: { width: 20, height: 20 } } },
   afterSide: { name: 'after', x: 48, y: 8, width: 52, height: 24, root: { layout: { width: 32, height: 4 } } },
   element: { classList: { remove() {} } }
 };
@@ -129,6 +149,8 @@ Object.assign(scope, {
   layoutExpression(root) {
     vm.runInContext('layoutExpressionWithSettings', scope)(root, scope.ctx, vm.runInContext('SETTINGS', scope), 210, 20);
   },
+  measureWorkspaceRewriteSide: () => ({ root: { layout: { width: 20, height: 20 } } }),
+  expressionToFullyParenthesizedText: () => '(6)',
   stopWorkspaceMomentum() {},
   setWorkspacePan() { assert.fail('A rewrite must never move the current viewport'); },
   drawExpression() {
@@ -147,14 +169,6 @@ Object.assign(scope, {
     return true;
   }
 });
-const cardPosition = (index, step) => JSON.parse(JSON.stringify(
-  scope.positionWorkspaceRewriteCard(scope.workspaceRewriteLists.cards[index], index, scope.workspaceRewriteLists.cards, step, bounds)));
-assert.deepEqual(cardPosition(0, 0), { x: 250, y: 260 });
-assert.deepEqual(cardPosition(1, 0), { x: 358, y: 260 });
-assert.deepEqual(cardPosition(0, 1), { x: 142, y: 260 });
-assert.deepEqual(cardPosition(1, 1), { x: 250, y: 260 });
-assert.deepEqual(cardPosition(0, 2), { x: 24, y: 260 });
-assert.deepEqual(cardPosition(1, 2), { x: 132, y: 260 });
 scope.workspaceRewriteLists.endpoints = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, 0);
 scope.shiftWorkspaceRewriteLists();
 assert.equal(positions.original, 'translate(250 -1050)');
@@ -165,13 +179,11 @@ scope.expressionRoot = scope.textToExpression(data.s);
 scope.selection.node = scope.expressionRoot.args[0];
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
 assert.equal(scope.playNextWorkspaceRewrite(selectedSix), false, 'The same card cannot start twice');
-assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-before');
-tick(0); tick(450);
+assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'resize-blank');
 assert.equal(commits, 0, 'The expression changes only when the second half reaches the blank');
-assert.equal(visibility.before, 'hidden', 'The pre card disappears at the slot');
+assert.equal(positions.before, undefined, 'No pre card is ever drawn');
 assert.equal(visibility.after, undefined, 'The post card stays visible at its source while the blank resizes');
-const landedBefore = positions.before;
 const blank = scope.workspaceRewriteFlight.displayRoot.args[0];
 assert.equal(blank.animationWidth, 20);
 tick(0); tick(160);
@@ -182,15 +194,15 @@ assert.equal(blank.animationWidth, 32);
 assert.equal(blank.animationHeight, 4);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, 'approach-after');
 assert.equal(visibility.after, undefined, 'The post card becomes visible for its approach');
-assert.equal(positions.before, landedBefore, 'The pre card never departs from the slot');
+assert.equal(positions.before, undefined, 'Only the post card flies to the slot');
 assert.equal(commits, 0);
 tick(0); tick(450);
 assert.equal(commits, 1);
 assert.equal(visibility.after, 'hidden', 'The post card disappears as its expression is deposited');
 assert.equal(scope.workspaceRewriteFlight, null);
 assert.equal(scope.workspaceSvg.dataset.rewritePhase, undefined);
-assert.equal(spritesRemoved, 2);
-assert.deepEqual(phases, ['approach-before', 'resize-blank', 'approach-after', null], 'Neither card has a departure phase');
+assert.equal(spritesRemoved, 1);
+assert.deepEqual(phases, ['resize-blank', 'approach-after', null], 'Neither card has a departure phase');
 assert.equal(positions.original, 'translate(250 -1050)');
 assert.equal(positions.destination, 'translate(250 -450)');
 const end = scope.getWorkspaceEndpointPositions(scope.workspaceRewriteLists, cards.length);
@@ -202,7 +214,6 @@ tick(2000);
 assert.equal(commits, 1, 'Cancelling during approach leaves the rewrite unused');
 for (const phase of ['resize-blank', 'approach-after']) {
   assert.equal(scope.playNextWorkspaceRewrite(selectedSix), true);
-  tick(0); tick(450);
   if (phase === 'approach-after') { tick(0); tick(320); }
   assert.equal(scope.workspaceSvg.dataset.rewritePhase, phase);
   scope.clearWorkspaceRewriteFlight();

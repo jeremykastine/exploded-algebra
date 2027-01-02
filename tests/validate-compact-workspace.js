@@ -120,17 +120,17 @@ for(const [width,height] of [[240,850],[390,300],[1100,850]]){
     }
 }
 
-// Card coordinates cancel pan and keep the card below, and centered on, the pencil.
+// Post cards cancel pan and stay right-aligned beneath the whole toolbar.
 const cardPositions={};
 let layoutCalls=0, compactReserve=0, pencilWidth=80;
 const before={x:20,y:0,width:70,height:40,element:{setAttribute(){}}},after={x:0,y:52,width:90,height:90,element:{setAttribute(){}}};
 const card={width:90,height:142,beforeSide:before,afterSide:after,hitArea:{setAttribute(){}},
     element:{lastChild:before.element,setAttribute(name,value){cardPositions[name]=value;},
         replaceChildren(...children){this.lastChild=children.at(-1);}}};
-const panel={dataset:{}};
+const panel={dataset:{},getBoundingClientRect:()=>pencil.getBoundingClientRect()};
 const pencil={getBoundingClientRect(){
     const bottom=positioning.window.ExplodedAlgebraCompact ? 380 : 800-(Number(panel.dataset.rewriteFooterHeight)||0);
-    return {left:280,width:pencilWidth,height:40,top:bottom-40,bottom};
+    return {left:280,right:280+pencilWidth,width:pencilWidth,height:40,top:bottom-40,bottom};
 }};
 const positioning=vm.createContext({window:{},workspaceRewriteLists:{cards:[card],bounds:{},remaining:{style:{}}},
     numericalRewriteIndex:0,workspaceRewritePreview:null,workspaceIntroduction:null,

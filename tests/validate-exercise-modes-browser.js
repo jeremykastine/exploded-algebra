@@ -94,7 +94,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 }
                 if (before.next.rewrite) {
                     const order = await page.evaluate(() => testSession.getOrder());
-                    assert.deepEqual(order[before.index], before.next.rewrite, 'Shortcut cards reflect the actual next rewrite, including after Undo');
+                    assert(order.some(pair=>pair[1]===before.next.rewrite[1]), 'The complete list includes the next guided post, including after Undo');
+                    assert.equal(await page.locator('.workspace-rewrite-card.demo-target-button').count(),1,
+                        'Guidance marks one next post even when the list contains duplicates');
                 }
                 assert(await page.evaluate(() => testSession.replay()) !== false, `Recorded action failed: ${JSON.stringify(before)}`);
                 await settle();
@@ -321,24 +323,27 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         // Every supplied rewrite can be chosen in any order; Undo restores card ordering.
         fixture = { ...fixture, origin: '((1+2)*(3+4))', destination: '(3*7)', rewrites: [['(1+2)', '(3)'], ['(3+4)', '(7)']] };
         await launch('have-some-rewrites-mode');
-        // Pre is beneath the pencil; post sits to its lower left without lines.
+        // Every card shows only its post, right-aligned beneath the toolbar.
         const pencil=()=>page.locator('[data-contextual-manual-rewrite]');
         const pre=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="before"]');
-        const post=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]');
+        const posts=()=>page.locator('.workspace-rewrite-card > [data-rewrite-side="after"]');
+        const post=()=>posts().first();
         const checkPair=async()=>{
-            assert.equal(await pre().count(),1);assert.equal(await post().count(),1);
-            const button=await pencil().boundingBox(),before=await pre().boundingBox(),after=await post().boundingBox();
-            closeTo(before.x+before.width,button.x+button.width,'Pre shares the pencil right edge');
-            closeTo(after.x+after.width,button.x+button.width,'Post shares the pencil right edge');
-            closeTo(before.y,button.y+button.height+12,'Pre has a small buffer below the pencil');
-            closeTo(after.y,before.y+before.height+12-1.5,'Post has a buffered gap below the pre outline');
-            const available=await page.locator('.workspace-rewrite-card').getAttribute('aria-disabled')==='false';
-            const outlines=await page.locator('.workspace-rewrite-card-face').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).strokeDasharray));
-            assert(outlines.every(d=>available?d==='none':d!=='none'),'Outlines show whether the pair is usable');
-            assert.equal(await page.locator('.workspace-rewrite-connector').count(),0,'Given cards have no connecting lines');
+            assert.equal(await pre().count(),0);assert.equal(await posts().count(),2);
+            const toolbar=await toolbarRect();
+            let previousBottom=toolbar.y+toolbar.height;
+            for(const card of await posts().all()) {
+                const rect=await card.boundingBox();
+                closeTo(rect.x+rect.width,toolbar.x+toolbar.width,'Each post shares the toolbar right edge');
+                closeTo(rect.y,previousBottom+12,'Posts have a small vertical buffer');
+                previousBottom=rect.y+rect.height-1.5;
+            }
+            assert.equal(await page.locator('.workspace-rewrite-connector').count(),0);
+            assert(!/pre:| to /.test(await page.locator('#expressionWorkspaceSvg').getAttribute('aria-label')),
+                'Accessible labels do not reveal the recorded source');
         };
         await checkPair();
-        assert.equal(await pencil().isDisabled(),true,'No selection keeps actions inactive while both cards remain visible');
+        assert.equal(await pencil().isDisabled(),true,'No selection keeps actions inactive while all posts remain visible');
         for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1100,height:800}]){
             await page.setViewportSize(viewport);await nextFrame();await checkPair();
         }
@@ -349,7 +354,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.evaluate(()=>testSession.undo());
         assert.equal((await state()).index,0);await checkPair();
         for(const key of ['Space','Enter']){
-            await select([0],0,1);await page.locator('.workspace-rewrite-card').focus();
+            await select([0],0,1);await page.locator('.workspace-rewrite-card').first().focus();
             await page.keyboard.press(key);assert.equal((await state()).index,1,'Keyboard applies the visible pair');
             await page.evaluate(()=>testSession.undo());await checkPair();
         }
@@ -362,7 +367,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         assert.equal((await state()).index,1,'A touch tap on post applies the pair');
         await page.evaluate(()=>testSession.undo());await checkPair();
-        console.log('Pre below pencil, right-aligned stacked cards, dotted/solid outlines, mouse/touch/keyboard activation and Undo passed.');
+        console.log('Full post-only list, right alignment, mouse/touch/keyboard activation and Undo passed.');
         await launch('have-some-rewrites-mode');
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
         assert.equal((await state()).index, 1);
@@ -370,8 +375,64 @@ const instrumented = source.replace('        let expressionRoot = null;', `
         await page.evaluate(() => testSession.undo());
         assert.deepEqual(await page.evaluate(() => testSession.getOrder()), fixture.rewrites);
         await select([1], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
-        await select([0], 0, 1); assert(await page.evaluate(() => testSession.rewrite(1)));
+        await select([0], 0, 1); assert(await page.evaluate(() => testSession.rewrite(0)));
         assert((await state()).complete);
+        // A learner can use a different source, reuse a post beyond the number
+        // of supplied cards, and finish without ever using the other cards.
+        fixture = {format:'exploded-algebra-recording',formatVersion:1,
+            origin:'((1+5)*(2+4)*(3+3)*(4+2))',destination:'(6*6*6*6)',building:[],solution:[],
+            rewrites:[['(2*3)','(6)'],['(4+3)','(7)'],['(1+8)','(9)']]};
+        await launch('have-some-rewrites-mode');
+        await select([0],0,1);
+        assert.equal(await page.evaluate(()=>testSession.rewrite(1)),false,'An unequal post cannot be applied');
+        assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),fixture.rewrites,'Rejected choices leave the list in place');
+        await post().click();
+        const rotated=[fixture.rewrites[1],fixture.rewrites[2],fixture.rewrites[0]];
+        assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),rotated,'Only the used card moves to the bottom');
+        assert.equal(await posts().count(),3,'Used and unused cards all stay visible');
+        await page.evaluate(()=>testSession.undo());
+        assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),fixture.rewrites,'Undo restores the original order');
+        for(let index=0;index<4;index++) {
+            await select([index],0,1);
+            assert(await page.evaluate(index=>testSession.rewrite(index?2:0),index));
+            assert.equal(await posts().count(),3,'Reusing a post never consumes it');
+        }
+        assert.equal((await state()).index,4);
+        assert((await state()).complete,'An alternate route can skip cards and reuse one post');
+        assert.deepEqual(await page.evaluate(()=>testSession.original()),fixture,'Play preserves the authored recording');
+        const alternative=await page.evaluate(()=>testSession.snapshot());
+        assert.equal(alternative.rewrites.length,5,'Export retains actual uses and undone history');
+        assert.notEqual(alternative.rewrites[0][0],fixture.rewrites[0][0],'Export records the learner’s selected source');
+        await launch('have-some-rewrites-mode');
+        assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),fixture.rewrites,'A new run restores recording order');
+        fixture=alternative;
+        await launch('guided-mode-b');
+        await follow();
+        // Two equivalent posts can offer different forms. Clicking a particular
+        // card must use that post rather than the first compatible card.
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(6)',destination:'(3+3)',
+            building:[],solution:[],rewrites:[['(6)','(2*3)'],['(6)','(3+3)']]};
+        await launch('have-some-rewrites-mode');
+        await select([]);
+        await posts().nth(1).click();
+        assert((await state()).complete,'The explicitly chosen post determines the replacement form');
+        // Long lists remain reachable on a phone, and each oversized card fits
+        // independently without changing the nominal size of the workspace.
+        const widePost='(0+0+0+0+0+0+0+0+6)';
+        fixture={format:'exploded-algebra-recording',formatVersion:1,origin:'(6)',destination:widePost,
+            building:[],solution:[],rewrites:[...Array.from({length:24},()=>['(6)','(1+5)']),['(6)',widePost]]};
+        await page.setViewportSize({width:320,height:568});
+        await launch('have-some-rewrites-mode');
+        assert.equal(await posts().count(),25,'The full list remains mounted below the fold');
+        const listBounds=await posts().evaluateAll(nodes=>nodes.map(node=>{
+            const box=node.getBoundingClientRect();return {left:box.left,right:box.right};
+        }));
+        assert(listBounds.every(box=>box.left>=-.1&&box.right<=320.1),'Every post fits the phone width');
+        await select([]);
+        await posts().last().click();
+        assert((await state()).complete,'The last offscreen post can be scrolled to and used');
+        assert.equal(await posts().count(),25,'All cards stay available after reaching the goal');
+        await page.setViewportSize({width:1100,height:800});
         // Constant-only rejects a variable simplification; All accepts it.
         fixture = { ...fixture, origin: '(x+x)', destination: '(2*x)', rewrites: [], building: [], solution: [] };
         for (const mode of ['figure-it-out-yourself-mode', 'cheat-a-little-mode']) {
@@ -407,7 +468,8 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             if(mode==='guided-mode-a') {
                 assert.deepEqual(steps.filter(step=>step.type==='builder'&&step.action==='digit').map(step=>step.value),['2','1']);
             } else {
-                assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),[[fixture.origin,'((2)+(1))']],'Undone pairs do not enter matching or shortcut cards');
+                assert.deepEqual(await page.evaluate(()=>testSession.getOrder()),fixture.rewrites,
+                    'Both rewrite modes show the same complete supplied list, while guidance skips undone actions');
             }
             await followTourUI();
         }
@@ -498,9 +560,9 @@ const instrumented = source.replace('        let expressionRoot = null;', `
             }));
             assert.equal(styles.outline,'none');
             assert.equal(styles.shadow,'none');
-            assert.equal(styles.faces.length,2);
+            assert.equal(styles.faces.length,1);
             for(const face of styles.faces) {
-                assert.equal(face.fill,'none','The given card has a transparent background');
+                assert.equal(face.fill,'rgb(222, 247, 229)','The guided post is shaded green');
                 assert.notEqual(face.stroke,'none','Available cards have a solid rounded outline');
             }
             await card.locator('.workspace-rewrite-card-hit-area').click();
@@ -733,11 +795,11 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                         {attributes:true, attributeFilter:['data-rewrite-phase']});
                 });
                 await page.locator('.workspace-rewrite-card-hit-area').click();
-                assert.equal(await workspace.getAttribute('data-rewrite-phase'), 'approach-before');
+                assert.equal(await workspace.getAttribute('data-rewrite-phase'), 'resize-blank');
                 assert.equal((await state()).complete, false);
                 await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'resize-blank');
-                assert.equal(await page.locator('.workspace-rewrite-slot').count(), 1, 'The pre card leaves an empty slot');
-                assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="before"]').getAttribute('visibility'), 'hidden');
+                assert.equal(await page.locator('.workspace-rewrite-slot').count(), 1, 'The selected region becomes an empty slot');
+                assert.equal(await page.locator('[data-rewrite-side="before"]').count(), 0, 'Pre cards never appear in an animation');
                 assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), null, 'Post waits visibly at its source');
                 await page.waitForFunction(() => document.getElementById('expressionWorkspaceSvg').dataset.rewritePhase === 'approach-after');
                 assert.equal(await page.locator('.workspace-rewrite-flying[data-rewrite-side="after"]').getAttribute('visibility'), null);
@@ -745,7 +807,7 @@ const instrumented = source.replace('        let expressionRoot = null;', `
                 await settle();
                 assert((await state()).complete);
                 assert.equal(await page.locator('.workspace-rewrite-flying, .workspace-rewrite-slot').count(), 0, 'The cards and blank disappear, leaving the expression');
-                assert.deepEqual(await page.evaluate(() => rewritePhases), ['approach-before', 'resize-blank', 'approach-after', null],
+                assert.deepEqual(await page.evaluate(() => rewritePhases), ['resize-blank', 'approach-after', null],
                     'Cards have no departure flight');
             }
         }

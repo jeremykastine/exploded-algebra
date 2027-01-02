@@ -3,9 +3,9 @@ const ExplodedAlgebraSession = (() => {
     const modes = Object.freeze({
         'cheat-a-little-mode': { label: 'Cheat-a-Little-Mode', rewrites: 'all', description: 'Take shortcuts with equivalent rewrites, but leave yourself some mathematics to do.' },
         'figure-it-out-yourself-mode': { label: 'Figure-It-Out-Yourself-Mode', rewrites: 'constant', description: 'Choose your own route and handle the arithmetic. Pencil rewrites must represent constants.' },
-        'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Use the supplied rewrite cards in any order. Decide where and when to use them.' },
+        'have-some-rewrites-mode': { label: 'Have-Some-Rewrites-Mode', rewrites: 'given', description: 'Find a route using the post cards below the toolbar. Replace any equivalent selection, in any order. Used cards move to the bottom and can be reused.' },
         'guided-mode-a': { label: 'Guided Mode A', description: 'Follow each highlighted tool and entry key, then click anywhere in the current expression to finish the entry. Select each highlighted region in your own way.', rewrites: 'all', guided: true },
-        'guided-mode-b': { label: 'Guided Mode B', description: 'Follow a guided solution with supplied rewrite shortcuts.', rewrites: 'given', guided: true, shortcuts: true }
+        'guided-mode-b': { label: 'Guided Mode B', description: 'Follow the highlighted selections and post cards from the same reusable list as Have-Some-Rewrites-Mode.', rewrites: 'given', guided: true, shortcuts: true }
     });
     function normalizeMode(mode) {
         if (mode === 'tour-mode-a') return 'guided-mode-a';

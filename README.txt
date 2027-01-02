@@ -51,8 +51,13 @@ figure-it-out-yourself-mode: Figure-It-Out-Yourself-Mode. Find your own route
 using constant pencil rewrites and the property tools. No matching.
 
 have-some-rewrites-mode: Have-Some-Rewrites-Mode. Supplied rewrite cards are
-ready to use as soon as the level starts. Decide where and when to use them
-in any order, including repeated authored pairs.
+shown as a complete, right-aligned list of post cards beneath the toolbar,
+initially in recording order. Select any equivalent part of the current
+expression and choose a post card to replace it. The recorded pre expressions
+are never shown or required to match. Used cards move to the bottom of the list
+and remain reusable. Choose any route to the destination, including routes that
+skip cards or use a card several times. Pencil uses the first compatible card
+in the current list; click another compatible card to choose it explicitly.
 
 guided-mode-a: Guided Mode A. Get acquainted with the tools by reproducing the
 recorded tool choices and individual entry keys. Completed-replacement choices
@@ -61,7 +66,9 @@ from older recordings become current-builder key presses: for example, replacing
 must be entered before the guided run advances. No matching.
 
 guided-mode-b: Guided Mode B. Follow the recorded solution using supplied rewrite
-shortcuts instead of manually entering each pencil replacement. No matching.
+post cards instead of manually entering each pencil replacement. It displays the
+same complete reusable list as Have-Some-Rewrites-Mode and highlights the next
+post card after its selection. Used cards move to the bottom. No matching.
 
 Guided Mode A uses the all-equivalent Pencil permission available in
 Cheat-a-Little-Mode. Guided Mode B uses the supplied rewrite cards available in
@@ -200,15 +207,17 @@ including partial selections within larger sums and products. Binary commute
 keeps its automatic two-piece swap.
 
 The current expression floats on a transparent background without an enclosing
-box. The next given rewrite shows pre directly beneath the pencil and post
-directly beneath pre. All three share their right edge, with a small gap between
-them. Each card keeps its own dimensions. Unavailable cards have dotted rounded
+box. Every supplied post card appears beneath the toolbar, with their right
+edges aligned to the toolbar's right edge and a small gap between cards.
+The list remains available when scrolling and grows the containing page so
+every card can be reached. Each card keeps its own dimensions. Unavailable cards have dotted rounded
 outlines; matching, actionable cards have solid rounded outlines. Stationary
-cards remain transparent. During a rewrite, the cards have opaque white faces
-and pass above the tools on a separate foreground layer. Pre arrives and
-disappears, the blank resizes, and post arrives and disappears while leaving
-its expression. Neither card flies away after arrival. Undo restores the pair;
-reduced motion applies the replacement immediately.
+cards remain transparent, with the guided choice shaded light green. During a
+rewrite, the selection becomes a blank, the blank resizes, and the post card
+passes above the tools on a separate foreground layer to fill it. Its flying
+copy has an opaque white face and disappears on arrival. Pre cards never
+appear, including during animation. Undo restores the expression and the list
+order; reduced motion applies the replacement immediately.
 
 Size offers 50%, 75%, 100%, 125%, 150%, 175% and 200%. This is the nominal size,
 which remains selected even when a part needs to fit. An oversized expression,
